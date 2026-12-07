@@ -4,7 +4,16 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath, updateTag } from 'next/cache';
 import { portfolioTag } from '@/lib/portfolio';
-import { createSessionValue, passwordMatches, requireAdmin, SESSION_COOKIE } from '@/lib/auth';
+import {
+  createSessionValue,
+  passwordMatches,
+  PRESENTATIONS_PATH,
+  requireAdmin,
+  SESSION_COOKIE,
+  signInTeamUser,
+  TEAM_COOKIE,
+} from '@/lib/auth';
+import { generatePassword, hashPassword } from '@/lib/password-hash.mjs';
 import {
   deleteEnquiry,
   deletePortfolioItem,
@@ -12,7 +21,14 @@ import {
   portfolioSlugTaken,
   savePortfolioItem,
   setEnquiryStatus,
+  createTeamUser,
+  getTeamUser,
+  getTeamUserLogin,
+  setTeamUserActive,
+  setTeamUserPassword,
+  teamRoles,
   type EnquiryStatus,
+  type TeamRole,
 } from '@/lib/data';
 import { getService } from '@/lib/services';
 import { galleryImages, slugify } from '@/lib/case-study';
@@ -25,6 +41,14 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 export type LoginState = { error: string };
 
+// Where to go after signing in: only our own admin pages, never another site.
+function safeNext(value: FormDataEntryValue | null, fallback: string): string {
+  const next = String(value ?? '');
+  return /^\/admin(\/[a-z0-9-]+)*$/.test(next) ? next : fallback;
+}
+
+// One sign-in page for both: an empty email means the site admin (ADMIN_PASSWORD); an email means a
+// team login from /admin/users, which opens only what its role allows.
 export async function login(_previous: LoginState, formData: FormData): Promise<LoginState> {
   const headerList = await headers();
   const ip = headerList.get('x-forwarded-for')?.split(',')[0]?.trim() || headerList.get('x-real-ip') || 'unknown';
@@ -34,11 +58,29 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     return { error: 'Too many attempts. Please wait 15 minutes and try again.' };
   }
 
-  if (!passwordMatches(String(formData.get('password') ?? '').slice(0, 256))) {
+  const email = String(formData.get('email') ?? '').trim().slice(0, 160);
+  const password = String(formData.get('password') ?? '').slice(0, 256);
+  const fail = async (message: string) => {
     failedLogins.set(ip, [...attempts, now]);
     await new Promise(resolve => setTimeout(resolve, 800)); // slows password guessing
-    return { error: 'That password isn’t right.' };
+    return { error: message };
+  };
+
+  if (email) {
+    let team: Awaited<ReturnType<typeof signInTeamUser>> = null;
+    try {
+      team = await signInTeamUser(email, password);
+    } catch (error) {
+      console.error('Team sign-in failed:', error instanceof Error ? error.message : error);
+      return { error: 'Sign-in isn’t available right now. Please try again shortly.' };
+    }
+    if (!team) return fail('That email and password don’t match.');
+    failedLogins.delete(ip);
+    const next = safeNext(formData.get('next'), PRESENTATIONS_PATH);
+    redirect(next.startsWith(PRESENTATIONS_PATH) ? next : PRESENTATIONS_PATH);
   }
+
+  if (!passwordMatches(password)) return fail('That password isn’t right.');
 
   failedLogins.delete(ip);
   const session = createSessionValue();
@@ -49,12 +91,49 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     path: '/admin',
     maxAge: session.maxAge,
   });
-  redirect('/admin');
+  redirect(safeNext(formData.get('next'), '/admin'));
 }
 
 export async function logout(): Promise<void> {
-  (await cookies()).delete({ name: SESSION_COOKIE, path: '/admin' });
+  const jar = await cookies();
+  jar.delete({ name: SESSION_COOKIE, path: '/admin' });
+  jar.delete({ name: TEAM_COOKIE, path: '/admin' });
   redirect('/admin/login');
+}
+
+// --- Team logins ----------------------------------------------------------------------------
+
+export type TeamUserState = { error: string; created?: { name: string; email: string; password: string } };
+
+export async function addTeamUser(_previous: TeamUserState, formData: FormData): Promise<TeamUserState> {
+  await requireAdmin();
+  const name = String(formData.get('name') ?? '').trim().slice(0, 80);
+  const email = String(formData.get('email') ?? '').trim().toLowerCase().slice(0, 160);
+  const role = String(formData.get('role') ?? '') as TeamRole;
+  if (!name) return { error: 'Enter a name.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' };
+  if (!teamRoles.includes(role)) return { error: 'Choose what this login can open.' };
+  if (await getTeamUserLogin(email)) return { error: 'There is already a login with that email.' };
+  const password = generatePassword();
+  await createTeamUser({ name, email, role, passwordHash: hashPassword(password) });
+  revalidatePath('/admin/users');
+  return { error: '', created: { name, email, password } };
+}
+
+export async function resetTeamUserPassword(_previous: TeamUserState, formData: FormData): Promise<TeamUserState> {
+  await requireAdmin();
+  const user = await getTeamUser(idFrom(formData));
+  if (!user) return { error: 'That login no longer exists.' };
+  const password = generatePassword();
+  await setTeamUserPassword(user.id, hashPassword(password));
+  revalidatePath('/admin/users');
+  return { error: '', created: { name: user.name, email: user.email, password } };
+}
+
+export async function toggleTeamUser(formData: FormData): Promise<void> {
+  await requireAdmin();
+  await setTeamUserActive(idFrom(formData), formData.get('active') === '1');
+  revalidatePath('/admin/users');
 }
 
 // --- Enquiries ------------------------------------------------------------------------------

@@ -15,5 +15,9 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 
+# Private presentation decks: uploaded to the database (npm run presentations:upload), never committed,
+# because this repository is public.
+/presentations/
+
 # Local browser-testing output
 .playwright-mcp/

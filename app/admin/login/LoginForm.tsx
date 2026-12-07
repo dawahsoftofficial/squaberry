@@ -3,10 +3,15 @@
 import { useActionState } from 'react';
 import { login, type LoginState } from '../actions';
 
-export default function LoginForm() {
+export default function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, { error: '' });
   return (
     <form action={action} className="admin-form">
+      <input type="hidden" name="next" value={next} />
+      <div className="field">
+        <label htmlFor="email">Email <span className="optional">(team logins; leave empty for the site admin)</span></label>
+        <input id="email" name="email" type="email" autoComplete="username" />
+      </div>
       <div className="field">
         <label htmlFor="password">Password</label>
         <input

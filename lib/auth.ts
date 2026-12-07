@@ -2,12 +2,15 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { getTeamUserAuth, getTeamUserLogin, recordTeamUserLogin, type TeamRole } from '@/lib/data';
+import { hashPassword, verifyPassword } from '@/lib/password-hash.mjs';
 
 // Single-admin login: the password lives in ADMIN_PASSWORD, and a signed, expiring cookie
 // (HMAC with ADMIN_SESSION_SECRET) marks the session. Every admin page and action calls requireAdmin().
 
 export const SESSION_COOKIE = 'sq_admin';
 const SESSION_HOURS = 12;
+const DUMMY_HASH = hashPassword('not-a-real-password');
 
 function secret(): string {
   const value = process.env.ADMIN_SESSION_SECRET ?? '';
@@ -47,4 +50,54 @@ export async function isAdmin(): Promise<boolean> {
 
 export async function requireAdmin(): Promise<void> {
   if (!(await isAdmin())) redirect('/admin/login');
+}
+
+// Team logins (team_users, managed at /admin/users) sign in on the same page with their email.
+// Their signed cookie carries the user id and a fingerprint of the password hash, and every check
+// reads the row again, so switching a login off or resetting its password ends its sessions.
+// Role 'presentations' opens only /admin/presentations; a signed-in admin can open them too.
+
+export const TEAM_COOKIE = 'sq_team';
+export const PRESENTATIONS_PATH = '/admin/presentations';
+const TEAM_HOURS = 24 * 7;
+
+function teamSignature(id: number, expires: string, passwordHash: string): string {
+  return sign(`team:${id}:${expires}:${passwordHash.slice(-24)}`);
+}
+
+export async function signInTeamUser(email: string, password: string): Promise<{ id: number; role: TeamRole } | null> {
+  const user = await getTeamUserLogin(email.trim().toLowerCase());
+  // Hash anyway when the email is unknown, so the reply takes about as long either way.
+  const ok = verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
+  if (!user || !ok || !user.active) return null;
+  const maxAge = TEAM_HOURS * 60 * 60;
+  const expires = String(Math.floor(Date.now() / 1000) + maxAge);
+  (await cookies()).set(TEAM_COOKIE, `${user.id}.${expires}.${teamSignature(user.id, expires, user.password_hash)}`, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/admin',
+    maxAge,
+  });
+  await recordTeamUserLogin(user.id).catch(() => undefined);
+  return { id: user.id, role: user.role };
+}
+
+export async function teamRole(): Promise<TeamRole | null> {
+  const value = (await cookies()).get(TEAM_COOKIE)?.value ?? '';
+  const [idText, expires, signature] = value.split('.');
+  const id = Number(idText);
+  if (!Number.isInteger(id) || id < 1 || !expires || !signature || Number(expires) < Date.now() / 1000) return null;
+  const user = await getTeamUserAuth(id).catch(() => null);
+  if (!user || !user.active) return null;
+  return safeEqual(signature, teamSignature(id, expires, user.password_hash)) ? user.role : null;
+}
+
+export async function canViewPresentations(): Promise<boolean> {
+  if (await isAdmin()) return true;
+  return (await teamRole()) === 'presentations';
+}
+
+export async function requirePresentationAccess(): Promise<void> {
+  if (!(await canViewPresentations())) redirect(`/admin/login?next=${encodeURIComponent(PRESENTATIONS_PATH)}`);
 }

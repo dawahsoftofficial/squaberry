@@ -234,3 +234,71 @@ export async function createOnenessLead(lead: OnenessLead): Promise<void> {
     [lead.name, lead.contact, lead.result, lead.failed.join(','), lead.unsure.join(',')],
   );
 }
+
+// --- Team logins (/admin/users) and private presentations -------------------------------------
+
+export const teamRoles = ['presentations'] as const;
+export type TeamRole = (typeof teamRoles)[number];
+
+export type TeamUser = {
+  id: number;
+  name: string;
+  email: string;
+  role: TeamRole;
+  active: number;
+  last_login_at: Date | null;
+  created_at: Date;
+};
+
+export async function listTeamUsers(): Promise<TeamUser[]> {
+  const [rows] = await db().query<RowDataPacket[]>(
+    'SELECT id, name, email, role, active, last_login_at, created_at FROM team_users ORDER BY active DESC, name',
+  );
+  return rows as TeamUser[];
+}
+
+export async function getTeamUser(id: number): Promise<TeamUser | null> {
+  const [rows] = await db().query<RowDataPacket[]>(
+    'SELECT id, name, email, role, active, last_login_at, created_at FROM team_users WHERE id = ?',
+    [id],
+  );
+  return (rows[0] as TeamUser | undefined) ?? null;
+}
+
+export async function getTeamUserLogin(email: string): Promise<(TeamUser & { password_hash: string }) | null> {
+  const [rows] = await db().query<RowDataPacket[]>('SELECT * FROM team_users WHERE email = ?', [email]);
+  return (rows[0] as (TeamUser & { password_hash: string }) | undefined) ?? null;
+}
+
+export async function getTeamUserAuth(id: number): Promise<{ role: TeamRole; active: number; password_hash: string } | null> {
+  const [rows] = await db().query<RowDataPacket[]>('SELECT role, active, password_hash FROM team_users WHERE id = ?', [id]);
+  return (rows[0] as { role: TeamRole; active: number; password_hash: string } | undefined) ?? null;
+}
+
+export async function createTeamUser(input: { name: string; email: string; role: TeamRole; passwordHash: string }): Promise<number> {
+  const [result] = await db().execute<ResultSetHeader>(
+    'INSERT INTO team_users (name, email, role, password_hash) VALUES (?, ?, ?, ?)',
+    [input.name, input.email, input.role, input.passwordHash],
+  );
+  return result.insertId;
+}
+
+export async function setTeamUserActive(id: number, active: boolean): Promise<void> {
+  await db().execute('UPDATE team_users SET active = ? WHERE id = ?', [active ? 1 : 0, id]);
+}
+
+export async function setTeamUserPassword(id: number, passwordHash: string): Promise<void> {
+  await db().execute('UPDATE team_users SET password_hash = ? WHERE id = ?', [passwordHash, id]);
+}
+
+export async function recordTeamUserLogin(id: number): Promise<void> {
+  await db().execute('UPDATE team_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?', [id]);
+}
+
+export async function getPresentationFile(slug: string, path: string): Promise<Buffer | null> {
+  const [rows] = await db().query<RowDataPacket[]>(
+    'SELECT content FROM presentation_files WHERE slug = ? AND path = ?',
+    [slug, path],
+  );
+  return (rows[0]?.content as Buffer | undefined) ?? null;
+}

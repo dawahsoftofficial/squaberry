@@ -12,7 +12,9 @@
     "db:portfolio": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/seed-portfolio.mjs",
     "icons:build": "node scripts/build-icons.mjs",
     "logo:build": "node scripts/build-logo.mjs",
-    "media:upload": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/upload-media.mjs"
+    "media:upload": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/upload-media.mjs",
+    "presentations:upload": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/upload-presentations.mjs",
+    "team:add": "node --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/add-team-user.mjs"
   },
   "engines": {
     "node": ">=20.9"

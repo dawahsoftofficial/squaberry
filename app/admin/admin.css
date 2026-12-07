@@ -159,6 +159,33 @@
 .danger-zone form{max-width:260px}
 
 /* ---------- Sign in ---------- */
+/* Team logins (/admin/users) */
+.users-intro{max-width:70ch;margin:-6px 0 24px}
+.users-intro a{color:var(--lav)}
+.users-list{list-style:none;margin:0 0 32px;padding:0;display:grid;gap:10px}
+.users-list li{display:grid;grid-template-columns:1fr auto auto;gap:18px;align-items:center;padding:18px 20px;border:1px solid var(--a-border);border-radius:18px;background:rgba(255,255,253,.03)}
+.users-list li.is-off{opacity:.6}
+.users-who{display:grid;gap:4px}
+.users-who strong{font-size:17px}
+.users-who span{color:var(--fg-2)}
+.users-actions{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:flex-end}
+.users-link{min-height:44px;padding:0 4px;border:0;background:none;color:var(--lav);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.users-add{max-width:560px;padding:26px;border:1px solid var(--a-border);border-radius:22px}
+.users-add h2{font-size:26px;margin-bottom:16px}
+.users-password{margin-top:16px;padding:16px 18px;border:1px solid var(--lav);border-radius:16px;background:rgba(179,168,255,.08)}
+.users-password code{display:inline-block;margin-top:8px;font-size:20px;font-weight:700;letter-spacing:.04em;user-select:all}
+.users-list .users-password{grid-column:1/-1}
+@media (max-width:640px){.users-list li{grid-template-columns:1fr}.users-actions{justify-content:flex-start}}
+/* Private presentations (/admin/presentations) */
+.admin-login-card.presentations-card{width:min(100%,620px)}
+.presentations-list{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:12px}
+.presentations-list a{display:grid;gap:6px;padding:20px 22px;border:1px solid var(--a-border);border-radius:20px;background:rgba(255,255,253,.03);color:var(--fg);text-decoration:none;transition:border-color .2s,background .2s}
+.presentations-list a:hover,.presentations-list a:focus-visible{border-color:var(--lav);background:rgba(179,168,255,.08)}
+.presentations-list strong{font-family:var(--font-display);font-size:24px;font-weight:600}
+.presentations-list span{color:var(--fg-2);line-height:1.5}
+.presentations-list small{margin-top:4px;color:var(--spark)}
+.presentations-foot{margin-top:22px;display:flex;justify-content:flex-end}
+.presentations-foot a,.presentations-foot button{min-height:44px;padding:0 6px;border:0;background:none;color:var(--a-muted);font:inherit;text-decoration:underline;cursor:pointer}
 .admin-login{display:grid;place-items:center;min-height:100vh;padding:24px;background:radial-gradient(45% 45% at 20% 15%,rgba(179,168,255,.18),transparent 70%),radial-gradient(40% 40% at 85% 90%,rgba(245,138,61,.12),transparent 70%),var(--bg)}
 .admin-login-card{width:min(100%,430px);padding:40px 36px;border:1px solid var(--a-border);border-radius:28px;background:linear-gradient(170deg,var(--surface-2),var(--surface));box-shadow:0 40px 100px -40px rgba(0,0,0,.8)}
 .admin-login-logo{display:block;width:150px;height:auto;margin-bottom:30px}

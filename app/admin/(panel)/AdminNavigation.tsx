@@ -9,11 +9,12 @@ import AdminIcon from './AdminIcon';
 const sections = [
   { href: '/admin', label: 'Enquiries', icon: 'inbox' },
   { href: '/admin/portfolio', label: 'Portfolio', icon: 'portfolio' },
+  { href: '/admin/users', label: 'Users', icon: 'users' },
 ] as const;
 
 function useAdminSection() {
   const pathname = usePathname();
-  return pathname.startsWith('/admin/portfolio') ? sections[1] : sections[0];
+  return sections.find(item => item.href !== '/admin' && pathname.startsWith(item.href)) ?? sections[0];
 }
 
 export function AdminSidebar() {
@@ -30,6 +31,10 @@ export function AdminSidebar() {
             {item.label}
           </Link>
         ))}
+        <a href="/admin/presentations">
+          <AdminIcon name="presentation" />
+          Presentations
+        </a>
       </nav>
       <a className="admin-view-site" href="/" target="_blank" rel="noopener noreferrer" aria-label="View site (opens in a new tab)">
         <span>View site</span>

@@ -69,3 +69,28 @@ CREATE TABLE IF NOT EXISTS oneness_leads (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_oneness_leads_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Team logins created in the admin (/admin/users). They sign in on /admin/login with their email.
+-- Role 'presentations' can only open the private presentations at /admin/presentations.
+-- Passwords are stored as scrypt hashes (lib/password-hash.mjs), never as plain text.
+CREATE TABLE IF NOT EXISTS team_users (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL,
+  email VARCHAR(160) NOT NULL,
+  role ENUM('presentations') NOT NULL DEFAULT 'presentations',
+  password_hash VARCHAR(255) NOT NULL,
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  last_login_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_team_users_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Files of the private presentations, uploaded by `npm run presentations:upload` from the
+-- gitignored presentations/<slug>/ folders (the repository is public, so decks never go in git).
+CREATE TABLE IF NOT EXISTS presentation_files (
+  slug VARCHAR(60) NOT NULL,
+  path VARCHAR(200) NOT NULL,
+  content MEDIUMBLOB NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (slug, path)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
