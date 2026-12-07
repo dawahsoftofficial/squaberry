@@ -6,7 +6,7 @@ UK size 85 × 55 mm. White front with the logo, name, job title, phone, email, w
 
 | File | What it is |
 | --- | --- |
-| `print/ali.pdf`, `print/naif.pdf` | **Send these.** Two pages each (front, back), 91 × 61 mm with 3 mm bleed on every side. TrimBox and BleedBox are set. All text is converted to outlines, so no fonts are needed. |
+| `print/ali.pdf`, `print/nayaf.pdf` | **Send these.** Two pages each (front, back), 91 × 61 mm with 3 mm bleed on every side. TrimBox and BleedBox are set. All text is converted to outlines, so no fonts are needed. |
 | `print/<name>-front.svg`, `print/back.svg` | The same artwork as SVG, text as outlines. The back is the same for everyone. |
 | `editable/<name>-front.svg` | The front with live text, for editing in Illustrator, Inkscape or Figma. Text elements are named `#name`, `#role`, `#phone`, `#email` and `#website`. Needs Fraunces and Figtree installed. |
 | `proofs/<name>.png` | Front and back side by side, trimmed, for a quick look. |
@@ -27,7 +27,7 @@ UK size 85 × 55 mm. White front with the logo, name, job title, phone, email, w
 
 The script stops if a name or title is too wide for the card, if the email runs into the QR code, or if the QR code doesn't read back.
 
-**If the logo changes:** the cards read the logo from `design/logo-concepts/final/squaberry-logo-light.svg` (front) and `public/assets/squaberry-logo-fraunces.svg` (back). They never redraw it. Update those files and run the build again.
+**Logo:** the cards use the approved flat Pop logo, kept as copies in `logo/` (`squaberry-logo-light.svg` for the front, `squaberry-logo-dark.svg` for the back's mark). They are copies, so changes to the website's logo (such as the hand-drawn redraw) don't alter the cards. To put a new logo on the cards, replace those two files, keeping the same viewBox (`15 9.5 366.18 85.5`), and run the build again.
 
 ## Print notes
 

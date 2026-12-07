@@ -13,10 +13,10 @@ For each person it writes, under design/business-card/:
 Needs: pip install fonttools brotli uharfbuzz segno pymupdf
 (and zxing-cpp to check the QR code reads; the check is skipped without it).
 
-The logo is read from the brand files, never redrawn: the light lockup from
-design/logo-concepts/final/squaberry-logo-light.svg on the white front, and the mark from
-public/assets/squaberry-logo-fraunces.svg (the dark version) on the back. If the logo changes,
-update those files and run this again.
+The logo is read from the approved flat Pop logo files kept in logo/ beside this script, never
+redrawn: the light lockup on the white front, and the mark from the dark lockup on the back. They
+are copies, so later changes to the site's logo don't alter the cards. To use a new logo, replace
+those two files (same viewBox, 15 9.5 366.18 85.5) and run this again.
 """
 import io, json, re, sys
 from pathlib import Path
@@ -103,8 +103,8 @@ def svg_inner(path):
     s = re.sub(r"<title>.*?</title>", "", s)
     return re.sub(r"^<svg[^>]*>|</svg>\s*$", "", s.strip())
 
-LOGO_LIGHT = svg_inner("design/logo-concepts/final/squaberry-logo-light.svg")
-LOGO_DARK = svg_inner("public/assets/squaberry-logo-fraunces.svg")
+LOGO_LIGHT = svg_inner("design/business-card/logo/squaberry-logo-light.svg")
+LOGO_DARK = svg_inner("design/business-card/logo/squaberry-logo-dark.svg")
 MARK_DARK = LOGO_DARK[LOGO_DARK.index("<g>"):LOGO_DARK.index("</g></g>") + 8]   # the five squares and leaf
 LOGO_BOX = (15, 9.5, 366.18, 85.5)      # viewBox of the lockup files
 MARK_H = 85.5                           # the mark spans y 9.5..95
