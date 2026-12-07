@@ -44,6 +44,11 @@ After each deploy, restart the daemon (step 4) so it serves the new build. Use t
 button on Ploi's Daemons page, or add the restart command Ploi shows for that daemon to the end
 of this script.
 
+`npm run build` replaces `.next` while the site is running, so the old server stops for the length
+of the build. `npm run start` (`scripts/start.mjs`) waits for a finished build instead of exiting,
+so when supervisor restarts it mid-build it comes back by itself once the build is done, rather
+than failing a few times and staying down with a 502.
+
 ## 4. Daemon
 
 Server > Daemons > New daemon:

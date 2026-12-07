@@ -12,7 +12,7 @@ Project rules (brand kit, accessibility requirements, site-structure constraints
 npm install
 npm run dev          # http://127.0.0.1:3000 (loopback only)
 npm run build        # production build; also type-checks
-npm run start        # serve the build on 127.0.0.1:${PORT:-3090} (production, behind nginx)
+npm run start        # serve the build on 127.0.0.1:${PORT:-3090} (production, behind nginx; scripts/start.mjs waits for a finished build first)
 npm run typecheck    # tsc --noEmit (delete .next first if it complains about moved pages)
 npm run db:migrate   # apply db/schema.sql and add any newer columns (safe to re-run)
 npm run db:portfolio # upsert the 10 showcase projects and their case-study copy (matched by site URL)
