@@ -1,6 +1,6 @@
 import 'server-only';
 import nodemailer, { type Transporter } from 'nodemailer';
-import { getProduct } from './products';
+import { productName as nameOfProduct } from './products';
 
 // Enquiry notifications over SMTP (Zoho Mail). Configured by SMTP_* and MAIL_* in the environment;
 // with no SMTP_HOST, sending is skipped and enquiries are only saved to the database.
@@ -49,7 +49,7 @@ export type EnquiryMail = {
   phone: string | null;
 };
 
-const productName = (enquiry: EnquiryMail) => (enquiry.product ? getProduct(enquiry.product)?.name ?? enquiry.product : null);
+const productName = (enquiry: EnquiryMail) => (enquiry.product ? nameOfProduct(enquiry.product) : null);
 
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
 const escapeHtml = (value: string) =>

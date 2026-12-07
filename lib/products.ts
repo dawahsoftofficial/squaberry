@@ -2,8 +2,10 @@
 // Signups on those pages are saved as product enquiries (enquiries.product = slug).
 //
 // DRAFT COPY: the Fast Food system's features come from the Chips n Chops platform's code; Amanah AI's
-// come from its own specification (checked against the platform in October 2026); the gym, WhatsApp AI
-// and chatbot features are a first draft. Confirm every claim before relying on it.
+// come from its own specification (checked against the platform in October 2026); the event ticketing
+// features follow the planned launch scope; the gym, WhatsApp AI and chatbot features are a first draft.
+// Confirm every claim before relying on it.
+// Set `hidden: true` to take a product off the site (its page redirects to /products) without losing its content.
 
 export type ProductFeature = { icon: string; title: string; text: string };
 export type ProductImage = { src: string; alt: string };
@@ -39,15 +41,18 @@ export type Product = {
   faqs: { question: string; answer: string }[];
   /** Its own four “Getting started” steps (defaults to onboardingSteps). */
   steps?: ProductStep[];
+  /** Kept out of every listing, the sitemap and the signup form; the page redirects to /products. */
+  hidden?: boolean;
 };
 
 export type ProductStep = { icon: string; title: string; text: string };
 
 export const signupInterests = ['Book a demo', 'Get pricing', 'Ask a question'] as const;
 
-export const products: Product[] = [
+const allProducts: Product[] = [
   {
     slug: 'gym-management-system',
+    hidden: true,
     name: 'Gym Management System',
     headline: 'Members, plans and payments for your gym, in one place',
     category: 'Fitness',
@@ -83,6 +88,7 @@ export const products: Product[] = [
   },
   {
     slug: 'fast-food-system',
+    hidden: true,
     name: 'Fast Food Management System',
     headline: 'Online ordering, kitchen and delivery management for food brands',
     category: 'Food & delivery',
@@ -167,6 +173,39 @@ export const products: Product[] = [
     ],
   },
   {
+    slug: 'event-ticketing',
+    name: 'Event Ticketing Platform',
+    headline: 'Sell tickets, check guests in and get paid, under your own brand',
+    category: 'Events',
+    tagline: 'Your events. Your box office. Your money.',
+    intro: 'A ticketing platform for events of every size: a box office on your own website, ticket types and seating, promo codes, orders and refunds, check-in at the door from a phone, and sales reports, with ticket money paid into your own Stripe account.',
+    icon: 'ticket',
+    accent: '#ffb38a',
+    organisation: 'organisation',
+    service: 'web-app-development',
+    cover: { src: '/assets/products/event-ticketing.jpg', alt: 'Event ticketing dashboard showing ticket sales for an event, beside a ticket with a QR code on a phone, with sample data' },
+    highlights: ['A box office on your own website', 'Ticket money paid into your own Stripe account', 'Guests checked in from any phone'],
+    features: [
+      { icon: 'ticket', title: 'Events and ticket types', text: 'One-off, recurring and timeslot events, with ticket types, groups, bundles, limits and release dates.' },
+      { icon: 'web', title: 'Your own box office', text: 'A ticket shop in your brand on your own domain, or a checkout embedded in the website you already have.' },
+      { icon: 'seat', title: 'Seating plans', text: 'Let buyers pick their seats from a plan of your venue, or sell general admission.' },
+      { icon: 'discount', title: 'Promo codes and offers', text: 'Discount codes, early-bird prices, group offers and access codes for members or guests.' },
+      { icon: 'payments', title: 'Paid straight to you', text: 'Card, Apple Pay and Google Pay through your own Stripe account, so ticket money reaches you on Stripe’s normal schedule.' },
+      { icon: 'orders', title: 'Orders, refunds and transfers', text: 'Find any order, resend tickets, refund, change a guest’s name or move them to another date.' },
+      { icon: 'scan', title: 'Check-in at the door', text: 'Scan QR tickets with a phone camera, check guests in by name and see who has arrived as it happens.' },
+      { icon: 'chart', title: 'Reports and exports', text: 'Sales, attendance and buyer answers at a glance, with spreadsheet exports for your team.' },
+    ],
+    gallery: [],
+    audience: ['Event organisers', 'Charities and fundraisers', 'Venues and theatres', 'Community groups'],
+    faqs: [
+      { question: 'Can tickets be sold on our own website?', answer: 'Yes. Your box office runs on your own domain in your brand, or the checkout is added to the website you already have.' },
+      { question: 'When do we receive the ticket money?', answer: 'Payments go into your own Stripe account as tickets sell, and Stripe pays them out on its normal schedule. You don’t wait for us to pass the money on after the event.' },
+      { question: 'Do we need scanners for the door?', answer: 'No. Your team scans tickets with a phone camera in the browser, or checks guests in by name from the guest list.' },
+      { question: 'Can we move over from another ticketing system?', answer: 'Yes. We bring your upcoming events and past buyers across by spreadsheet during setup, so you can carry on selling.' },
+      { question: 'How much does it cost?', answer: 'It depends on how many events and tickets you sell and what you need. Choose “Get pricing” in the form and we’ll send you a quote.' },
+    ],
+  },
+  {
     slug: 'whatsapp-ai',
     name: 'WhatsApp AI Assistant',
     headline: 'An AI assistant that answers your customers on WhatsApp, day and night',
@@ -233,9 +272,19 @@ export const products: Product[] = [
   },
 ];
 
+/** The products shown on the site. */
+export const products: Product[] = allProducts.filter(product => !product.hidden);
+
+/** Slugs of hidden products, redirected to /products in next.config.ts. */
+export const hiddenProductSlugs = allProducts.filter(product => product.hidden).map(product => product.slug);
+
+/** A visible product (pages, signups). */
 export function getProduct(slug: string): Product | undefined {
   return products.find(product => product.slug === slug);
 }
+
+/** A product's name for older enquiries too, hidden products included (admin and emails). */
+export const productName = (slug: string) => allProducts.find(product => product.slug === slug)?.name ?? slug;
 
 /** Products that belong to a service (listed on that service page). */
 export const productsForService = (serviceSlug: string) => products.filter(product => product.service === serviceSlug);

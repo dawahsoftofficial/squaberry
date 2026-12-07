@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import { deviceSizes, imageSizes } from './lib/media.mjs';
+import { hiddenProductSlugs } from './lib/products';
 import { hiddenServiceSlugs } from './lib/services';
 
 const dev = process.env.NODE_ENV !== 'production';
@@ -52,6 +53,7 @@ const nextConfig: NextConfig = {
       { source: '/privacy.html', destination: '/privacy', permanent: true },
       // Hidden services (lib/services.ts): temporary, so the pages can come back later.
       ...hiddenServiceSlugs.map(slug => ({ source: `/services/${slug}`, destination: '/services', permanent: false })),
+      ...hiddenProductSlugs.map(slug => ({ source: `/products/${slug}`, destination: '/products', permanent: false })),
     ];
   },
   async headers() {

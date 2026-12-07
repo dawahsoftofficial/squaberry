@@ -5,7 +5,7 @@ import { removeEnquiry, updateEnquiryStatus } from '../../../actions';
 import { formatDate } from '../../format';
 import { requireAdmin } from '@/lib/auth';
 import { getEnquiry, type EnquiryStatus } from '@/lib/data';
-import { getProduct } from '@/lib/products';
+import { productName } from '@/lib/products';
 
 export const metadata: Metadata = { title: 'Enquiry' };
 
@@ -27,7 +27,7 @@ export default async function EnquiryPage({ params }: Props) {
   const enquiry = Number.isInteger(id) && id > 0 ? await getEnquiry(id) : null;
   if (!enquiry) notFound();
 
-  const product = enquiry.product ? getProduct(enquiry.product)?.name ?? enquiry.product : null;
+  const product = enquiry.product ? productName(enquiry.product) : null;
   const replySubject = encodeURIComponent(product
     ? `Re: ${product} (Squaberry)`
     : `Re: your enquiry to Squaberry${enquiry.topic ? ` (${enquiry.topic})` : ''}`);

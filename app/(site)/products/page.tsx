@@ -10,10 +10,10 @@ import SectionIntro from '@/components/SectionIntro';
 import { products } from '@/lib/products';
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Software for gyms, takeaways, charities & AI',
-  description: 'Ready-made software from Squaberry: gym management, food ordering, a charity donation platform, WhatsApp AI and website chatbots, set up in your brand.',
+  title: 'Software for charities, events, WhatsApp & AI chat',
+  description: 'Ready-made software from Squaberry: a charity donation platform, event ticketing, a WhatsApp AI assistant and website chatbots, set up in your brand.',
   path: '/products',
-  og: 'products',
+  og: 'products-2',
 });
 
 const reasons = [

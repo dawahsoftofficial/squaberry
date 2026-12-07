@@ -4,7 +4,7 @@ import AdminIcon from './AdminIcon';
 import { formatDate } from './format';
 import { requireAdmin } from '@/lib/auth';
 import { countEnquiries, listEnquiries, type Enquiry, type EnquiryKind, type EnquiryStatus } from '@/lib/data';
-import { getProduct } from '@/lib/products';
+import { productName } from '@/lib/products';
 
 export const metadata: Metadata = { title: 'Enquiries' };
 
@@ -102,7 +102,7 @@ export default async function EnquiriesPage({ searchParams }: Props) {
                     </span>
                     <span className="enquiry-excerpt">
                       {enquiry.product
-                        ? <strong><span className="product-badge">{getProduct(enquiry.product)?.name ?? enquiry.product}</span> {enquiry.topic}</strong>
+                        ? <strong><span className="product-badge">{productName(enquiry.product)}</span> {enquiry.topic}</strong>
                         : enquiry.topic && <strong>{enquiry.topic}</strong>}
                       <span>{enquiry.message ? (enquiry.message.length > 140 ? `${enquiry.message.slice(0, 140)}…` : enquiry.message) : 'No message added.'}</span>
                     </span>
