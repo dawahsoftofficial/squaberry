@@ -4,6 +4,7 @@ import '../admin.css';
 import { logout } from '../actions';
 import { isAdmin, PRESENTATIONS_PATH, requirePresentationAccess } from '@/lib/auth';
 import { presentations } from '@/lib/presentations';
+import Logo from '@/components/Logo';
 
 export const metadata: Metadata = { title: 'Presentations — Squaberry', robots: { index: false, follow: false } };
 
@@ -13,7 +14,7 @@ export default async function PresentationsPage() {
   return (
     <main id="main" className="admin-login">
       <div className="admin-login-card presentations-card">
-        <img className="admin-login-logo" src="/assets/squaberry-logo-hand.svg" alt="Squaberry" />
+        <Logo local className="admin-login-logo" />
         <p className="mono">PRESENTATIONS</p>
         <h1>Our presentations.</h1>
         <p className="admin-muted">Each one opens full screen. Use the arrow keys or the buttons to move between slides.</p>

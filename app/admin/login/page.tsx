@@ -4,6 +4,7 @@ import '../admin-base.css';
 import '../admin.css';
 import LoginForm from './LoginForm';
 import { isAdmin, PRESENTATIONS_PATH, teamRole } from '@/lib/auth';
+import Logo from '@/components/Logo';
 
 export const metadata: Metadata = { title: 'Sign in — Squaberry', robots: { index: false, follow: false } };
 
@@ -18,7 +19,7 @@ export default async function AdminLoginPage({ searchParams }: Props) {
   return (
     <main id="main" className="admin-login">
       <div className="admin-login-card">
-        <img className="admin-login-logo" src="/assets/squaberry-logo-hand.svg" alt="Squaberry" />
+        <Logo local className="admin-login-logo" />
         <p className="mono">{forPresentation ? 'PRESENTATIONS' : 'ADMIN'}</p>
         <h1>Sign in.</h1>
         <p className="admin-muted">
