@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import AmanahStory, { AmanahHeroStats, amanahSections } from '@/components/AmanahStory';
 import CaseNav from '@/components/CaseNav';
 import Icon from '@/components/Icon';
 import JsonLd from '@/components/JsonLd';
@@ -51,9 +52,14 @@ export default async function ProductPage({ params }: Props) {
   const service = product.service ? getService(product.service) : undefined;
   // Four related cards sit two by two; three stay in one row (no card alone on a row).
   // Sidebar links, in page order (the gallery only when there are screenshots).
+  // Amanah AI has its own sections (figures, charts and partner logos) in place of the feature grid and screenshots.
+  const isAmanah = product.slug === 'amanah-ai';
+  const steps = product.steps ?? onboardingSteps;
   const sections = [
-    { id: 'features', label: 'What’s included' },
-    ...(wide ? [{ id: 'gallery', label: 'See it in action' }] : []),
+    ...(isAmanah ? amanahSections : [
+      { id: 'features', label: 'What’s included' },
+      ...(wide ? [{ id: 'gallery', label: 'See it in action' }] : []),
+    ]),
     { id: 'setup', label: 'Getting started' },
     { id: 'faq', label: 'Questions' },
   ];
@@ -93,11 +99,13 @@ export default async function ProductPage({ params }: Props) {
         </div>
       </section>
 
-      <div className="container product-cover reveal">
-        <div className="product-cover-media">
-          <Image src={product.cover.src} alt={product.cover.alt} fill sizes="(max-width: 1400px) 100vw, 1320px" priority />
+      {isAmanah ? <AmanahHeroStats /> : (
+        <div className="container product-cover reveal">
+          <div className="product-cover-media">
+            <Image src={product.cover.src} alt={product.cover.alt} fill sizes="(max-width: 1400px) 100vw, 1320px" priority />
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="container case-layout product-layout">
         <aside className="case-side product-side" aria-label="About this product">
@@ -126,6 +134,8 @@ export default async function ProductPage({ params }: Props) {
         </aside>
 
         <div className="product-article" id="product-article">
+          {isAmanah ? <AmanahStory /> : (
+            <>
           <section id="features" aria-labelledby="featuresTitle">
             <SectionIntro label="What’s included" title="Everything you need, ready on day one." id="featuresTitle">
               <p>{product.name} comes set up for your {organisation}, with the features below and room to grow.</p>
@@ -161,13 +171,15 @@ export default async function ProductPage({ params }: Props) {
               </div>
             </section>
           )}
+            </>
+          )}
 
           <section id="setup" className="panel panel-lav product-steps" aria-labelledby="stepsTitle">
             <SectionIntro label="Getting started" title="Live in four simple steps." id="stepsTitle" tone="light">
               <p>We handle the setup, so you can keep running your {organisation} while we get you ready.</p>
             </SectionIntro>
             <ol className="feature-grid cols-4 steps-grid">
-              {onboardingSteps.map((step, index) => (
+              {steps.map((step, index) => (
                 <li className="feature-card reveal" key={step.title}>
                   <span className="feature-top">
                     <span className="feature-icon"><Icon name={step.icon} size={40} /></span>

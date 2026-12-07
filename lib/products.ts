@@ -37,7 +37,11 @@ export type Product = {
   /** The case study of a live site built on this product (cross-linked both ways). */
   caseStudy?: { slug: string; title: string };
   faqs: { question: string; answer: string }[];
+  /** Its own four “Getting started” steps (defaults to onboardingSteps). */
+  steps?: ProductStep[];
 };
+
+export type ProductStep = { icon: string; title: string; text: string };
 
 export const signupInterests = ['Book a demo', 'Get pricing', 'Ask a question'] as const;
 
@@ -115,29 +119,31 @@ export const products: Product[] = [
     ],
   },
   {
-    // Copy follows Amanah's own rules: one charity uses it, no AI features are live, no mobile apps,
-    // it never submits Gift Aid to HMRC and sends no emailed donor receipts. Don't name the charity
-    // running it until they agree in writing. Images are Amanah's own product views with sample data.
+    // Copy follows Amanah's own rules: no AI features are live, no mobile apps, it never submits Gift
+    // Aid to HMRC and sends no emailed donor receipts. Don't name or count the charities using it, never
+    // call a donation a "gift" (Gift Aid is fine) and say "programme", not "appeal". Its page body is
+    // components/AmanahStory.tsx (figures and partner logos from the client presentation); the cover and
+    // gallery are only used on its product card and in search results.
     slug: 'amanah-ai',
     name: 'Amanah AI',
-    headline: 'Donor website, back office and Gift Aid for UK Islamic charities',
+    headline: 'Every donation, from every source, managed in one place',
     category: 'Charities',
-    tagline: 'Donations, donors and Gift Aid, in one system.',
-    intro: 'A donor website and back office for UK Islamic charities: appeals and checkout on your own domain, the fund type recorded on every gift, from Zakat and Sadaqah to Fidyah and Qurbani, and Gift Aid tracked on each donation.',
+    tagline: 'Every donation, handled like an amanah.',
+    intro: 'Hassle-free management of every donation, from every source, in one place: a donor website in your own style and one back office for your whole team. Made for UK Islamic charities.',
     icon: 'charity',
     accent: '#ff8fc8',
     organisation: 'charity',
     service: 'web-app-development',
     cover: { src: '/assets/products/amanah-ai.jpg', alt: 'Amanah AI back office showing a Zakat donation record, beside the donor checkout on a phone, with sample data' },
-    highlights: ['Your own donor website, on your own domain', 'Zakat, Sadaqah and every other fund recorded on each gift', 'Donations go straight into your own Stripe and GoCardless accounts'],
+    highlights: ['Your own donor website, in your brand, on your domain', 'Zakat, Sadaqah and every fund recorded on each donation', 'Donations go straight into your own Stripe and GoCardless accounts'],
     features: [
-      { icon: 'web', title: 'Donor website and checkout', text: 'Appeals, events, news and pages on your domain, with a basket that pays for several appeals at once by card, Apple Pay, Google Pay or Direct Debit.' },
+      { icon: 'web', title: 'Donor website and checkout', text: 'Programmes, events, news and pages on your domain, with a basket that pays for several programmes at once by card, Apple Pay, Google Pay or Direct Debit.' },
       { icon: 'calculator', title: 'Zakat where you allow it', text: 'Donors choose General, Sadaqah or Zakat on projects you mark Zakat-eligible, and a Zakat calculator adds what they owe to the basket.' },
-      { icon: 'funds', title: 'A fund on every gift', text: '13 fund types, from Zakat al-Maal and Zakat al-Fitr to Fidyah, Qurbani and Aqiqah, recorded on every donation wherever it came from.' },
-      { icon: 'members', title: 'Donor records', text: 'Each donor’s gifts, Direct Debit mandates, contact preferences and change history in one place, with duplicates merged safely.' },
-      { icon: 'payments', title: 'Regular and phone giving', text: 'Monthly card and Direct Debit gifts, and phone gifts your staff take on your own site, tagged by how they came in.' },
+      { icon: 'funds', title: 'A fund on every donation', text: 'Your own fund types, from Zakat and Sadaqah to Fidya, Qurbani and Aqiqah, recorded on every donation wherever it came from.' },
+      { icon: 'members', title: 'Donor records', text: 'Each donor’s donations, Direct Debit mandates, contact preferences and change history in one place.' },
+      { icon: 'payments', title: 'Regular and phone donations', text: 'Monthly card and Direct Debit donations, and phone donations your staff take on your own site, tagged by how they came in.' },
       { icon: 'import', title: 'Imports with an undo', text: 'Bring in JustGiving and LaunchGood payouts, collections and cheques by spreadsheet, with a preview first and an undo afterwards.' },
-      { icon: 'gift-aid', title: 'Gift Aid on every donation', text: 'Declarations and claim status on each gift, and claim files your team checks and submits through HMRC Charities Online.' },
+      { icon: 'gift-aid', title: 'Gift Aid on every donation', text: 'Declarations and claim status on each donation, and claim files your team checks and submits through HMRC Charities Online.' },
       { icon: 'security', title: 'Roles and secure sign-in', text: 'Three staff roles, an authenticator code at every back-office sign-in and a record of who changed what.' },
     ],
     gallery: [
@@ -145,11 +151,17 @@ export const products: Product[] = [
       { src: '/assets/products/amanah-ai-2.jpg', alt: 'Donation box on a phone with General, Sadaqah and Zakat options, with sample data' },
       { src: '/assets/products/amanah-ai-3.jpg', alt: 'Gift Aid export screen choosing a date range and claim options, with sample data' },
     ],
-    audience: ['UK Islamic charities', 'Relief and development charities', 'Zakat and Sadaqah appeals'],
+    audience: ['UK Islamic charities', 'Relief and development charities', 'Zakat and Sadaqah programmes'],
+    steps: [
+      { icon: 'chat', title: 'Talk to us', text: 'A short call about your programmes, data and payment setup.' },
+      { icon: 'calendar', title: 'See it running', text: 'We walk you through Amanah AI and agree a plan that suits your charity.' },
+      { icon: 'build', title: 'Set up for you', text: 'Your brand, programmes and data, with Stripe and GoCardless tested before a real donor sees them.' },
+      { icon: 'evolve', title: 'Go live', text: 'Launch with training for your team, and support whenever you need it.' },
+    ],
     faqs: [
-      { question: 'Can we keep our current website?', answer: 'No. Amanah AI replaces your donor website, on your own domain: appeals, news, events and pages as well as the checkout. Redirects send your old web addresses to the new pages.' },
+      { question: 'Can we keep our current website?', answer: 'No. Amanah AI replaces your donor website, on your own domain: programmes, news, events and pages as well as the checkout. Redirects send your old web addresses to the new pages.' },
       { question: 'Does it submit our Gift Aid claim to HMRC?', answer: 'No. It records Gift Aid on every donation and builds claim files. Your team checks them, submits the claim through HMRC Charities Online and records what HMRC pays.' },
-      { question: 'Can we bring our donors and their giving history?', answer: 'Yes, by spreadsheet import, with a preview before it runs and an undo afterwards. Whether your Direct Debit mandates can move depends on who holds them today, and you’ll know before you sign.' },
+      { question: 'Can we bring our donors and their donation history?', answer: 'Yes, by spreadsheet import, with a preview before it runs and an undo afterwards. Whether your Direct Debit mandates can move depends on who holds them today, and you’ll know before you sign.' },
       { question: 'Is there AI in Amanah AI?', answer: 'Not yet. The name is where the product is going. No AI features are live today, and no AI touches your donor data.' },
       { question: 'How much does it cost?', answer: 'A one-off setup fee and a monthly fee, quoted in writing for your charity. Donations go straight into your own Stripe and GoCardless accounts. Choose “Get pricing” in the form and we’ll send you a quote.' },
     ],
@@ -232,7 +244,7 @@ export const productsForService = (serviceSlug: string) => products.filter(produ
 export const productForCaseStudy = (projectSlug: string) => products.find(product => product.caseStudy?.slug === projectSlug);
 
 /** The four steps from signup to launch, shown on every product page. */
-export const onboardingSteps = [
+export const onboardingSteps: ProductStep[] = [
   { icon: 'mail', title: 'Sign up', text: 'Tell us about your business with the form. It takes a minute.' },
   { icon: 'calendar', title: 'Demo and plan', text: 'We walk you through the product and agree the setup and price.' },
   { icon: 'build', title: 'Set up for you', text: 'We add your branding, content and data, and test everything with you.' },
