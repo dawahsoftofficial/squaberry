@@ -5,7 +5,7 @@
     "qr_url": "https://squaberry.co.uk"
   },
   "people": [
-    { "slug": "ali", "name": "Ali Akbar", "role": "Business Developer", "phone": "+44 7405 477606" },
+    { "slug": "ali", "name": "Ali Akbar", "role": "Chief Business Officer", "phone": "+44 7405 477606" },
     { "slug": "nayaf", "name": "Nayaf Sheikh", "role": "Chief Business Officer", "phone": "+44 7846 819679", "email": "nayaf@squaberry.co.uk" }
   ]
 }
