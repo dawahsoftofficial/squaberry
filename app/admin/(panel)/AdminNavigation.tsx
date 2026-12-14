@@ -9,6 +9,9 @@ import Logo from '@/components/Logo';
 
 const sections = [
   { href: '/admin', label: 'Enquiries', icon: 'inbox' },
+  { href: '/admin/queries', label: 'Queries', icon: 'queries' },
+  { href: '/admin/products', label: 'Products', icon: 'products' },
+  { href: '/admin/clients', label: 'Clients', icon: 'clients' },
   { href: '/admin/portfolio', label: 'Portfolio', icon: 'portfolio' },
   { href: '/admin/users', label: 'Users', icon: 'users' },
 ] as const;

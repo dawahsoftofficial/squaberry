@@ -11,9 +11,25 @@ CREATE TABLE IF NOT EXISTS enquiries (
   product VARCHAR(60) NULL,
   phone VARCHAR(40) NULL,
   status ENUM('new', 'read', 'archived') NOT NULL DEFAULT 'new',
+  -- Product queries only (product IS NOT NULL): the onboarding pipeline shown in admin Queries.
+  stage ENUM('unread', 'contacted', 'meeting_booked', 'in_progress', 'payment_done', 'completed', 'cancelled') NULL,
+  referrer VARCHAR(60) NULL,
+  answers TEXT NULL,
+  demo_product VARCHAR(60) NULL,
+  demo_sent_at DATETIME NULL,
+  meeting_at DATETIME NULL,
+  meeting_notes TEXT NULL,
+  cancel_reason VARCHAR(300) NULL,
+  payment_plan_id INT UNSIGNED NULL,
+  payment_amount_pence INT UNSIGNED NULL,
+  payment_link_url VARCHAR(500) NULL,
+  payment_link_sent_at DATETIME NULL,
+  client_id INT UNSIGNED NULL,
+  stage_changed_at DATETIME NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  KEY idx_enquiries_status_created (status, created_at)
+  KEY idx_enquiries_status_created (status, created_at),
+  KEY idx_enquiries_stage (stage, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS portfolio_items (
@@ -93,4 +109,187 @@ CREATE TABLE IF NOT EXISTS presentation_files (
   content MEDIUMBLOB NOT NULL,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (slug, path)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===========================================================================================
+-- Product onboarding: query pipeline, products, clients, billing and the customer portal.
+-- The admin (this repo) and the customer portal (../customer-portal, my.squaberry.co.uk) share
+-- these tables; this file is their single source. Every change here is additive.
+-- ===========================================================================================
+
+-- Per-product settings the admin edits (the product copy itself stays in lib/products.ts).
+-- The demo password is encrypted (lib/secret-box.ts, key from ADMIN_SESSION_SECRET).
+CREATE TABLE IF NOT EXISTS product_settings (
+  product_slug VARCHAR(60) NOT NULL PRIMARY KEY,
+  demo_url VARCHAR(500) NULL,
+  demo_email VARCHAR(160) NULL,
+  demo_password_enc VARCHAR(500) NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Any number of packages per product, each with any number of plans (monthly, yearly, one-off).
+CREATE TABLE IF NOT EXISTS product_packages (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  product_slug VARCHAR(60) NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  description VARCHAR(300) NULL,
+  features TEXT NULL,
+  status ENUM('active', 'quote', 'hidden') NOT NULL DEFAULT 'active',
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_packages_product (product_slug, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS package_plans (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  package_id INT UNSIGNED NOT NULL,
+  label VARCHAR(60) NOT NULL,
+  billing ENUM('month', 'year', 'one_off') NOT NULL DEFAULT 'month',
+  amount_pence INT UNSIGNED NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'GBP',
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_plans_package (package_id, sort_order),
+  CONSTRAINT fk_plans_package FOREIGN KEY (package_id) REFERENCES product_packages (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A client: an organisation that has paid for at least one product.
+CREATE TABLE IF NOT EXISTS clients (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  organisation VARCHAR(160) NOT NULL,
+  status ENUM('active', 'expired') NOT NULL DEFAULT 'active',
+  stripe_customer_id VARCHAR(64) NULL,
+  enquiry_id INT UNSIGNED NULL,
+  referrer VARCHAR(60) NULL,
+  notes TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_clients_status (status),
+  KEY idx_clients_stripe (stripe_customer_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What a client has: one row per product, with its package, plan, stage, instance and branding.
+CREATE TABLE IF NOT EXISTS client_products (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  client_id INT UNSIGNED NOT NULL,
+  product_slug VARCHAR(60) NOT NULL,
+  package_name VARCHAR(80) NULL,
+  plan_label VARCHAR(60) NULL,
+  billing ENUM('month', 'year', 'one_off') NULL,
+  amount_pence INT UNSIGNED NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'GBP',
+  stage ENUM('payment', 'training', 'live', 'paused') NOT NULL DEFAULT 'payment',
+  live_url VARCHAR(500) NULL,
+  admin_url VARCHAR(500) NULL,
+  next_step VARCHAR(160) NULL,
+  next_step_at DATETIME NULL,
+  started_at DATE NULL,
+  next_payment_at DATE NULL,
+  stripe_subscription_id VARCHAR(64) NULL,
+  custom_domain VARCHAR(253) NULL,
+  domain_verified_at DATETIME NULL,
+  logo_url VARCHAR(500) NULL,
+  theme_colours VARCHAR(120) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_client_products_client (client_id),
+  KEY idx_client_products_product (product_slug),
+  KEY idx_client_products_subscription (stripe_subscription_id),
+  CONSTRAINT fk_client_products_client FOREIGN KEY (client_id) REFERENCES clients (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A copy of each invoice (Stripe stays the record for money; the webhook keeps these in sync).
+CREATE TABLE IF NOT EXISTS invoices (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  client_id INT UNSIGNED NOT NULL,
+  description VARCHAR(160) NOT NULL,
+  amount_pence INT UNSIGNED NOT NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'GBP',
+  status ENUM('paid', 'open', 'failed', 'void') NOT NULL DEFAULT 'open',
+  issued_at DATE NOT NULL,
+  paid_at DATE NULL,
+  pdf_url VARCHAR(500) NULL,
+  stripe_invoice_id VARCHAR(64) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_invoices_stripe (stripe_invoice_id),
+  KEY idx_invoices_client (client_id, issued_at),
+  CONSTRAINT fk_invoices_client FOREIGN KEY (client_id) REFERENCES clients (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- People who can sign in to the customer portal. No passwords: sign-in is by one-time email link.
+CREATE TABLE IF NOT EXISTS portal_users (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  client_id INT UNSIGNED NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(254) NOT NULL,
+  phone VARCHAR(40) NULL,
+  role ENUM('owner', 'member') NOT NULL DEFAULT 'member',
+  email_onboarding TINYINT(1) NOT NULL DEFAULT 1,
+  email_news TINYINT(1) NOT NULL DEFAULT 0,
+  terms_accepted_at DATETIME NULL,
+  last_sign_in_at DATETIME NULL,
+  removed_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_portal_users_email (email),
+  KEY idx_portal_users_client (client_id),
+  CONSTRAINT fk_portal_users_client FOREIGN KEY (client_id) REFERENCES clients (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One-time sign-in links (only a SHA-256 hash of each token is stored).
+CREATE TABLE IF NOT EXISTS portal_login_tokens (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  purpose ENUM('sign_in', 'invite') NOT NULL DEFAULT 'sign_in',
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_portal_tokens_hash (token_hash),
+  KEY idx_portal_tokens_user (user_id),
+  CONSTRAINT fk_portal_tokens_user FOREIGN KEY (user_id) REFERENCES portal_users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Portal sessions (hash of the cookie value), so "sign out on every device" can end them all.
+CREATE TABLE IF NOT EXISTS portal_sessions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  session_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  last_seen_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_portal_sessions_hash (session_hash),
+  KEY idx_portal_sessions_user (user_id),
+  CONSTRAINT fk_portal_sessions_user FOREIGN KEY (user_id) REFERENCES portal_users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Messages, call requests and upgrade requests sent from the portal, with the team's reply.
+CREATE TABLE IF NOT EXISTS client_requests (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  client_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NULL,
+  kind ENUM('message', 'call', 'upgrade', 'product') NOT NULL DEFAULT 'message',
+  product_slug VARCHAR(60) NULL,
+  subject VARCHAR(160) NOT NULL,
+  message TEXT NOT NULL,
+  status ENUM('new', 'in_review', 'answered', 'booked', 'closed') NOT NULL DEFAULT 'new',
+  reply TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_client_requests_client (client_id, created_at),
+  CONSTRAINT fk_client_requests_client FOREIGN KEY (client_id) REFERENCES clients (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Everything that happens to a product query or client: who did what, when.
+CREATE TABLE IF NOT EXISTS activity_log (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  enquiry_id INT UNSIGNED NULL,
+  client_id INT UNSIGNED NULL,
+  actor VARCHAR(80) NOT NULL,
+  action VARCHAR(60) NOT NULL,
+  detail VARCHAR(500) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_activity_enquiry (enquiry_id, created_at),
+  KEY idx_activity_client (client_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

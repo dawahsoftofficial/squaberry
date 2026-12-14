@@ -31,6 +31,21 @@ const addedColumns = {
   enquiries: [
     ['product', 'VARCHAR(60) NULL AFTER source_page'],
     ['phone', 'VARCHAR(40) NULL AFTER product'],
+    // Product onboarding pipeline (admin Queries). All nullable, so older code keeps working.
+    ['stage', "ENUM('unread', 'contacted', 'meeting_booked', 'in_progress', 'payment_done', 'completed', 'cancelled') NULL AFTER status"],
+    ['referrer', 'VARCHAR(60) NULL AFTER stage'],
+    ['answers', 'TEXT NULL AFTER referrer'],
+    ['demo_product', 'VARCHAR(60) NULL AFTER answers'],
+    ['demo_sent_at', 'DATETIME NULL AFTER demo_product'],
+    ['meeting_at', 'DATETIME NULL AFTER demo_sent_at'],
+    ['meeting_notes', 'TEXT NULL AFTER meeting_at'],
+    ['cancel_reason', 'VARCHAR(300) NULL AFTER meeting_notes'],
+    ['payment_plan_id', 'INT UNSIGNED NULL AFTER cancel_reason'],
+    ['payment_amount_pence', 'INT UNSIGNED NULL AFTER payment_plan_id'],
+    ['payment_link_url', 'VARCHAR(500) NULL AFTER payment_amount_pence'],
+    ['payment_link_sent_at', 'DATETIME NULL AFTER payment_link_url'],
+    ['client_id', 'INT UNSIGNED NULL AFTER payment_link_sent_at'],
+    ['stage_changed_at', 'DATETIME NULL AFTER client_id'],
   ],
   portfolio_items: [
     ['slug', 'VARCHAR(140) NULL AFTER image_url'],
@@ -63,6 +78,19 @@ if (!indexes.length) {
   await connection.query('ALTER TABLE portfolio_items ADD UNIQUE KEY uniq_portfolio_slug (slug)');
   console.log('Added unique index on portfolio_items.slug');
 }
+const [stageIndex] = await connection.query("SHOW INDEX FROM enquiries WHERE Key_name = 'idx_enquiries_stage'");
+if (!stageIndex.length) {
+  await connection.query('ALTER TABLE enquiries ADD KEY idx_enquiries_stage (stage, created_at)');
+  console.log('Added index on enquiries.stage');
+}
+
+// Product enquiries from before the pipeline existed get a stage from their old inbox status, once.
+const [staged] = await connection.query(
+  `UPDATE enquiries SET stage = CASE status WHEN 'archived' THEN 'cancelled' WHEN 'read' THEN 'contacted' ELSE 'unread' END,
+     stage_changed_at = UTC_TIMESTAMP()
+   WHERE product IS NOT NULL AND stage IS NULL`,
+);
+if (staged.affectedRows) console.log(`Gave ${staged.affectedRows} existing product enquiries a pipeline stage`);
 
 const [tables] = await connection.query('SHOW TABLES');
 console.log('Schema applied. Tables:', tables.map(row => Object.values(row)[0]).join(', '));

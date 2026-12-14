@@ -215,3 +215,72 @@ export async function sendConfirmationEmail(enquiry: EnquiryMail): Promise<void>
     console.error(`Enquiry ${enquiry.id} confirmation could not be sent:`, error instanceof Error ? error.message : error);
   }
 }
+
+// --- Product onboarding emails (admin Queries and Clients) ------------------------------------
+
+export type CustomerEmail = {
+  to: { name: string; email: string };
+  subject: string;
+  heading: string;
+  /** Plain-text paragraphs; escaped here. */
+  paragraphs: string[];
+  /** Label: value rows shown in a lilac box (e.g. demo login details). */
+  details?: [string, string][];
+  button?: { label: string; url: string };
+  fine?: string;
+};
+
+/**
+ * Sends an onboarding email to a customer (demo link, meeting, payment link, portal invite), with the
+ * team inbox as Reply-To. Returns false if it wasn't sent. In development without SMTP_HOST the
+ * message is printed to the server log instead, so flows can still be followed.
+ */
+export async function sendCustomerEmail(mail: CustomerEmail): Promise<boolean> {
+  const client = smtp();
+  const from = process.env.MAIL_FROM || process.env.SMTP_USER;
+  const team = process.env.MAIL_TO || process.env.SMTP_USER;
+  const text = [
+    ...mail.paragraphs,
+    ...(mail.details?.length ? ['', ...mail.details.map(([label, value]) => `${label}: ${value}`)] : []),
+    ...(mail.button ? ['', `${mail.button.label}: ${mail.button.url}`] : []),
+    ...(mail.fine ? ['', mail.fine] : []),
+    '',
+    'The Squaberry team',
+    SITE_URL,
+  ].join('\n');
+  if (!client || !from) {
+    if (process.env.NODE_ENV !== 'production') console.info(`[dev] email to ${mail.to.email}: ${mail.subject}\n${text}`);
+    return false;
+  }
+  const html = `<!doctype html>
+<html lang="en-GB"><body style="margin:0;padding:0;background:#f3f1ec">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f1ec">
+  <tr><td align="center" style="padding:32px 16px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;border-radius:18px;overflow:hidden;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a">
+      <tr><td style="padding:22px 28px;background:#1c1c1c">
+        <span style="display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:3px;background-color:#7c55f7;background-image:linear-gradient(135deg,#3d72f5,#7c55f7,#d4479c,#f58a3d);vertical-align:middle"></span>
+        <span style="color:#fffffd;font-size:18px;font-weight:bold;letter-spacing:-0.3px;vertical-align:middle">Squaberry</span>
+      </td></tr>
+      <tr><td style="padding:32px 28px 8px">
+        <h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;letter-spacing:-0.4px">${escapeHtml(mail.heading)}</h1>
+        ${mail.paragraphs.map(p => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#444">${escapeHtml(p)}</p>`).join('')}
+        ${mail.details?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 8px;border-radius:12px;background:#f4f2ff"><tr><td style="padding:16px 20px">${mail.details.map(([label, value]) => `<p style="margin:0 0 6px;font-size:14px;color:#6a5bb5"><strong>${escapeHtml(label)}:</strong> <span style="color:#1a1a1a">${escapeHtml(value)}</span></p>`).join('')}</td></tr></table>` : ''}
+        ${mail.button ? `<p style="margin:22px 0"><a href="${escapeHtml(mail.button.url)}" style="display:inline-block;padding:13px 20px;border-radius:12px;background:#7c55f7;color:#ffffff;font-weight:bold;text-decoration:none">${escapeHtml(mail.button.label)}</a></p>` : ''}
+        ${mail.fine ? `<p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:#6b7280">${escapeHtml(mail.fine)}</p>` : ''}
+        <p style="margin:18px 0 28px;font-size:15px;line-height:1.6">The Squaberry team</p>
+      </td></tr>
+      <tr><td style="padding:18px 28px;border-top:1px solid #ecebe6;font-size:12px;line-height:1.6;color:#888">
+        <a href="${SITE_URL}" style="color:#6a5bb5;text-decoration:none">squaberry.co.uk</a> · Fresh ideas. Solid tech.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`;
+  try {
+    await client.sendMail({ from, to: { name: oneLine(mail.to.name), address: mail.to.email }, replyTo: team, subject: oneLine(mail.subject).slice(0, 180), text, html });
+    return true;
+  } catch (error) {
+    console.error('Customer email could not be sent:', error instanceof Error ? error.message : error);
+    return false;
+  }
+}

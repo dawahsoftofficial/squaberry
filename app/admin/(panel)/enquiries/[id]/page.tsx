@@ -58,7 +58,8 @@ export default async function EnquiryPage({ params }: Props) {
             <div><dt>Received</dt><dd><time dateTime={new Date(enquiry.created_at).toISOString()}>{formatDate(enquiry.created_at)}</time></dd></div>
           </dl>
           <div className="enquiry-actions">
-            <a className="button" href={`mailto:${enquiry.email}?subject=${replySubject}`}>Reply by email <span className="arrow" aria-hidden="true">↗</span></a>
+            {product && <Link className="button" href={`/admin/queries/${enquiry.id}`}>Open in Queries <span className="arrow" aria-hidden="true">→</span></Link>}
+            <a className={product ? 'admin-button' : 'button'} href={`mailto:${enquiry.email}?subject=${replySubject}`}>Reply by email <span className="arrow" aria-hidden="true">↗</span></a>
             {enquiry.status === 'new' && <StatusButton id={enquiry.id} status="read" label="Mark as read" />}
             {enquiry.status === 'read' && <StatusButton id={enquiry.id} status="new" label="Mark as new" />}
             {enquiry.status === 'archived'

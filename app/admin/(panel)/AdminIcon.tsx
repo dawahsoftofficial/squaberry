@@ -1,8 +1,11 @@
-import { Bell, BriefcaseBusiness, ChevronDown, ChevronRight, ExternalLink, Inbox, LogOut, Presentation, User, Users, type LucideIcon } from 'lucide-react';
+import { Bell, BriefcaseBusiness, Building2, ChevronDown, ChevronRight, ExternalLink, Inbox, KanbanSquare, LogOut, Package, Presentation, User, Users, type LucideIcon } from 'lucide-react';
 
 // Admin icons, also from Lucide.
 const icons = {
   inbox: Inbox,
+  queries: KanbanSquare,
+  products: Package,
+  clients: Building2,
   portfolio: BriefcaseBusiness,
   external: ExternalLink,
   bell: Bell,
