@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { getTeamUserAuth, getTeamUserLogin, recordTeamUserLogin, type TeamRole } from '@/lib/data';
 import { hashPassword, verifyPassword } from '@/lib/password-hash.mjs';
 
-// Single-admin login: the password lives in ADMIN_PASSWORD, and a signed, expiring cookie
+// Single-admin login: the admin email (ADMIN_EMAIL) and ADMIN_PASSWORD, and a signed, expiring cookie
 // (HMAC with ADMIN_SESSION_SECRET) marks the session. Every admin page and action calls requireAdmin().
 
 export const SESSION_COOKIE = 'sq_admin';
@@ -26,6 +26,17 @@ function safeEqual(a: string, b: string): boolean {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
+}
+
+// The site admin signs in with this email and ADMIN_PASSWORD. ADMIN_EMAIL, or the team inbox
+// (MAIL_TO) when it isn't set.
+export function adminEmail(): string {
+  return (process.env.ADMIN_EMAIL || process.env.MAIL_TO || '').trim().toLowerCase();
+}
+
+export function isAdminEmail(email: string): boolean {
+  const expected = adminEmail();
+  return expected !== '' && email.trim().toLowerCase() === expected;
 }
 
 export function passwordMatches(candidate: string): boolean {

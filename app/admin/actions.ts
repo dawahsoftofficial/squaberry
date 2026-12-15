@@ -6,6 +6,7 @@ import { revalidatePath, updateTag } from 'next/cache';
 import { portfolioTag } from '@/lib/portfolio';
 import {
   createSessionValue,
+  isAdminEmail,
   passwordMatches,
   PRESENTATIONS_PATH,
   requireAdmin,
@@ -39,7 +40,7 @@ const failedLogins = new Map<string, number[]>();
 const LOGIN_LIMIT = 5;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
-export type LoginState = { error: string };
+export type LoginState = { error: string; email?: string };
 
 // Where to go after signing in: only our own admin pages, never another site.
 function safeNext(value: FormDataEntryValue | null, fallback: string): string {
@@ -47,15 +48,16 @@ function safeNext(value: FormDataEntryValue | null, fallback: string): string {
   return /^\/admin(\/[a-z0-9-]+)*$/.test(next) ? next : fallback;
 }
 
-// One sign-in page for both: an empty email means the site admin (ADMIN_PASSWORD); an email means a
-// team login from /admin/users, which opens only what its role allows.
+// One sign-in page for both, and both need an email: the admin email (ADMIN_EMAIL, else MAIL_TO) with
+// ADMIN_PASSWORD signs in the site admin; any other email is a team login from /admin/users, which opens
+// only what its role allows.
 export async function login(_previous: LoginState, formData: FormData): Promise<LoginState> {
   const headerList = await headers();
   const ip = headerList.get('x-forwarded-for')?.split(',')[0]?.trim() || headerList.get('x-real-ip') || 'unknown';
   const now = Date.now();
   const attempts = (failedLogins.get(ip) ?? []).filter(time => time > now - LOGIN_WINDOW_MS);
   if (attempts.length >= LOGIN_LIMIT) {
-    return { error: 'Too many attempts. Please wait 15 minutes and try again.' };
+    return { error: 'Too many attempts. Please wait 15 minutes and try again.', email: String(formData.get('email') ?? '').trim().slice(0, 160) };
   }
 
   const email = String(formData.get('email') ?? '').trim().slice(0, 160);
@@ -63,16 +65,18 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   const fail = async (message: string) => {
     failedLogins.set(ip, [...attempts, now]);
     await new Promise(resolve => setTimeout(resolve, 800)); // slows password guessing
-    return { error: message };
+    return { error: message, email };
   };
 
-  if (email) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter your email address.', email };
+
+  if (!isAdminEmail(email)) {
     let team: Awaited<ReturnType<typeof signInTeamUser>> = null;
     try {
       team = await signInTeamUser(email, password);
     } catch (error) {
       console.error('Team sign-in failed:', error instanceof Error ? error.message : error);
-      return { error: 'Sign-in isn’t available right now. Please try again shortly.' };
+      return { error: 'Sign-in isn’t available right now. Please try again shortly.', email };
     }
     if (!team) return fail('That email and password don’t match.');
     failedLogins.delete(ip);
@@ -80,7 +84,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     redirect(next.startsWith(PRESENTATIONS_PATH) ? next : PRESENTATIONS_PATH);
   }
 
-  if (!passwordMatches(password)) return fail('That password isn’t right.');
+  if (!passwordMatches(password)) return fail('That email and password don’t match.');
 
   failedLogins.delete(ip);
   const session = createSessionValue();

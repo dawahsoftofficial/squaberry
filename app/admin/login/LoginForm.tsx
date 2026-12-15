@@ -9,8 +9,8 @@ export default function LoginForm({ next }: { next: string }) {
     <form action={action} className="admin-form">
       <input type="hidden" name="next" value={next} />
       <div className="field">
-        <label htmlFor="email">Email <span className="optional">(team logins; leave empty for the site admin)</span></label>
-        <input id="email" name="email" type="email" autoComplete="username" />
+        <label htmlFor="email">Email</label>
+        <input id="email" name="email" type="email" inputMode="email" autoComplete="username" required defaultValue={state.email} key={state.email} />
       </div>
       <div className="field">
         <label htmlFor="password">Password</label>
