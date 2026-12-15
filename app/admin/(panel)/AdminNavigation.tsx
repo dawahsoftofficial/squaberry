@@ -23,12 +23,22 @@ function useAdminSection() {
 
 export function AdminSidebar() {
   const section = useAdminSection();
+  const navRef = useRef<HTMLElement>(null);
+
+  // Below 820px the navigation is one row that scrolls sideways: keep the current section in view.
+  useEffect(() => {
+    const nav = navRef.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current=page]');
+    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+  }, [section]);
+
   return (
     <aside className="admin-sidebar">
       <Link href="/admin" className="admin-brand" aria-label="Squaberry admin home">
         <Logo local alt="" />
       </Link>
-      <nav className="admin-nav" aria-label="Admin navigation">
+      <nav className="admin-nav" aria-label="Admin navigation" ref={navRef}>
         {sections.map(item => (
           <Link key={item.href} href={item.href} aria-current={section === item ? 'page' : undefined}>
             <AdminIcon name={item.icon} />

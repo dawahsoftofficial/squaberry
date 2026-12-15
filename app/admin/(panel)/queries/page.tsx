@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import AdminIcon from '../AdminIcon';
+import CurrentInView from '../CurrentInView';
 import { formatDate } from '../format';
 import { meetingTime } from '../money';
 import { DbError, Flash, initials, StageBadge } from '../onboarding-ui';
@@ -63,6 +64,7 @@ export default async function QueriesPage({ searchParams }: Props) {
 
       <div className="inbox-card queries-card">
         <div className="inbox-filters">
+          <CurrentInView watch={`${stage}:${product ?? ''}`} />
           <nav className="admin-tabs" aria-label="Filter queries by stage">
             {(['all', ...stages] as const).map(value => (
               <Link key={value} href={href(value, product)} aria-current={stage === value ? 'page' : undefined}>

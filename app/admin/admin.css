@@ -246,8 +246,13 @@
   .admin-brand,.admin-context-root{display:none}
   .admin-mobile-brand{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;border:1px solid var(--a-border);background:var(--bg)}
   .admin-mobile-brand img{width:17px;height:auto}
-  .admin-nav{display:flex;gap:4px}
+  /* One row that scrolls sideways inside itself, so the page never does. */
+  .admin-nav{position:relative;display:flex;flex:1 1 auto;gap:4px;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;padding:4px 2px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+  .admin-nav::-webkit-scrollbar{display:none}
+  .admin-nav a{flex:none;white-space:nowrap}
+  .admin-nav a:last-child{margin-right:24px}
   .admin-nav a,.admin-view-site{min-height:44px}
+  .admin-view-site{flex:none;white-space:nowrap}
   .admin-nav a[aria-current=page]::after{display:none}
   .admin-view-site{margin:0}
   .admin-main{padding-top:28px}

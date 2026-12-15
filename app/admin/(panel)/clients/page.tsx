@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import AdminIcon from '../AdminIcon';
+import CurrentInView from '../CurrentInView';
 import { daysUntil, inDays, price, shortDate } from '../money';
 import { DbError, Flash } from '../onboarding-ui';
 import { requireAdmin } from '@/lib/auth';
@@ -68,6 +69,7 @@ export default async function ClientsPage({ searchParams }: Props) {
 
       <div className="ob-table-card">
         <div className="inbox-filters">
+          <CurrentInView watch={`${product ?? ''}:${status}`} />
           <nav className="admin-tabs" aria-label="Filter clients by product">
             <Link href={href(null, status)} aria-current={!product ? 'page' : undefined}>All products</Link>
             {products.map(item => (

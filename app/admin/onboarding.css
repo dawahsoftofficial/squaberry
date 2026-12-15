@@ -192,4 +192,7 @@
   .admin :is(.queries-card,.ob-table-card) :is(.admin-tabs,.kind-tabs){display:flex;flex-wrap:nowrap;width:100%;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
   .admin :is(.queries-card,.ob-table-card) :is(.admin-tabs,.kind-tabs)::-webkit-scrollbar{display:none}
   .admin :is(.queries-card,.ob-table-card) :is(.admin-tabs,.kind-tabs) a{flex:none;flex-direction:row;gap:8px;min-height:42px;padding:0 12px;font-size:13px;white-space:nowrap}
+  /* The client page's section tabs: one row, scrolled by .ob-client-tabs */
+  .admin .ob-client-tabs .admin-tabs{display:flex;flex-wrap:nowrap;width:max-content}
+  .admin .ob-client-tabs .admin-tabs a{flex:none;flex-direction:row;gap:8px;min-height:42px;padding:0 12px;font-size:13px;white-space:nowrap}
 }

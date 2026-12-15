@@ -12,6 +12,7 @@ import {
 } from '../../../onboarding-actions';
 import { formatDate } from '../../format';
 import { billingLabel, daysUntil, inDays, londonDateInput, money, price, shortDate } from '../../money';
+import CurrentInView from '../../CurrentInView';
 import { Flash, initials } from '../../onboarding-ui';
 import { requireAdmin } from '@/lib/auth';
 import {
@@ -99,6 +100,7 @@ export default async function ClientPage({ params, searchParams }: Props) {
       <Flash done={query.done} error={query.error} />
 
       <div className="ob-client-tabs">
+        <CurrentInView watch={tab} />
         <nav className="admin-tabs" aria-label="Client sections">
           {tabs.map(item => (
             <Link key={item.value} href={`/admin/clients/${client.id}${item.value === 'overview' ? '' : `?tab=${item.value}`}`} aria-current={tab === item.value ? 'page' : undefined}>
