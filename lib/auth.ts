@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import { getTeamUserAuth, getTeamUserLogin, recordTeamUserLogin } from '@/lib/data';
+import { getTeamUser, getTeamUserAuth, getTeamUserLogin, recordTeamUserLogin } from '@/lib/data';
 import { adminSections, roleCanOpen, roleHome, type AdminSection, type TeamRole } from '@/lib/team-roles';
 import { hashPassword, verifyPassword } from '@/lib/password-hash.mjs';
 
@@ -73,6 +73,12 @@ export const getAdminAccess = cache(async (): Promise<AdminAccess | null> => {
 
 /** True for the site admin and Administrators. */
 export const hasFullAccess = (access: AdminAccess | null) => access?.kind === 'admin' || access?.role === 'administrator';
+
+/** The name to record against things someone does ("Admin" for the site admin). */
+export async function actorName(access: AdminAccess): Promise<string> {
+  if (access.kind === 'admin') return 'Admin';
+  return (await getTeamUser(access.id).catch(() => null))?.name ?? 'Team member';
+}
 
 export function canOpen(access: AdminAccess | null, section: AdminSection): boolean {
   if (!access) return false;

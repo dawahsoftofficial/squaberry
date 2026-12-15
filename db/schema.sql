@@ -297,3 +297,29 @@ CREATE TABLE IF NOT EXISTS activity_log (
   KEY idx_activity_enquiry (enquiry_id, created_at),
   KEY idx_activity_client (client_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Task manager (/admin/tasks): projects, each a board of To do / In progress / Done cards.
+CREATE TABLE IF NOT EXISTS task_projects (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(80) NOT NULL,
+  colour CHAR(7) NOT NULL DEFAULT '#b3a8ff',
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  project_id INT UNSIGNED NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  notes TEXT NULL,
+  status ENUM('todo', 'doing', 'done') NOT NULL DEFAULT 'todo',
+  position INT NOT NULL DEFAULT 0,
+  assignee VARCHAR(80) NULL,
+  due_date DATE NULL,
+  created_by VARCHAR(80) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  completed_at TIMESTAMP NULL,
+  KEY idx_tasks_board (project_id, status, position),
+  CONSTRAINT fk_tasks_project FOREIGN KEY (project_id) REFERENCES task_projects (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

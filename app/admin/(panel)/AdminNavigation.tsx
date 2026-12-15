@@ -13,6 +13,7 @@ const sections = [
   { key: 'queries', href: '/admin/queries', label: 'Queries', icon: 'queries' },
   { key: 'products', href: '/admin/products', label: 'Products', icon: 'products' },
   { key: 'clients', href: '/admin/clients', label: 'Clients', icon: 'clients' },
+  { key: 'tasks', href: '/admin/tasks', label: 'Tasks', icon: 'tasks' },
   { key: 'portfolio', href: '/admin/portfolio', label: 'Portfolio', icon: 'portfolio' },
   { key: 'users', href: '/admin/users', label: 'Users', icon: 'users' },
 ] as const satisfies readonly { key: AdminSection; href: string; label: string; icon: string }[];

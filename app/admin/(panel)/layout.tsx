@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import '../admin-base.css';
 import '../admin.css';
 import '../onboarding.css';
+import '../tasks.css';
 import { AdminHeader, AdminSidebar } from './AdminNavigation';
 import { getAdminAccess, openSections } from '@/lib/auth';
 import { countEnquiries } from '@/lib/data';
