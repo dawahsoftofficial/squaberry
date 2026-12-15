@@ -203,6 +203,13 @@ export async function savePackage(input: { id: number | null; productSlug: strin
   return result.insertId;
 }
 
+// Clears a product's setup: all its packages (their plans cascade) and its demo login. Clients keep
+// what they bought (client_products holds the package name and price as text).
+export async function clearProductSetup(slug: string): Promise<void> {
+  await db().execute('DELETE FROM product_packages WHERE product_slug = ?', [slug]);
+  await db().execute('DELETE FROM product_settings WHERE product_slug = ?', [slug]);
+}
+
 export async function deletePackage(id: number): Promise<void> {
   await db().execute('DELETE FROM product_packages WHERE id = ?', [id]);
 }
@@ -267,6 +274,29 @@ export async function countClients(): Promise<{ byProduct: Map<string, number>; 
     active: Number(byStatus.find(row => row.status === 'active')?.total ?? 0),
     expired: Number(byStatus.find(row => row.status === 'expired')?.total ?? 0),
   };
+}
+
+// Deletes a client and everything that belongs to it: products, invoices, portal users (with their
+// sign-in links and sessions) and requests cascade; activity is removed and the original query is
+// unlinked (it stays in Queries). Stripe isn't touched: cancel any subscription there first.
+export async function deleteClient(id: number): Promise<{ organisation: string; enquiryId: number | null } | null> {
+  const connection = await db().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<Row<{ organisation: string; enquiry_id: number | null }>[]>('SELECT organisation, enquiry_id FROM clients WHERE id = ? FOR UPDATE', [id]);
+    const client = rows[0];
+    if (!client) { await connection.rollback(); return null; }
+    await connection.execute('UPDATE enquiries SET client_id = NULL WHERE client_id = ?', [id]);
+    await connection.execute('DELETE FROM activity_log WHERE client_id = ?', [id]);
+    await connection.execute('DELETE FROM clients WHERE id = ?', [id]);
+    await connection.commit();
+    return { organisation: client.organisation, enquiryId: client.enquiry_id };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 export async function getClient(id: number): Promise<Client | null> {

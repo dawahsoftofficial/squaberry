@@ -1,27 +1,49 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Fragment, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { logout } from '../actions';
 import AdminIcon from './AdminIcon';
 import Logo from '@/components/Logo';
+import type { AdminSection } from '@/lib/team-roles';
 
 const sections = [
-  { href: '/admin', label: 'Enquiries', icon: 'inbox' },
-  { href: '/admin/queries', label: 'Queries', icon: 'queries' },
-  { href: '/admin/products', label: 'Products', icon: 'products' },
-  { href: '/admin/clients', label: 'Clients', icon: 'clients' },
-  { href: '/admin/portfolio', label: 'Portfolio', icon: 'portfolio' },
-  { href: '/admin/users', label: 'Users', icon: 'users' },
-] as const;
+  { key: 'enquiries', href: '/admin', label: 'Enquiries', icon: 'inbox' },
+  { key: 'queries', href: '/admin/queries', label: 'Queries', icon: 'queries' },
+  { key: 'products', href: '/admin/products', label: 'Products', icon: 'products' },
+  { key: 'clients', href: '/admin/clients', label: 'Clients', icon: 'clients' },
+  { key: 'portfolio', href: '/admin/portfolio', label: 'Portfolio', icon: 'portfolio' },
+  { key: 'users', href: '/admin/users', label: 'Users', icon: 'users' },
+] as const satisfies readonly { key: AdminSection; href: string; label: string; icon: string }[];
 
 function useAdminSection() {
   const pathname = usePathname();
   return sections.find(item => item.href !== '/admin' && pathname.startsWith(item.href)) ?? sections[0];
 }
 
-export function AdminSidebar() {
+export type ClientProductCount = { slug: string; name: string; count: number };
+
+// Under Clients: one link per product with its client count (the mock-up's “Clients ▾” submenu).
+function ClientSubnav({ items, current }: { items: ClientProductCount[]; current: string | null }) {
+  return (
+    <div className="admin-subnav" role="group" aria-label="Clients by product">
+      {items.map(item => (
+        <Link key={item.slug} href={`/admin/clients?product=${item.slug}`} aria-current={current === item.slug ? 'page' : undefined}>
+          <span>{item.name}</span>
+          <b>{item.count}</b>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function CurrentClientSubnav({ items }: { items: ClientProductCount[] }) {
+  return <ClientSubnav items={items} current={useSearchParams().get('product')} />;
+}
+
+// Only the sections the signed-in role can open are listed (lib/team-roles.ts).
+export function AdminSidebar({ clientProducts, sections: open }: { clientProducts: ClientProductCount[]; sections: AdminSection[] }) {
   const section = useAdminSection();
   const navRef = useRef<HTMLElement>(null);
 
@@ -39,16 +61,25 @@ export function AdminSidebar() {
         <Logo local alt="" />
       </Link>
       <nav className="admin-nav" aria-label="Admin navigation" ref={navRef}>
-        {sections.map(item => (
-          <Link key={item.href} href={item.href} aria-current={section === item ? 'page' : undefined}>
-            <AdminIcon name={item.icon} />
-            {item.label}
-          </Link>
+        {sections.filter(item => open.includes(item.key)).map(item => (
+          <Fragment key={item.href}>
+            <Link href={item.href} aria-current={section === item ? 'page' : undefined}>
+              <AdminIcon name={item.icon} />
+              {item.label}
+            </Link>
+            {item.href === '/admin/clients' && section === item && clientProducts.length > 0 && (
+              <Suspense fallback={<ClientSubnav items={clientProducts} current={null} />}>
+                <CurrentClientSubnav items={clientProducts} />
+              </Suspense>
+            )}
+          </Fragment>
         ))}
-        <a href="/admin/presentations">
-          <AdminIcon name="presentation" />
-          Presentations
-        </a>
+        {open.includes('presentations') && (
+          <a href="/admin/presentations">
+            <AdminIcon name="presentation" />
+            Presentations
+          </a>
+        )}
       </nav>
       <a className="admin-view-site" href="/" target="_blank" rel="noopener noreferrer" aria-label="View site (opens in a new tab)">
         <span>View site</span>
@@ -60,7 +91,7 @@ export function AdminSidebar() {
 
 type Panel = 'notifications' | 'account';
 
-export function AdminHeader({ newEnquiries }: { newEnquiries: number | null }) {
+export function AdminHeader({ newEnquiries, who }: { newEnquiries: number | null; who: string }) {
   const section = useAdminSection();
   const [open, setOpen] = useState<Panel | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -148,7 +179,7 @@ export function AdminHeader({ newEnquiries }: { newEnquiries: number | null }) {
             onClick={() => toggle('account')}
           >
             <span className="admin-avatar"><AdminIcon name="user" /></span>
-            <span className="admin-account-name">Admin <AdminIcon name="down" /></span>
+            <span className="admin-account-name">{who} <AdminIcon name="down" /></span>
           </button>
           <div className="admin-popover admin-account-popover" id={accountId} hidden={open !== 'account'}>
             <form action={logout}>

@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: 'Portfolio' };
 type Props = { searchParams: Promise<{ saved?: string; deleted?: string }> };
 
 export default async function PortfolioAdminPage({ searchParams }: Props) {
-  await requireAdmin();
+  await requireAdmin('portfolio');
   const { saved, deleted } = await searchParams;
   let items: PortfolioItem[] = [];
   let failed = false;

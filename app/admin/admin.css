@@ -297,3 +297,12 @@
   .portfolio-admin-thumb{width:62px}
   .admin-login-card{padding:30px 22px}
 }
+/* Users: the roles key and each login's role */
+.users-roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:0 0 24px}
+.users-roles div{display:grid;gap:4px;padding:14px 16px;border:1px solid var(--a-border);border-radius:16px;background:rgba(255,255,253,.03)}
+.users-roles dt{font-weight:600}
+.users-roles dd{margin:0;color:var(--a-muted);font-size:14px;line-height:1.5}
+.users-role{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:#2a2640;color:var(--lav);font-size:12px;font-weight:600;vertical-align:2px}
+.signup-foot{margin-top:22px;font-weight:600}
+.signup-foot a{color:var(--lav)}
+.admin-login .field input[readonly]{color:var(--a-muted);border-style:dashed}

@@ -10,7 +10,9 @@ import {
   addPortalUser,
   answerRequest,
   cancelQuery,
+  clearProductSetup,
   completePayment,
+  deleteClient,
   deletePackage,
   deletePlan,
   getPlan,
@@ -72,7 +74,7 @@ const withFlag = (path: string, flag: string) => `${path}${path.includes('?') ? 
 // --- Queries ---------------------------------------------------------------------------------
 
 export async function moveQueryStage(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('queries');
   const queryId = id(formData);
   const stage = formData.get('stage');
   if (!queryId || !isStage(stage) || stage === 'cancelled' || stage === 'payment_done') redirect('/admin/queries');
@@ -82,7 +84,7 @@ export async function moveQueryStage(formData: FormData): Promise<void> {
 }
 
 export async function sendDemoEmail(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('queries');
   const queryId = id(formData);
   const query = await getQuery(queryId);
   if (!query) redirect('/admin/queries');
@@ -116,7 +118,7 @@ export async function sendDemoEmail(formData: FormData): Promise<void> {
 }
 
 export async function bookMeeting(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('queries');
   const queryId = id(formData);
   const query = await getQuery(queryId);
   if (!query) redirect('/admin/queries');
@@ -139,7 +141,7 @@ export async function bookMeeting(formData: FormData): Promise<void> {
 }
 
 export async function cancelQueryAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('queries');
   const queryId = id(formData);
   const reason = line(formData, 'reason', 300) || 'No reason given';
   if (!queryId) redirect('/admin/queries');
@@ -149,7 +151,7 @@ export async function cancelQueryAction(formData: FormData): Promise<void> {
 }
 
 export async function sendPaymentLink(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('queries');
   const queryId = id(formData);
   const query = await getQuery(queryId);
   if (!query) redirect('/admin/queries');
@@ -209,7 +211,7 @@ const invite = (userId: number, clientId: number) => sendPortalInviteEmail(userI
 
 /** Payment received outside Stripe (or before the webhook is set up): same steps as the webhook. */
 export async function markPaid(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('queries');
   const queryId = id(formData);
   const result = await completePayment(queryId);
   if (!result) redirect(`/admin/queries/${queryId}?error=paid`);
@@ -226,7 +228,7 @@ const productSlug = (formData: FormData) => {
 };
 
 export async function saveDemo(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('products');
   const slug = productSlug(formData);
   if (!slug) redirect('/admin/products');
   const rawUrl = line(formData, 'demo_url', 500);
@@ -240,7 +242,7 @@ export async function saveDemo(formData: FormData): Promise<void> {
 }
 
 export async function savePackageAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('products');
   const slug = productSlug(formData);
   const name = line(formData, 'name', 80);
   if (!slug) redirect('/admin/products');
@@ -258,8 +260,19 @@ export async function savePackageAction(formData: FormData): Promise<void> {
   redirect(`/admin/products/${slug}?done=package`);
 }
 
+// The delete icon on the Products page: clears that product's packages, plans and demo login.
+export async function clearProductAction(formData: FormData): Promise<void> {
+  await requireAdmin('products');
+  const slug = productSlug(formData);
+  if (!slug) redirect('/admin/products');
+  if (formData.get('confirm') !== 'yes') redirect('/admin/products?error=confirm_clear');
+  await clearProductSetup(slug);
+  revalidatePath('/admin/products', 'layout');
+  redirect(`/admin/products?done=cleared&product=${slug}`);
+}
+
 export async function deletePackageAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('products');
   const slug = productSlug(formData);
   const packageId = id(formData);
   if (slug && packageId) await deletePackage(packageId);
@@ -268,7 +281,7 @@ export async function deletePackageAction(formData: FormData): Promise<void> {
 }
 
 export async function addPlanAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('products');
   const slug = productSlug(formData);
   const packageId = id(formData, 'package');
   const label = line(formData, 'label', 60);
@@ -283,7 +296,7 @@ export async function addPlanAction(formData: FormData): Promise<void> {
 }
 
 export async function deletePlanAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('products');
   const slug = productSlug(formData);
   const planId = id(formData);
   if (planId) await deletePlan(planId);
@@ -294,7 +307,7 @@ export async function deletePlanAction(formData: FormData): Promise<void> {
 // --- Clients ---------------------------------------------------------------------------------
 
 export async function saveClientProduct(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('clients');
   const clientId = id(formData, 'client');
   const productId = id(formData);
   if (!clientId || !productId) redirect('/admin/clients');
@@ -337,7 +350,7 @@ export async function saveClientProduct(formData: FormData): Promise<void> {
 }
 
 export async function setDomainVerifiedAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('clients');
   const clientId = id(formData, 'client');
   const productId = id(formData);
   if (!clientId || !productId) redirect('/admin/clients');
@@ -348,7 +361,7 @@ export async function setDomainVerifiedAction(formData: FormData): Promise<void>
 }
 
 export async function saveClientAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('clients');
   const clientId = id(formData, 'client');
   if (!clientId) redirect('/admin/clients');
   const tab = line(formData, 'tab', 20) || 'overview';
@@ -368,8 +381,21 @@ export async function saveClientAction(formData: FormData): Promise<void> {
   redirect(`/admin/clients/${clientId}?tab=${tab}&done=saved`);
 }
 
+// Deleting a client needs the confirm box ticked, and the original query keeps a note of it.
+export async function deleteClientAction(formData: FormData): Promise<void> {
+  await requireAdmin('clients');
+  const clientId = id(formData, 'client');
+  if (!clientId) redirect('/admin/clients');
+  if (formData.get('confirm') !== 'yes') redirect(`/admin/clients/${clientId}?tab=overview&error=confirm`);
+  const deleted = await deleteClient(clientId);
+  if (deleted?.enquiryId) await logActivity({ enquiryId: deleted.enquiryId, action: 'client_deleted', detail: deleted.organisation });
+  revalidatePath('/admin/clients', 'layout');
+  revalidatePath('/admin/queries', 'layout');
+  redirect('/admin/clients?done=client_deleted');
+}
+
 export async function addPortalUserAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('clients');
   const clientId = id(formData, 'client');
   const name = line(formData, 'name', 120);
   const email = line(formData, 'email', 254).toLowerCase();
@@ -384,7 +410,7 @@ export async function addPortalUserAction(formData: FormData): Promise<void> {
 }
 
 export async function sendPortalInvite(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('clients');
   const clientId = id(formData, 'client');
   const userId = id(formData);
   if (clientId && userId) await invite(userId, clientId);
@@ -392,7 +418,7 @@ export async function sendPortalInvite(formData: FormData): Promise<void> {
 }
 
 export async function removePortalUserAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('clients');
   const clientId = id(formData, 'client');
   const userId = id(formData);
   if (clientId && userId) {
@@ -404,7 +430,7 @@ export async function removePortalUserAction(formData: FormData): Promise<void> 
 }
 
 export async function answerRequestAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('clients');
   const clientId = id(formData, 'client');
   const requestId = id(formData);
   const status = (['new', 'in_review', 'answered', 'booked', 'closed'] as const).find(value => value === formData.get('status')) ?? 'answered';

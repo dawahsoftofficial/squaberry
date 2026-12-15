@@ -6,7 +6,7 @@ import { requireAdmin } from '@/lib/auth';
 export const metadata: Metadata = { title: 'Add a project' };
 
 export default async function NewPortfolioPage() {
-  await requireAdmin();
+  await requireAdmin('portfolio');
   return (
     <>
       <p className="admin-back"><Link href="/admin/portfolio">← Portfolio</Link></p>

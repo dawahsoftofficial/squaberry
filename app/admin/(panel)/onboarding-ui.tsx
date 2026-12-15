@@ -25,6 +25,8 @@ const doneMessages: Record<string, string> = {
   invite: 'Portal invite sent.',
   removed: 'Contact removed. Their portal sessions have ended.',
   request: 'Request updated.',
+  cleared: 'Product setup cleared: its packages, plans and demo login are gone.',
+  client_deleted: 'Client deleted, with their products, invoices, portal access and requests.',
 };
 
 const errorMessages: Record<string, string> = {
@@ -41,6 +43,8 @@ const errorMessages: Record<string, string> = {
   colours: 'Use up to five colours written like #7C55F7, separated by commas.',
   contact: 'Enter a name and a valid email address.',
   taken: 'That email address already belongs to another client’s portal.',
+  confirm_clear: 'Tick the box to confirm before clearing the product’s setup.',
+  confirm: 'Tick the box to confirm before deleting the client.',
 };
 
 export function Flash({ done, error }: { done?: string; error?: string }) {

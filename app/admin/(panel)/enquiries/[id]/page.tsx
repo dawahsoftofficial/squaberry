@@ -22,7 +22,7 @@ function StatusButton({ id, status, label, primary }: { id: number; status: Enqu
 }
 
 export default async function EnquiryPage({ params }: Props) {
-  await requireAdmin();
+  await requireAdmin('enquiries');
   const id = Number((await params).id);
   const enquiry = Number.isInteger(id) && id > 0 ? await getEnquiry(id) : null;
   if (!enquiry) notFound();

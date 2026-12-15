@@ -81,6 +81,22 @@ const hasUrl = new RegExp(urlPattern.source, 'i');
 // Formal cold-email openings: common in genuine messages too, so they only add 1.
 const coldGreeting = /\b(dear (website )?(owner|sir|madam|sir\/madam)|to whom it may concern)\b/i;
 
+// People selling to us rather than buying (SEO, ads, video, lead-call services): tuned on the pitches
+// that reached the inbox in November and December 2026. A single mild signal never decides it, so a real
+// client who “came across your website” and asks about SEO still gets through.
+const pitchSignals: [RegExp, number][] = [
+  // Addressing us by our own domain ("Hi squaberry.co.uk", "I just visited squaberry.co.uk").
+  [/\bsquaberry\.co\.uk\b/i, 2],
+  // Talking about our contact form or inbox rather than their own needs.
+  [/\b(this (note|message) came through your|used your contact form|through your (website'?s? )?contact form|if i were a (real )?(customer|buyer|client)|i am on your business email)\b/i, 2],
+  // Offering to send us their prices or a proposal.
+  [/\b((may|can|shall) i send you|if you want me to send|would you like (me to (send|share)|to see it)|(quote|price) (&|and) price list|price ?list|no[- ]obligation|(available )?packages and pricing|if interested)\b/i, 2],
+  // Marketing services on offer.
+  [/\b(seo|aeo|geo|smo|local seo|google ads|social media ads|online (marketing|advertising|visibility)|google (rankings?|visibility)|organic search|search optimi[sz]ation|answer engine|advertise your business)\b/i, 1],
+  [/\b(came across|just visited|i (have )?(reviewed|checked|visited)) your (website|site)\b/i, 1],
+  [/\byour competitors\b/i, 1],
+];
+
 export type SpamFields = { name: string; email: string; company?: string; message: string };
 
 /** 0 for an ordinary enquiry; 3 or more is treated as spam. */
@@ -93,6 +109,7 @@ export function spamScore({ name, email, company = '', message }: SpamFields): n
   if (hasUrl.test(name) || /https?:\/\//i.test(company)) score += 3;
   for (const phrase of spamPhrases) if (phrase.test(`${name} ${company} ${message}`)) score += 2;
   if (coldGreeting.test(message)) score += 1;
+  for (const [pattern, points] of pitchSignals) if (pattern.test(`${company} ${message}`)) score += points;
   const domain = email.split('@')[1]?.toLowerCase() ?? '';
   if (disposableDomains.has(domain)) score += 3;
   // Random strings such as "XkqTzRbWmN" in the name.

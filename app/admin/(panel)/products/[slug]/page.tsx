@@ -47,7 +47,7 @@ function PackageFields({ pkg, slug }: { pkg?: Package; slug: string }) {
 }
 
 export default async function ProductPackagesPage({ params, searchParams }: Props) {
-  await requireAdmin();
+  await requireAdmin('products');
   const product = getProduct((await params).slug);
   if (!product) notFound();
   const { done, error } = await searchParams;

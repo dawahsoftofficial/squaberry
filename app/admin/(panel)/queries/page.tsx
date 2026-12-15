@@ -31,7 +31,7 @@ function when(query: Query) {
 }
 
 export default async function QueriesPage({ searchParams }: Props) {
-  await requireAdmin();
+  await requireAdmin('queries');
   const params = await searchParams;
   const stage: Stage | 'all' = isStage(params.stage) ? params.stage : 'all';
   const product = products.some(item => item.slug === params.product) ? params.product! : null;

@@ -2,6 +2,7 @@ import 'server-only';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { cache } from 'react';
 import { db } from './db';
+import type { TeamRole } from './team-roles';
 
 export type EnquiryStatus = 'new' | 'read' | 'archived';
 export const enquiryStatuses: EnquiryStatus[] = ['new', 'read', 'archived'];
@@ -237,8 +238,7 @@ export async function createOnenessLead(lead: OnenessLead): Promise<void> {
 
 // --- Team logins (/admin/users) and private presentations -------------------------------------
 
-export const teamRoles = ['presentations'] as const;
-export type TeamRole = (typeof teamRoles)[number];
+export { teamRoles, type TeamRole } from '@/lib/team-roles';
 
 export type TeamUser = {
   id: number;
@@ -247,19 +247,21 @@ export type TeamUser = {
   role: TeamRole;
   active: number;
   last_login_at: Date | null;
+  signed_up_at: Date | null;
+  invite_expires_at: Date | null;
   created_at: Date;
 };
 
 export async function listTeamUsers(): Promise<TeamUser[]> {
   const [rows] = await db().query<RowDataPacket[]>(
-    'SELECT id, name, email, role, active, last_login_at, created_at FROM team_users ORDER BY active DESC, name',
+    'SELECT id, name, email, role, active, last_login_at, signed_up_at, invite_expires_at, created_at FROM team_users ORDER BY active DESC, name',
   );
   return rows as TeamUser[];
 }
 
 export async function getTeamUser(id: number): Promise<TeamUser | null> {
   const [rows] = await db().query<RowDataPacket[]>(
-    'SELECT id, name, email, role, active, last_login_at, created_at FROM team_users WHERE id = ?',
+    'SELECT id, name, email, role, active, last_login_at, signed_up_at, invite_expires_at, created_at FROM team_users WHERE id = ?',
     [id],
   );
   return (rows[0] as TeamUser | undefined) ?? null;
@@ -289,6 +291,32 @@ export async function setTeamUserActive(id: number, active: boolean): Promise<vo
 
 export async function setTeamUserPassword(id: number, passwordHash: string): Promise<void> {
   await db().execute('UPDATE team_users SET password_hash = ? WHERE id = ?', [passwordHash, id]);
+}
+
+/** Stores a fresh sign-up link for a login (replacing any earlier one). Only the token's hash is kept. */
+export async function setTeamInvite(id: number, tokenHash: string, expiresAt: Date): Promise<void> {
+  await db().execute('UPDATE team_users SET invite_token_hash = ?, invite_expires_at = ? WHERE id = ?', [tokenHash, expiresAt, id]);
+}
+
+/** The login a sign-up link belongs to, if the link is still valid. */
+export async function getTeamUserByInvite(tokenHash: string): Promise<TeamUser | null> {
+  const [rows] = await db().query<RowDataPacket[]>(
+    `SELECT id, name, email, role, active, last_login_at, signed_up_at, invite_expires_at, created_at FROM team_users
+     WHERE invite_token_hash = ? AND invite_expires_at > UTC_TIMESTAMP() AND active = 1`,
+    [tokenHash],
+  );
+  return (rows[0] as TeamUser | undefined) ?? null;
+}
+
+/** Completes sign-up (or a password reset): sets the name and password and uses up the link. */
+export async function completeTeamSignup(id: number, tokenHash: string, name: string, passwordHash: string): Promise<boolean> {
+  const [result] = await db().execute<ResultSetHeader>(
+    `UPDATE team_users SET name = ?, password_hash = ?, invite_token_hash = NULL, invite_expires_at = NULL,
+       signed_up_at = COALESCE(signed_up_at, CURRENT_TIMESTAMP)
+     WHERE id = ? AND invite_token_hash = ? AND invite_expires_at > UTC_TIMESTAMP() AND active = 1`,
+    [name, passwordHash, id, tokenHash],
+  );
+  return result.affectedRows === 1;
 }
 
 export async function recordTeamUserLogin(id: number): Promise<void> {

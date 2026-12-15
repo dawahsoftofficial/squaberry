@@ -13,7 +13,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 /** The product's demo sign-in, prefilled, so the team can open it (or show a prospect) in one click. */
 export default async function DemoPage({ params }: Props) {
-  await requireAdmin();
+  await requireAdmin('products');
   const product = getProduct((await params).slug);
   if (!product) notFound();
   const settings = await getProductSettings(product.slug).catch(() => null);

@@ -1,22 +1,28 @@
 'use client';
 
-import { useActionState } from 'react';
-import { addTeamUser, resetTeamUserPassword, type TeamUserState } from '../../actions';
+import { useActionState, useState } from 'react';
+import { addTeamUser, sendTeamLink, type TeamUserState } from '../../actions';
+import { teamRoleLabels, teamRoleSummaries, type TeamRole } from '@/lib/team-roles';
 
-function NewPassword({ state }: { state: TeamUserState }) {
-  if (!state.created) return null;
+function Sent({ state, kind }: { state: TeamUserState; kind: 'invite' | 'link' }) {
+  if (!state.sent) return null;
   return (
     <div className="users-password" role="status">
-      <p>
-        Password for <strong>{state.created.name}</strong> ({state.created.email}). Copy it now: it won’t be shown again.
-      </p>
-      <code>{state.created.password}</code>
+      {state.sent.link ? (
+        <>
+          <p>The email to <strong>{state.sent.email}</strong> couldn’t be sent. Send them this link another way; it works once, for 48 hours:</p>
+          <code>{state.sent.link}</code>
+        </>
+      ) : (
+        <p>{kind === 'invite' ? 'Invite' : 'Link'} sent to <strong>{state.sent.name}</strong> ({state.sent.email}). It works once, for 48 hours.</p>
+      )}
     </div>
   );
 }
 
-export function AddTeamUserForm() {
+export function AddTeamUserForm({ roles }: { roles: TeamRole[] }) {
   const [state, action, pending] = useActionState<TeamUserState, FormData>(addTeamUser, { error: '' });
+  const [role, setRole] = useState<TeamRole>(roles.includes('business_developer') ? 'business_developer' : roles[0]);
   return (
     <>
       <form action={action} className="admin-form users-form">
@@ -29,31 +35,33 @@ export function AddTeamUserForm() {
           <input id="user-email" name="email" type="email" required maxLength={160} autoComplete="off" />
         </div>
         <div className="field">
-          <label htmlFor="user-role">Can open</label>
-          <select id="user-role" name="role" defaultValue="presentations">
-            <option value="presentations">Presentations only</option>
+          <label htmlFor="user-role">Role</label>
+          <select id="user-role" name="role" value={role} onChange={event => setRole(event.target.value as TeamRole)} aria-describedby="user-role-hint">
+            {roles.map(value => <option key={value} value={value}>{teamRoleLabels[value]}</option>)}
           </select>
+          <p className="field-hint" id="user-role-hint">Opens: {teamRoleSummaries[role]}</p>
         </div>
         {state.error && <p className="field-error" role="alert">{state.error}</p>}
         <button className="button" type="submit" disabled={pending}>
-          {pending ? 'Adding…' : 'Add login'} <span className="arrow" aria-hidden="true">+</span>
+          {pending ? 'Sending…' : 'Send invite'} <span className="arrow" aria-hidden="true">↗</span>
         </button>
+        <p className="field-hint">They get an email with a link to choose their own password and sign up.</p>
       </form>
-      <NewPassword state={state} />
+      <Sent state={state} kind="invite" />
     </>
   );
 }
 
-export function ResetPasswordButton({ id }: { id: number }) {
-  const [state, action, pending] = useActionState<TeamUserState, FormData>(resetTeamUserPassword, { error: '' });
+export function SendLinkButton({ id, signedUp }: { id: number; signedUp: boolean }) {
+  const [state, action, pending] = useActionState<TeamUserState, FormData>(sendTeamLink, { error: '' });
   return (
     <>
       <form action={action}>
         <input type="hidden" name="id" value={id} />
-        <button type="submit" className="users-link" disabled={pending}>{pending ? 'Resetting…' : 'New password'}</button>
+        <button type="submit" className="users-link" disabled={pending}>{pending ? 'Sending…' : signedUp ? 'Send password reset' : 'Resend invite'}</button>
       </form>
       {state.error && <p className="field-error" role="alert">{state.error}</p>}
-      <NewPassword state={state} />
+      <Sent state={state} kind="link" />
     </>
   );
 }

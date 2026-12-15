@@ -39,7 +39,7 @@ function initials(name: string) {
 }
 
 export default async function EnquiriesPage({ searchParams }: Props) {
-  await requireAdmin();
+  await requireAdmin('enquiries');
   const { status, type, deleted } = await searchParams;
   const filter: Filter = filters.some(item => item.value === status) ? (status as Filter) : 'inbox';
   const kind: EnquiryKind = kinds.some(item => item.value === type) ? (type as EnquiryKind) : 'all';

@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Edit project' };
 type Props = { params: Promise<{ id: string }> };
 
 export default async function EditPortfolioPage({ params }: Props) {
-  await requireAdmin();
+  await requireAdmin('portfolio');
   const id = Number((await params).id);
   const item = Number.isInteger(id) && id > 0 ? await getPortfolioItem(id) : null;
   if (!item) notFound();

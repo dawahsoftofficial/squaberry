@@ -6,15 +6,20 @@ import { revalidatePath, updateTag } from 'next/cache';
 import { portfolioTag } from '@/lib/portfolio';
 import {
   createSessionValue,
+  hasFullAccess,
+  hashTeamInviteToken,
   isAdminEmail,
+  newTeamInviteToken,
   passwordMatches,
-  PRESENTATIONS_PATH,
   requireAdmin,
   SESSION_COOKIE,
   signInTeamUser,
+  startTeamSession,
   TEAM_COOKIE,
+  TEAM_INVITE_HOURS,
 } from '@/lib/auth';
 import { generatePassword, hashPassword } from '@/lib/password-hash.mjs';
+import { sendCustomerEmail } from '@/lib/mail';
 import {
   deleteEnquiry,
   deletePortfolioItem,
@@ -25,13 +30,16 @@ import {
   createTeamUser,
   getTeamUser,
   getTeamUserLogin,
+  completeTeamSignup,
+  getTeamUserByInvite,
+  setTeamInvite,
   setTeamUserActive,
-  setTeamUserPassword,
   teamRoles,
   type EnquiryStatus,
   type TeamRole,
 } from '@/lib/data';
 import { getService } from '@/lib/services';
+import { roleCanOpen, roleHome, sectionForPath, teamRoleLabels, teamRoleSummaries } from '@/lib/team-roles';
 import { galleryImages, slugify } from '@/lib/case-study';
 
 // --- Session --------------------------------------------------------------------------------
@@ -80,8 +88,9 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     }
     if (!team) return fail('That email and password don’t match.');
     failedLogins.delete(ip);
-    const next = safeNext(formData.get('next'), PRESENTATIONS_PATH);
-    redirect(next.startsWith(PRESENTATIONS_PATH) ? next : PRESENTATIONS_PATH);
+    // Team logins go where they asked to, if their role opens it, otherwise to their home section.
+    const next = safeNext(formData.get('next'), '');
+    redirect(next && (team.role === 'administrator' || roleCanOpen(team.role, sectionForPath(next))) ? next : roleHome(team.role));
   }
 
   if (!passwordMatches(password)) return fail('That email and password don’t match.');
@@ -107,37 +116,89 @@ export async function logout(): Promise<void> {
 
 // --- Team logins ----------------------------------------------------------------------------
 
-export type TeamUserState = { error: string; created?: { name: string; email: string; password: string } };
+export type TeamUserState = { error: string; sent?: { name: string; email: string; link?: string } };
+
+const siteUrl = () => (process.env.SITE_URL || 'https://squaberry.co.uk').replace(/\/$/, '');
+
+// Emails a one-time link to /admin/signup, where the person sets their own password. The same link
+// resets a forgotten password for someone who has already signed up. Returns the link only if the
+// email couldn't be sent, so the admin can pass it on another way.
+async function emailTeamLink(user: { id: number; name: string; email: string; role: TeamRole; signed_up_at?: Date | null }): Promise<string | undefined> {
+  const { token, hash, expiresAt } = newTeamInviteToken();
+  await setTeamInvite(user.id, hash, expiresAt);
+  const link = `${siteUrl()}/admin/signup?token=${token}`;
+  const reset = Boolean(user.signed_up_at);
+  const sent = await sendCustomerEmail({
+    to: { name: user.name, email: user.email },
+    subject: reset ? 'Set a new password for the Squaberry admin' : 'You’re invited to the Squaberry admin',
+    heading: reset ? 'Set a new password' : `Welcome to the team, ${user.name.split(/\s+/)[0]}`,
+    paragraphs: reset
+      ? ['Use the button below to choose a new password for your Squaberry admin login.']
+      : [`You’ve been given a ${teamRoleLabels[user.role]} login for the Squaberry admin. ${teamRoleSummaries[user.role]}`, 'Use the button below to choose your password and finish signing up.'],
+    details: [['Sign-in email', user.email], ['Role', teamRoleLabels[user.role]]],
+    button: { label: reset ? 'Set my new password' : 'Set up my login', url: link },
+    fine: `This link works once and expires in ${TEAM_INVITE_HOURS} hours. If you weren’t expecting it, you can ignore this email.`,
+  }).catch(() => false);
+  return sent ? undefined : link;
+}
 
 export async function addTeamUser(_previous: TeamUserState, formData: FormData): Promise<TeamUserState> {
-  await requireAdmin();
+  const access = await requireAdmin('users');
   const name = String(formData.get('name') ?? '').trim().slice(0, 80);
   const email = String(formData.get('email') ?? '').trim().toLowerCase().slice(0, 160);
   const role = String(formData.get('role') ?? '') as TeamRole;
   if (!name) return { error: 'Enter a name.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' };
-  if (!teamRoles.includes(role)) return { error: 'Choose what this login can open.' };
+  if (!teamRoles.includes(role)) return { error: 'Choose a role.' };
+  if (role === 'administrator' && !hasFullAccess(access)) return { error: 'Only an Administrator can add another Administrator.' };
+  if (isAdminEmail(email)) return { error: 'That email is the site admin’s sign-in.' };
   if (await getTeamUserLogin(email)) return { error: 'There is already a login with that email.' };
-  const password = generatePassword();
-  await createTeamUser({ name, email, role, passwordHash: hashPassword(password) });
+  // No usable password until they sign up: the stored hash is of a random secret nobody knows.
+  const id = await createTeamUser({ name, email, role, passwordHash: hashPassword(generatePassword()) });
+  const link = await emailTeamLink({ id, name, email, role });
   revalidatePath('/admin/users');
-  return { error: '', created: { name, email, password } };
+  return { error: '', sent: { name, email, link } };
 }
 
-export async function resetTeamUserPassword(_previous: TeamUserState, formData: FormData): Promise<TeamUserState> {
-  await requireAdmin();
+export async function sendTeamLink(_previous: TeamUserState, formData: FormData): Promise<TeamUserState> {
+  const access = await requireAdmin('users');
   const user = await getTeamUser(idFrom(formData));
   if (!user) return { error: 'That login no longer exists.' };
-  const password = generatePassword();
-  await setTeamUserPassword(user.id, hashPassword(password));
+  if (!user.active) return { error: 'Switch the login on first.' };
+  if (user.role === 'administrator' && !hasFullAccess(access)) return { error: 'Only an Administrator can change an Administrator’s login.' };
+  const link = await emailTeamLink(user);
   revalidatePath('/admin/users');
-  return { error: '', created: { name: user.name, email: user.email, password } };
+  return { error: '', sent: { name: user.name, email: user.email, link } };
 }
 
 export async function toggleTeamUser(formData: FormData): Promise<void> {
-  await requireAdmin();
-  await setTeamUserActive(idFrom(formData), formData.get('active') === '1');
+  const access = await requireAdmin('users');
+  const user = await getTeamUser(idFrom(formData));
+  if (!user || (user.role === 'administrator' && !hasFullAccess(access))) redirect('/admin/users?error=admin');
+  if (access.kind === 'team' && access.id === user.id) redirect('/admin/users?error=self');
+  await setTeamUserActive(user.id, formData.get('active') === '1');
   revalidatePath('/admin/users');
+}
+
+// --- Team sign-up (/admin/signup) -----------------------------------------------------------
+
+export type SignupState = { error: string };
+
+export async function completeSignup(_previous: SignupState, formData: FormData): Promise<SignupState> {
+  const token = String(formData.get('token') ?? '').slice(0, 100);
+  const name = String(formData.get('name') ?? '').trim().slice(0, 80);
+  const password = String(formData.get('password') ?? '').slice(0, 256);
+  const confirm = String(formData.get('confirm') ?? '').slice(0, 256);
+  const hash = hashTeamInviteToken(token);
+  const user = token ? await getTeamUserByInvite(hash) : null;
+  if (!user) return { error: 'This link has expired or has already been used. Ask for a new one.' };
+  if (!name) return { error: 'Enter your name.' };
+  if (password.length < 12) return { error: 'Use at least 12 characters for your password.' };
+  if (password !== confirm) return { error: 'The two passwords don’t match.' };
+  const passwordHash = hashPassword(password);
+  if (!(await completeTeamSignup(user.id, hash, name, passwordHash))) return { error: 'This link has expired or has already been used. Ask for a new one.' };
+  await startTeamSession({ id: user.id, password_hash: passwordHash });
+  redirect(roleHome(user.role));
 }
 
 // --- Enquiries ------------------------------------------------------------------------------
@@ -149,7 +210,7 @@ function idFrom(formData: FormData): number {
 }
 
 export async function updateEnquiryStatus(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('enquiries');
   const status = String(formData.get('status')) as EnquiryStatus;
   if (!enquiryStatuses.includes(status)) throw new Error('Invalid status');
   const id = idFrom(formData);
@@ -158,7 +219,7 @@ export async function updateEnquiryStatus(formData: FormData): Promise<void> {
 }
 
 export async function removeEnquiry(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('enquiries');
   await deleteEnquiry(idFrom(formData));
   revalidatePath('/admin', 'layout');
   redirect('/admin?deleted=1');
@@ -185,7 +246,7 @@ function validUrl(value: string): boolean {
 }
 
 export async function savePortfolio(_previous: PortfolioFormState, formData: FormData): Promise<PortfolioFormState> {
-  await requireAdmin();
+  await requireAdmin('portfolio');
   const id = Number(formData.get('id')) || null;
   const serviceSlug = text(formData, 'service_slug', 60);
   const title = text(formData, 'title', 120);
@@ -237,7 +298,7 @@ export async function savePortfolio(_previous: PortfolioFormState, formData: For
 }
 
 export async function removePortfolio(formData: FormData): Promise<void> {
-  await requireAdmin();
+  await requireAdmin('portfolio');
   await deletePortfolioItem(idFrom(formData));
   updateTag(portfolioTag);
   revalidatePath('/admin', 'layout');

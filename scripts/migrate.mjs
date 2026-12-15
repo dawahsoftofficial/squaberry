@@ -47,6 +47,11 @@ const addedColumns = {
     ['client_id', 'INT UNSIGNED NULL AFTER payment_link_sent_at'],
     ['stage_changed_at', 'DATETIME NULL AFTER client_id'],
   ],
+  team_users: [
+    ['invite_token_hash', 'CHAR(64) NULL AFTER active'],
+    ['invite_expires_at', 'DATETIME NULL AFTER invite_token_hash'],
+    ['signed_up_at', 'TIMESTAMP NULL AFTER invite_expires_at'],
+  ],
   portfolio_items: [
     ['slug', 'VARCHAR(140) NULL AFTER image_url'],
     ['intro', 'VARCHAR(600) NULL AFTER slug'],
@@ -73,6 +78,19 @@ for (const [table, columns] of Object.entries(addedColumns)) {
     console.log(`Added ${table}.${name}`);
   }
 }
+// Team roles added after team_users was created: widen the ENUM (existing values keep their meaning).
+const [roleColumn] = await connection.query(
+  "SELECT COLUMN_TYPE AS type FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'team_users' AND COLUMN_NAME = 'role'",
+);
+if (roleColumn[0] && !String(roleColumn[0].type).includes('hr_finance')) {
+  await connection.query("ALTER TABLE team_users MODIFY role ENUM('presentations', 'business_developer', 'administrator', 'hr_finance') NOT NULL DEFAULT 'presentations'");
+  console.log('Added team roles: business_developer, administrator, hr_finance');
+}
+
+// Logins made with a password (before email sign-up, or by npm run team:add) count as signed up.
+const [signedUp] = await connection.query('UPDATE team_users SET signed_up_at = created_at WHERE signed_up_at IS NULL AND invite_token_hash IS NULL');
+if (signedUp.affectedRows) console.log(`Marked ${signedUp.affectedRows} existing team logins as signed up`);
+
 const [indexes] = await connection.query("SHOW INDEX FROM portfolio_items WHERE Key_name = 'uniq_portfolio_slug'");
 if (!indexes.length) {
   await connection.query('ALTER TABLE portfolio_items ADD UNIQUE KEY uniq_portfolio_slug (slug)');

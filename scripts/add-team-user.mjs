@@ -1,14 +1,15 @@
 // Adds a team login from the command line (the admin page /admin/users does the same).
 // Prints the generated password once; only its scrypt hash is stored.
-// Usage: npm run team:add -- "Name" name@example.com [presentations]
+// Usage: npm run team:add -- "Name" name@example.com [presentations|business_developer|hr_finance|administrator]
+// (The admin's Users page sends an email invite instead, so people choose their own password.)
 import { readFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
 import { generatePassword, hashPassword } from '../lib/password-hash.mjs';
 
 const [name, rawEmail, role = 'presentations'] = process.argv.slice(2);
 const email = String(rawEmail ?? '').trim().toLowerCase();
-if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || role !== 'presentations') {
-  console.error('Usage: npm run team:add -- "Name" name@example.com [presentations]');
+if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !['presentations', 'business_developer', 'hr_finance', 'administrator'].includes(role)) {
+  console.error('Usage: npm run team:add -- "Name" name@example.com [presentations|business_developer|hr_finance|administrator]');
   process.exit(1);
 }
 

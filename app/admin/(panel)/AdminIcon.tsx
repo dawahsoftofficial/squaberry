@@ -1,4 +1,4 @@
-import { Bell, BriefcaseBusiness, Building2, ChevronDown, ChevronRight, ExternalLink, Inbox, KanbanSquare, LogOut, Package, Presentation, User, Users, type LucideIcon } from 'lucide-react';
+import { Bell, BriefcaseBusiness, Building2, ChevronDown, ChevronRight, ExternalLink, Inbox, KanbanSquare, LogOut, Package, Presentation, Trash2, User, Users, type LucideIcon } from 'lucide-react';
 
 // Admin icons, also from Lucide.
 const icons = {
@@ -8,6 +8,7 @@ const icons = {
   clients: Building2,
   portfolio: BriefcaseBusiness,
   external: ExternalLink,
+  trash: Trash2,
   bell: Bell,
   user: User,
   down: ChevronDown,

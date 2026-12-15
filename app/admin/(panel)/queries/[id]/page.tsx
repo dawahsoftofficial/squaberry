@@ -67,7 +67,7 @@ function PlanOptions({ packages }: { packages: Package[] }) {
 }
 
 export default async function QueryPage({ params, searchParams }: Props) {
-  await requireAdmin();
+  await requireAdmin('queries');
   const id = Number((await params).id);
   const query = Number.isInteger(id) && id > 0 ? await getQuery(id) : null;
   if (!query) notFound();

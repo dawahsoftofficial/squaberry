@@ -1,23 +1,38 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import '../admin-base.css';
 import '../admin.css';
 import '../onboarding.css';
 import { AdminHeader, AdminSidebar } from './AdminNavigation';
-import { requireAdmin } from '@/lib/auth';
+import { getAdminAccess, openSections } from '@/lib/auth';
 import { countEnquiries } from '@/lib/data';
+import { countClients } from '@/lib/onboarding';
+import { products } from '@/lib/products';
+import { PRESENTATIONS_PATH } from '@/lib/auth';
+import { teamRoleLabels } from '@/lib/team-roles';
 
 export const metadata: Metadata = {
   title: { default: 'Admin', template: '%s — Squaberry admin' },
   robots: { index: false, follow: false },
 };
 
+// Lets in anyone who can open at least one panel section; each page still checks its own section.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
-  const counts = await countEnquiries().catch(() => null);
+  const access = await getAdminAccess();
+  if (!access) redirect('/admin/login');
+  const sections = openSections(access);
+  if (!sections.some(section => section !== 'presentations')) redirect(PRESENTATIONS_PATH);
+
+  const [counts, clients] = await Promise.all([
+    sections.includes('enquiries') ? countEnquiries().catch(() => null) : null,
+    sections.includes('clients') ? countClients().catch(() => null) : null,
+  ]);
+  const clientProducts = products.map(product => ({ slug: product.slug, name: product.name, count: clients?.byProduct.get(product.slug) ?? 0 }));
+  const who = access.kind === 'admin' ? 'Admin' : teamRoleLabels[access.role];
   return (
     <div className="admin">
-      <AdminHeader newEnquiries={counts?.new ?? null} />
-      <AdminSidebar />
+      <AdminHeader newEnquiries={sections.includes('enquiries') ? counts?.new ?? null : null} who={who} />
+      <AdminSidebar clientProducts={clientProducts} sections={sections} />
       <main id="main" className="admin-main">{children}</main>
     </div>
   );

@@ -93,9 +93,13 @@ CREATE TABLE IF NOT EXISTS team_users (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(80) NOT NULL,
   email VARCHAR(160) NOT NULL,
-  role ENUM('presentations') NOT NULL DEFAULT 'presentations',
+  role ENUM('presentations', 'business_developer', 'administrator', 'hr_finance') NOT NULL DEFAULT 'presentations',
   password_hash VARCHAR(255) NOT NULL,
   active TINYINT(1) NOT NULL DEFAULT 1,
+  -- Email sign-up: SHA-256 of the one-time link's token (the raw token is only in the email).
+  invite_token_hash CHAR(64) NULL,
+  invite_expires_at DATETIME NULL,
+  signed_up_at TIMESTAMP NULL,
   last_login_at TIMESTAMP NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uniq_team_users_email (email)
