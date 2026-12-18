@@ -52,6 +52,9 @@ const addedColumns = {
     ['invite_expires_at', 'DATETIME NULL AFTER invite_token_hash'],
     ['signed_up_at', 'TIMESTAMP NULL AFTER invite_expires_at'],
   ],
+  tasks: [
+    ['column_id', 'INT UNSIGNED NULL AFTER status'],
+  ],
   portfolio_items: [
     ['slug', 'VARCHAR(140) NULL AFTER image_url'],
     ['intro', 'VARCHAR(600) NULL AFTER slug'],
@@ -101,6 +104,23 @@ if (!stageIndex.length) {
   await connection.query('ALTER TABLE enquiries ADD KEY idx_enquiries_stage (stage, created_at)');
   console.log('Added index on enquiries.stage');
 }
+
+// Task boards: every project gets the three default columns once, and tasks from before columns
+// existed (or made by older code) are placed in the column matching their status.
+const [columnless] = await connection.query('SELECT p.id FROM task_projects p WHERE NOT EXISTS (SELECT 1 FROM task_columns c WHERE c.project_id = p.id)');
+for (const { id } of columnless) {
+  await connection.query(
+    "INSERT INTO task_columns (project_id, name, sort_order, is_done, legacy_status) VALUES (?, 'To do', 1, 0, 'todo'), (?, 'In progress', 2, 0, 'doing'), (?, 'Done', 3, 1, 'done')",
+    [id, id, id],
+  );
+}
+if (columnless.length) console.log(`Gave ${columnless.length} task projects their default columns`);
+const [placed] = await connection.query(
+  'UPDATE tasks t JOIN task_columns c ON c.project_id = t.project_id AND c.legacy_status = t.status SET t.column_id = c.id WHERE t.column_id IS NULL',
+);
+if (placed.affectedRows) console.log(`Placed ${placed.affectedRows} tasks in their columns`);
+const [columnIndex] = await connection.query("SHOW INDEX FROM tasks WHERE Key_name = 'idx_tasks_column'");
+if (!columnIndex.length) await connection.query('ALTER TABLE tasks ADD KEY idx_tasks_column (column_id, position)');
 
 // Product enquiries from before the pipeline existed get a stage from their old inbox status, once.
 const [staged] = await connection.query(

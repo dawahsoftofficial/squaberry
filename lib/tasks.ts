@@ -1,33 +1,39 @@
 import 'server-only';
-import type { ResultSetHeader, RowDataPacket } from 'mysql2';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { db } from './db';
 
-// Task manager SQL: projects and the cards on their boards. Cards are ordered by `position` within
-// each status column; moving a card renumbers its new column.
+// Task manager SQL: projects, their board columns, the cards (ordered by `position` within a column),
+// comments and attachments. tasks.status is kept in step with the three default columns so older
+// code that only knows status still shows cards in a sensible place.
 
 type Row<T> = T & RowDataPacket;
-
-export const taskStatuses = ['todo', 'doing', 'done'] as const;
-export type TaskStatus = (typeof taskStatuses)[number];
-export const isTaskStatus = (value: unknown): value is TaskStatus => taskStatuses.includes(value as TaskStatus);
+export type LegacyStatus = 'todo' | 'doing' | 'done';
 
 export type TaskProject = { id: number; name: string; colour: string; open_tasks: number };
+export type TaskColumn = { id: number; project_id: number; name: string; is_done: number; legacy_status: LegacyStatus | null };
 export type Task = {
   id: number;
   project_id: number;
+  column_id: number;
   title: string;
   notes: string | null;
-  status: TaskStatus;
   position: number;
   assignee: string | null;
   due_date: string | null;
   created_by: string;
   created_at: string;
+  comment_count: number;
+  attachment_count: number;
 };
+export type TaskComment = { id: number; task_id: number; author: string; body: string; created_at: string };
+export type TaskAttachment = { id: number; task_id: number; name: string; mime: string; size: number; uploaded_by: string; created_at: string };
+
+// --- Projects ------------------------------------------------------------------------------------
 
 export async function listTaskProjects(): Promise<TaskProject[]> {
   const [rows] = await db().query<Row<TaskProject>[]>(
-    `SELECT p.id, p.name, p.colour, (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id AND t.status <> 'done') AS open_tasks
+    `SELECT p.id, p.name, p.colour,
+       (SELECT COUNT(*) FROM tasks t JOIN task_columns c ON c.id = t.column_id WHERE t.project_id = p.id AND c.is_done = 0) AS open_tasks
      FROM task_projects p ORDER BY p.sort_order, p.id`,
   );
   return rows.map(row => ({ ...row, open_tasks: Number(row.open_tasks) }));
@@ -38,6 +44,7 @@ export async function createTaskProject(name: string, colour: string): Promise<n
     'INSERT INTO task_projects (name, colour, sort_order) SELECT ?, ?, COALESCE(MAX(sort_order), 0) + 1 FROM task_projects',
     [name, colour],
   );
+  await ensureColumns(result.insertId);
   return result.insertId;
 }
 
@@ -45,59 +52,85 @@ export async function renameTaskProject(id: number, name: string, colour: string
   await db().execute('UPDATE task_projects SET name = ?, colour = ? WHERE id = ?', [name, colour, id]);
 }
 
-export async function deleteTaskProject(id: number): Promise<void> {
-  await db().execute('DELETE FROM task_projects WHERE id = ?', [id]); // its tasks cascade
+export async function reorderTaskProjects(ids: number[]): Promise<void> {
+  for (const [index, id] of ids.entries()) await db().execute('UPDATE task_projects SET sort_order = ? WHERE id = ?', [index + 1, id]);
 }
 
-export async function listTasks(projectId: number): Promise<Task[]> {
-  const [rows] = await db().execute<Row<Task>[]>(
-    `SELECT id, project_id, title, notes, status, position, assignee, DATE_FORMAT(due_date, '%Y-%m-%d') AS due_date, created_by, created_at
-     FROM tasks WHERE project_id = ? ORDER BY FIELD(status, 'todo', 'doing', 'done'), position, id`,
+/** Deletes a project (columns, tasks, comments and attachment rows cascade). Returns the attachments' object keys. */
+export async function deleteTaskProject(id: number): Promise<string[]> {
+  const [files] = await db().execute<Row<{ object_key: string }>[]>(
+    'SELECT a.object_key FROM task_attachments a JOIN tasks t ON t.id = a.task_id WHERE t.project_id = ?',
+    [id],
+  );
+  await db().execute('DELETE FROM task_projects WHERE id = ?', [id]);
+  return files.map(file => file.object_key);
+}
+
+// --- Columns -------------------------------------------------------------------------------------
+
+/** Gives a project its default columns if it has none, and places any tasks that have no column. */
+export async function ensureColumns(projectId: number): Promise<void> {
+  const [existing] = await db().execute<Row<{ n: number }>[]>('SELECT COUNT(*) AS n FROM task_columns WHERE project_id = ?', [projectId]);
+  if (!Number(existing[0]?.n)) {
+    await db().execute(
+      `INSERT INTO task_columns (project_id, name, sort_order, is_done, legacy_status)
+       VALUES (?, 'To do', 1, 0, 'todo'), (?, 'In progress', 2, 0, 'doing'), (?, 'Done', 3, 1, 'done')`,
+      [projectId, projectId, projectId],
+    );
+  }
+  await db().execute(
+    `UPDATE tasks t JOIN task_columns c ON c.project_id = t.project_id AND c.legacy_status = t.status
+     SET t.column_id = c.id WHERE t.project_id = ? AND t.column_id IS NULL`,
+    [projectId],
+  );
+}
+
+export async function listTaskColumns(projectId: number): Promise<TaskColumn[]> {
+  const [rows] = await db().execute<Row<TaskColumn>[]>(
+    'SELECT id, project_id, name, is_done, legacy_status FROM task_columns WHERE project_id = ? ORDER BY sort_order, id',
     [projectId],
   );
   return rows;
 }
 
-export async function createTask(input: { projectId: number; title: string; status: TaskStatus; assignee: string | null; dueDate: string | null; createdBy: string }): Promise<number> {
-  // New cards go to the top of their column.
-  await db().execute('UPDATE tasks SET position = position + 1 WHERE project_id = ? AND status = ?', [input.projectId, input.status]);
+async function getColumn(id: number, connection?: PoolConnection): Promise<TaskColumn | null> {
+  const [rows] = await (connection ?? db()).execute<Row<TaskColumn>[]>('SELECT id, project_id, name, is_done, legacy_status FROM task_columns WHERE id = ?', [id]);
+  return rows[0] ?? null;
+}
+
+const statusFor = (column: TaskColumn): LegacyStatus => column.legacy_status ?? (column.is_done ? 'done' : 'todo');
+
+export async function createTaskColumn(projectId: number, name: string): Promise<TaskColumn> {
   const [result] = await db().execute<ResultSetHeader>(
-    `INSERT INTO tasks (project_id, title, status, position, assignee, due_date, created_by, completed_at)
-     VALUES (?, ?, ?, 0, ?, ?, ?, ${input.status === 'done' ? 'CURRENT_TIMESTAMP' : 'NULL'})`,
-    [input.projectId, input.title, input.status, input.assignee, input.dueDate, input.createdBy],
+    'INSERT INTO task_columns (project_id, name, sort_order) SELECT ?, ?, COALESCE(MAX(sort_order), 0) + 1 FROM task_columns WHERE project_id = ?',
+    [projectId, name, projectId],
   );
-  return result.insertId;
+  return { id: result.insertId, project_id: projectId, name, is_done: 0, legacy_status: null };
 }
 
-export async function updateTask(id: number, fields: { title: string; notes: string | null; assignee: string | null; dueDate: string | null }): Promise<void> {
-  await db().execute('UPDATE tasks SET title = ?, notes = ?, assignee = ?, due_date = ? WHERE id = ?', [fields.title, fields.notes, fields.assignee, fields.dueDate, id]);
+export async function updateTaskColumn(id: number, fields: { name?: string; isDone?: boolean }): Promise<void> {
+  if (fields.name !== undefined) await db().execute('UPDATE task_columns SET name = ? WHERE id = ?', [fields.name, id]);
+  if (fields.isDone !== undefined) await db().execute('UPDATE task_columns SET is_done = ? WHERE id = ?', [fields.isDone ? 1 : 0, id]);
 }
 
-export async function deleteTask(id: number): Promise<void> {
-  await db().execute('DELETE FROM tasks WHERE id = ?', [id]);
-}
-
-/** Moves a card to `status` at `index` (0 = top) and renumbers that column. */
-export async function moveTask(id: number, status: TaskStatus, index: number): Promise<void> {
+/** Deletes a column; its cards move to the end of the project's first remaining column. False if it is the last column. */
+export async function deleteTaskColumn(id: number): Promise<boolean> {
+  const column = await getColumn(id);
+  if (!column) return true;
+  const [others] = await db().execute<Row<{ id: number }>[]>('SELECT id FROM task_columns WHERE project_id = ? AND id <> ? ORDER BY sort_order, id', [column.project_id, id]);
+  const target = others[0] ? await getColumn(others[0].id) : null;
+  if (!target) return false;
   const connection = await db().getConnection();
   try {
     await connection.beginTransaction();
-    const [found] = await connection.execute<Row<{ project_id: number; status: TaskStatus }>[]>('SELECT project_id, status FROM tasks WHERE id = ? FOR UPDATE', [id]);
-    const task = found[0];
-    if (!task) { await connection.rollback(); return; }
-    const [column] = await connection.execute<Row<{ id: number }>[]>(
-      'SELECT id FROM tasks WHERE project_id = ? AND status = ? AND id <> ? ORDER BY position, id FOR UPDATE',
-      [task.project_id, status, id],
-    );
-    const order = column.map(row => row.id);
-    order.splice(Math.max(0, Math.min(index, order.length)), 0, id);
-    await connection.execute(
-      `UPDATE tasks SET status = ?, completed_at = CASE WHEN ? = 'done' THEN COALESCE(completed_at, CURRENT_TIMESTAMP) ELSE NULL END WHERE id = ?`,
-      [status, status, id],
-    );
-    for (const [position, taskId] of order.entries()) {
-      await connection.execute('UPDATE tasks SET position = ? WHERE id = ?', [position, taskId]);
+    const [last] = await connection.execute<Row<{ top: number | null }>[]>('SELECT MAX(position) AS top FROM tasks WHERE column_id = ?', [target.id]);
+    const [moving] = await connection.execute<Row<{ id: number }>[]>('SELECT id FROM tasks WHERE column_id = ? ORDER BY position, id', [id]);
+    let position = Number(last[0]?.top ?? -1);
+    for (const task of moving) {
+      position += 1;
+      await connection.execute('UPDATE tasks SET column_id = ?, status = ?, position = ? WHERE id = ?', [target.id, statusFor(target), position, task.id]);
     }
+    await connection.execute('DELETE FROM task_columns WHERE id = ?', [id]);
     await connection.commit();
   } catch (error) {
     await connection.rollback();
@@ -105,4 +138,130 @@ export async function moveTask(id: number, status: TaskStatus, index: number): P
   } finally {
     connection.release();
   }
+  return true;
+}
+
+// --- Tasks ---------------------------------------------------------------------------------------
+
+export async function listTasks(projectId: number): Promise<Task[]> {
+  const [rows] = await db().execute<Row<Task>[]>(
+    `SELECT t.id, t.project_id, t.column_id, t.title, t.notes, t.position, t.assignee, DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date,
+       t.created_by, t.created_at,
+       (SELECT COUNT(*) FROM task_comments m WHERE m.task_id = t.id) AS comment_count,
+       (SELECT COUNT(*) FROM task_attachments a WHERE a.task_id = t.id) AS attachment_count
+     FROM tasks t WHERE t.project_id = ? AND t.column_id IS NOT NULL ORDER BY t.position, t.id`,
+    [projectId],
+  );
+  return rows.map(row => ({ ...row, comment_count: Number(row.comment_count), attachment_count: Number(row.attachment_count) }));
+}
+
+export async function getTaskProjectId(taskId: number): Promise<number | null> {
+  const [rows] = await db().execute<Row<{ project_id: number }>[]>('SELECT project_id FROM tasks WHERE id = ?', [taskId]);
+  return rows[0]?.project_id ?? null;
+}
+
+export async function createTask(input: { columnId: number; title: string; notes: string | null; assignee: string | null; dueDate: string | null; createdBy: string }): Promise<number | null> {
+  const column = await getColumn(input.columnId);
+  if (!column) return null;
+  // New cards go to the top of their column.
+  await db().execute('UPDATE tasks SET position = position + 1 WHERE column_id = ?', [column.id]);
+  const [result] = await db().execute<ResultSetHeader>(
+    `INSERT INTO tasks (project_id, column_id, title, notes, status, position, assignee, due_date, created_by, completed_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ${column.is_done ? 'CURRENT_TIMESTAMP' : 'NULL'})`,
+    [column.project_id, column.id, input.title, input.notes, statusFor(column), input.assignee, input.dueDate, input.createdBy],
+  );
+  return result.insertId;
+}
+
+export async function updateTask(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; dueDate?: string | null }): Promise<void> {
+  const sets: string[] = [];
+  const values: (string | number | null)[] = [];
+  if (fields.title !== undefined) { sets.push('title = ?'); values.push(fields.title); }
+  if (fields.notes !== undefined) { sets.push('notes = ?'); values.push(fields.notes); }
+  if (fields.assignee !== undefined) { sets.push('assignee = ?'); values.push(fields.assignee); }
+  if (fields.dueDate !== undefined) { sets.push('due_date = ?'); values.push(fields.dueDate); }
+  if (!sets.length) return;
+  await db().execute(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
+}
+
+/** Deletes a task (comments and attachment rows cascade). Returns the attachments' object keys. */
+export async function deleteTask(id: number): Promise<string[]> {
+  const [files] = await db().execute<Row<{ object_key: string }>[]>('SELECT object_key FROM task_attachments WHERE task_id = ?', [id]);
+  await db().execute('DELETE FROM tasks WHERE id = ?', [id]);
+  return files.map(file => file.object_key);
+}
+
+/** Moves a card to `columnId` at `index` (0 = top) and renumbers that column. */
+export async function moveTask(id: number, columnId: number, index: number): Promise<void> {
+  const connection = await db().getConnection();
+  try {
+    await connection.beginTransaction();
+    const [found] = await connection.execute<Row<{ project_id: number }>[]>('SELECT project_id FROM tasks WHERE id = ? FOR UPDATE', [id]);
+    const column = await getColumn(columnId, connection);
+    if (!found[0] || !column || column.project_id !== found[0].project_id) { await connection.rollback(); return; }
+    const [others] = await connection.execute<Row<{ id: number }>[]>(
+      'SELECT id FROM tasks WHERE column_id = ? AND id <> ? ORDER BY position, id FOR UPDATE',
+      [column.id, id],
+    );
+    const order = others.map(row => row.id);
+    order.splice(Math.max(0, Math.min(index, order.length)), 0, id);
+    await connection.execute(
+      `UPDATE tasks SET column_id = ?, status = ?, completed_at = ${column.is_done ? 'COALESCE(completed_at, CURRENT_TIMESTAMP)' : 'NULL'} WHERE id = ?`,
+      [column.id, statusFor(column), id],
+    );
+    for (const [position, taskId] of order.entries()) await connection.execute('UPDATE tasks SET position = ? WHERE id = ?', [position, taskId]);
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+// --- Comments and attachments ----------------------------------------------------------------------
+
+export async function listTaskComments(taskId: number): Promise<TaskComment[]> {
+  const [rows] = await db().execute<Row<TaskComment>[]>('SELECT id, task_id, author, body, created_at FROM task_comments WHERE task_id = ? ORDER BY created_at, id', [taskId]);
+  return rows;
+}
+
+export async function addTaskComment(taskId: number, author: string, body: string): Promise<TaskComment> {
+  const [result] = await db().execute<ResultSetHeader>('INSERT INTO task_comments (task_id, author, body) VALUES (?, ?, ?)', [taskId, author, body]);
+  return { id: result.insertId, task_id: taskId, author, body, created_at: new Date().toISOString() };
+}
+
+export async function deleteTaskComment(id: number): Promise<void> {
+  await db().execute('DELETE FROM task_comments WHERE id = ?', [id]);
+}
+
+export async function listTaskAttachments(taskId: number): Promise<TaskAttachment[]> {
+  const [rows] = await db().execute<Row<TaskAttachment>[]>(
+    'SELECT id, task_id, name, mime, size, uploaded_by, created_at FROM task_attachments WHERE task_id = ? ORDER BY created_at, id',
+    [taskId],
+  );
+  return rows;
+}
+
+export async function addTaskAttachment(input: { taskId: number; name: string; objectKey: string; mime: string; size: number; uploadedBy: string }): Promise<TaskAttachment> {
+  const [result] = await db().execute<ResultSetHeader>(
+    'INSERT INTO task_attachments (task_id, name, object_key, mime, size, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)',
+    [input.taskId, input.name, input.objectKey, input.mime, input.size, input.uploadedBy],
+  );
+  return { id: result.insertId, task_id: input.taskId, name: input.name, mime: input.mime, size: input.size, uploaded_by: input.uploadedBy, created_at: new Date().toISOString() };
+}
+
+export async function getTaskAttachment(id: number): Promise<(TaskAttachment & { object_key: string }) | null> {
+  const [rows] = await db().execute<Row<TaskAttachment & { object_key: string }>[]>(
+    'SELECT id, task_id, name, object_key, mime, size, uploaded_by, created_at FROM task_attachments WHERE id = ?',
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+export async function deleteTaskAttachment(id: number): Promise<string | null> {
+  const file = await getTaskAttachment(id);
+  if (!file) return null;
+  await db().execute('DELETE FROM task_attachments WHERE id = ?', [id]);
+  return file.object_key;
 }

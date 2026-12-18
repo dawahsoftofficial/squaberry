@@ -1,4 +1,4 @@
-import { Bell, BriefcaseBusiness, Building2, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Inbox, KanbanSquare, ListChecks, LogOut, Package, Presentation, Settings2, Trash2, User, Users, type LucideIcon } from 'lucide-react';
+import { Bell, BriefcaseBusiness, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CloudUpload, Download, ExternalLink, FileText, Inbox, KanbanSquare, ListChecks, LogOut, Maximize2, MessageSquare, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, Presentation, Settings2, Trash2, User, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
 
 // Admin icons, also from Lucide.
 const icons = {
@@ -8,6 +8,19 @@ const icons = {
   clients: Building2,
   tasks: ListChecks,
   settings: Settings2,
+  plus: Plus,
+  more: MoreHorizontal,
+  close: X,
+  open: Maximize2,
+  comment: MessageSquare,
+  paperclip: Paperclip,
+  assign: UserPlus,
+  check: Check,
+  file: FileText,
+  download: Download,
+  upload: CloudUpload,
+  panelClose: PanelLeftClose,
+  panelOpen: PanelLeftOpen,
   portfolio: BriefcaseBusiness,
   external: ExternalLink,
   trash: Trash2,
@@ -21,7 +34,9 @@ const icons = {
   users: Users,
 } satisfies Record<string, LucideIcon>;
 
-export default function AdminIcon({ name }: { name: keyof typeof icons }) {
+export type AdminIconName = keyof typeof icons;
+
+export default function AdminIcon({ name }: { name: AdminIconName }) {
   const Glyph = icons[name];
   return <Glyph className="admin-icon" size={20} strokeWidth={1.6} aria-hidden="true" focusable="false" />;
 }

@@ -323,3 +323,42 @@ CREATE TABLE IF NOT EXISTS tasks (
   KEY idx_tasks_board (project_id, status, position),
   CONSTRAINT fk_tasks_project FOREIGN KEY (project_id) REFERENCES task_projects (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Board columns per project (To do / In progress / Done are created for each project; more can be
+-- added). legacy_status links the three defaults to tasks.status from before columns existed.
+CREATE TABLE IF NOT EXISTS task_columns (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  project_id INT UNSIGNED NOT NULL,
+  name VARCHAR(40) NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  is_done TINYINT(1) NOT NULL DEFAULT 0,
+  legacy_status ENUM('todo', 'doing', 'done') NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_task_columns_project (project_id, sort_order),
+  CONSTRAINT fk_task_columns_project FOREIGN KEY (project_id) REFERENCES task_projects (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS task_comments (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  task_id INT UNSIGNED NOT NULL,
+  author VARCHAR(80) NOT NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_task_comments_task (task_id, created_at),
+  CONSTRAINT fk_task_comments_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Files attached to tasks: private objects in DigitalOcean Spaces (lib/spaces.ts), opened through
+-- /admin/tasks/files/<id>, which checks access and redirects to a short-lived signed link.
+CREATE TABLE IF NOT EXISTS task_attachments (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  task_id INT UNSIGNED NOT NULL,
+  name VARCHAR(200) NOT NULL,
+  object_key VARCHAR(300) NOT NULL,
+  mime VARCHAR(120) NOT NULL,
+  size INT UNSIGNED NOT NULL,
+  uploaded_by VARCHAR(80) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_task_attachments_task (task_id, created_at),
+  CONSTRAINT fk_task_attachments_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

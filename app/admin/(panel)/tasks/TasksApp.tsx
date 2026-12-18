@@ -1,0 +1,398 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, useTransition, type DragEvent } from 'react';
+import {
+  createColumnAction,
+  createTaskAction,
+  deleteColumnAction,
+  deleteProjectAction,
+  deleteTaskAction,
+  moveTaskAction,
+  saveProjectAction,
+  updateColumnAction,
+  updateTaskAction,
+} from '../../tasks-actions';
+import AdminIcon from '../AdminIcon';
+import AddTask, { type TaskDraft } from './AddTask';
+import ProjectSidebar, { ColourPicker } from './ProjectSidebar';
+import TaskCard from './TaskCard';
+import TaskDetail from './TaskDetail';
+import { Modal, uploadTaskFile, useMenu, fileProblem, namedFile } from './task-ui';
+import type { Task, TaskColumn, TaskProject } from '@/lib/tasks';
+
+// The task manager screen: projects on the left, the selected project's board on the right. The board
+// keeps its own copy of columns and cards so every change shows at once; the server's copy replaces it
+// whenever the page data refreshes and nothing is still saving.
+
+type Props = { projects: TaskProject[]; project: TaskProject | null; initialColumns: TaskColumn[]; initialTasks: Task[]; people: string[] };
+type DropSpot = { columnId: number; index: number } | null;
+type TaskFields = { title?: string; notes?: string | null; assignee?: string | null; due?: string | null };
+
+/** Moves a card in the local list into `columnId` at `index` (counted without the card itself). */
+function moved(tasks: Task[], id: number, columnId: number, index: number): Task[] {
+  const card = tasks.find(task => task.id === id);
+  if (!card) return tasks;
+  const rest = tasks.filter(task => task.id !== id);
+  const column = rest.filter(task => task.column_id === columnId);
+  const updated = { ...card, column_id: columnId };
+  const before = column[index];
+  const at = before ? rest.indexOf(before) : column.length ? rest.indexOf(column[column.length - 1]) + 1 : rest.length;
+  return [...rest.slice(0, at), updated, ...rest.slice(at)];
+}
+
+function ProjectSettings({ project, taskCount }: { project: TaskProject; taskCount: number }) {
+  const menu = useMenu<HTMLDivElement>();
+  return (
+    <div className="tk-menu" ref={menu.ref}>
+      <button type="button" className="tk-icon-button tk-icon-lg" aria-label={`${project.name} settings`} title="Project settings" aria-expanded={menu.open} onClick={() => menu.setOpen(!menu.open)}><AdminIcon name="settings" /></button>
+      {menu.open && (
+        <div className="tk-pop">
+          <form action={saveProjectAction} className="tk-form">
+            <input type="hidden" name="id" value={project.id} />
+            <div className="field">
+              <label htmlFor="rename">Project name</label>
+              <input id="rename" name="name" required maxLength={80} defaultValue={project.name} />
+            </div>
+            <ColourPicker current={project.colour} />
+            <button type="submit" className="button is-small">Save <span className="arrow" aria-hidden="true">✓</span></button>
+          </form>
+          <form action={deleteProjectAction} className="tk-form tk-danger">
+            <input type="hidden" name="id" value={project.id} />
+            <label className="ob-check"><input type="checkbox" name="confirm" value="yes" required /> Delete this project, its {taskCount} {taskCount === 1 ? 'task' : 'tasks'} and their files</label>
+            <button type="submit" className="admin-button is-small is-danger">Delete project</button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ColumnMenu({ column, columns, onRename, onToggleDone, onDelete }: { column: TaskColumn; columns: TaskColumn[]; onRename: () => void; onToggleDone: () => void; onDelete: () => void }) {
+  const menu = useMenu<HTMLDivElement>();
+  const [confirm, setConfirm] = useState(false);
+  const target = columns.find(item => item.id !== column.id);
+  useEffect(() => { if (!menu.open) setConfirm(false); }, [menu.open]);
+  return (
+    <div className="tk-menu" ref={menu.ref}>
+      <button type="button" className="tk-icon-button" aria-label={`${column.name} column options`} aria-expanded={menu.open} onClick={() => menu.setOpen(!menu.open)}><AdminIcon name="more" /></button>
+      {menu.open && (
+        <div className="tk-menu-list" role="menu">
+          <button type="button" role="menuitem" onClick={() => { menu.setOpen(false); onRename(); }}>Rename</button>
+          <button type="button" role="menuitemcheckbox" aria-checked={Boolean(column.is_done)} onClick={() => { menu.setOpen(false); onToggleDone(); }}>
+            Cards here count as done {column.is_done ? <AdminIcon name="check" /> : null}
+          </button>
+          {target && (confirm ? (
+            <div className="tk-menu-confirm">
+              <p>Delete “{column.name}”? Its cards move to {target.name}.</p>
+              <button type="button" className="admin-button is-small is-danger" onClick={() => { menu.setOpen(false); onDelete(); }}>Delete column</button>
+            </div>
+          ) : (
+            <button type="button" role="menuitem" className="tk-menu-danger" onClick={() => setConfirm(true)}>Delete column…</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function TasksApp({ projects, project, initialColumns, initialTasks, people }: Props) {
+  const router = useRouter();
+  const [columns, setColumns] = useState(initialColumns);
+  const [tasks, setTasks] = useState(initialTasks);
+  const [saving, startTransition] = useTransition();
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [spot, setSpot] = useState<DropSpot>(null);
+  const [detailId, setDetailId] = useState<number | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [draft, setDraft] = useState<TaskDraft>({ columnId: initialColumns[0]?.id ?? 0, title: '', notes: '', assignee: '', due: '', files: [] });
+  const [renaming, setRenaming] = useState<number | null>(null);
+  const [newColumn, setNewColumn] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (saving) return;
+    setTasks(initialTasks);
+    setColumns(initialColumns);
+  }, [initialTasks, initialColumns, saving]);
+
+  const run = (work: () => Promise<unknown>) => startTransition(async () => { await work(); });
+  const detail = tasks.find(task => task.id === detailId) ?? null;
+  const doneIds = new Set(columns.filter(column => column.is_done).map(column => column.id));
+  const openCount = tasks.filter(task => !doneIds.has(task.column_id)).length;
+
+  // --- Cards -------------------------------------------------------------------------------------
+  function patch(id: number, changes: Partial<Task>) {
+    setTasks(current => current.map(task => (task.id === id ? { ...task, ...changes } : task)));
+  }
+
+  function save(id: number, fields: TaskFields) {
+    patch(id, {
+      ...(fields.title !== undefined ? { title: fields.title } : {}),
+      ...(fields.notes !== undefined ? { notes: fields.notes } : {}),
+      ...(fields.assignee !== undefined ? { assignee: fields.assignee } : {}),
+      ...(fields.due !== undefined ? { due_date: fields.due } : {}),
+    });
+    run(() => updateTaskAction(id, fields));
+  }
+
+  function move(id: number, columnId: number, index: number) {
+    setTasks(current => moved(current, id, columnId, index));
+    run(() => moveTaskAction(id, columnId, index));
+  }
+
+  function remove(id: number) {
+    setDetailId(null);
+    setTasks(current => current.filter(task => task.id !== id));
+    run(() => deleteTaskAction(id));
+  }
+
+  async function attach(taskId: number, files: File[]) {
+    const problems: string[] = [];
+    let added = 0;
+    for (const raw of files) {
+      const file = namedFile(raw);
+      const problem = fileProblem(file);
+      if (problem) { problems.push(problem); continue; }
+      setNotice(`Uploading ${file.name}…`);
+      try {
+        await uploadTaskFile(taskId, file, () => undefined);
+        added += 1;
+        setTasks(current => current.map(task => (task.id === taskId ? { ...task, attachment_count: task.attachment_count + 1 } : task)));
+      } catch (error) {
+        problems.push(`${file.name}: ${error instanceof Error ? error.message : 'upload failed'}`);
+      }
+    }
+    setNotice(problems.length ? problems.join(' ') : added ? `${added} ${added === 1 ? 'file' : 'files'} attached.` : null);
+    if (added) router.refresh(); // the upload route can't refresh the board itself
+    window.setTimeout(() => setNotice(null), problems.length ? 8000 : 3000);
+  }
+
+  function openAdd(columnId: number) {
+    setDraft(current => ({ ...current, columnId: current.title || current.notes || current.files.length ? current.columnId : columnId }));
+    setAddOpen(true);
+  }
+
+  async function createFromDraft(value: TaskDraft): Promise<number | null> {
+    const temp: Task = {
+      id: -Date.now(), project_id: project?.id ?? 0, column_id: value.columnId, title: value.title.trim(), notes: value.notes.trim() || null, position: 0,
+      assignee: value.assignee || null, due_date: value.due || null, created_by: '', created_at: '', comment_count: 0, attachment_count: 0,
+    };
+    setTasks(current => {
+      const first = current.findIndex(task => task.column_id === value.columnId);
+      return first === -1 ? [...current, temp] : [...current.slice(0, first), temp, ...current.slice(first)];
+    });
+    const id = await createTaskAction({ columnId: value.columnId, title: value.title, notes: value.notes, assignee: value.assignee, due: value.due });
+    if (id) patch(temp.id, { id });
+    else setTasks(current => current.filter(task => task.id !== temp.id));
+    return id;
+  }
+
+  // --- Drag and drop -----------------------------------------------------------------------------
+  function onDragOver(event: DragEvent<HTMLElement>, columnId: number) {
+    if (dragging === null) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const cards = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-card]:not([data-dragging])')];
+    const index = cards.findIndex(card => {
+      const box = card.getBoundingClientRect();
+      return event.clientY < box.top + box.height / 2;
+    });
+    const next = { columnId, index: index === -1 ? cards.length : index };
+    if (spot?.columnId !== next.columnId || spot.index !== next.index) setSpot(next);
+  }
+
+  function onDrop(event: DragEvent<HTMLElement>) {
+    if (dragging === null) return;
+    event.preventDefault();
+    if (spot) move(dragging, spot.columnId, spot.index);
+    setDragging(null);
+    setSpot(null);
+  }
+
+  // --- Columns -----------------------------------------------------------------------------------
+  function renameColumn(id: number, name: string) {
+    setRenaming(null);
+    const clean = name.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!clean) return;
+    setColumns(current => current.map(column => (column.id === id ? { ...column, name: clean } : column)));
+    run(() => updateColumnAction(id, { name: clean }));
+  }
+
+  function toggleDone(column: TaskColumn) {
+    const isDone = !column.is_done;
+    setColumns(current => current.map(item => (item.id === column.id ? { ...item, is_done: isDone ? 1 : 0 } : item)));
+    run(() => updateColumnAction(column.id, { isDone }));
+  }
+
+  function deleteColumn(column: TaskColumn) {
+    const target = columns.find(item => item.id !== column.id);
+    if (!target) return;
+    setColumns(current => current.filter(item => item.id !== column.id));
+    setTasks(current => [...current.filter(task => task.column_id !== column.id), ...current.filter(task => task.column_id === column.id).map(task => ({ ...task, column_id: target.id }))]);
+    run(() => deleteColumnAction(column.id));
+  }
+
+  function addColumn(name: string) {
+    const clean = name.replace(/\s+/g, ' ').trim().slice(0, 40);
+    setNewColumn(null);
+    if (!clean || !project) return;
+    const temp: TaskColumn = { id: -Date.now(), project_id: project.id, name: clean, is_done: 0, legacy_status: null };
+    setColumns(current => [...current, temp]);
+    run(async () => {
+      const created = await createColumnAction(project.id, clean);
+      setColumns(current => (created ? current.map(column => (column.id === temp.id ? created : column)) : current.filter(column => column.id !== temp.id)));
+    });
+  }
+
+  return (
+    <div className="tk-app">
+      <ProjectSidebar projects={projects} currentId={project?.id ?? null} />
+
+      <section className="tk-main" aria-label={project ? `${project.name} board` : 'Board'}>
+        {project ? (
+          <>
+            <header className="tk-board-head">
+              <div className="tk-board-title">
+                <i style={{ background: project.colour }} aria-hidden="true" />
+                <h2>{project.name}</h2>
+                <span className="tk-quiet">{openCount} open · {tasks.length - openCount} done</span>
+              </div>
+              <div className="tk-board-actions">
+                <button type="button" className="button is-small" onClick={() => openAdd(columns[0]?.id ?? 0)} disabled={!columns.length}>Add task <span className="arrow" aria-hidden="true">+</span></button>
+                <ProjectSettings project={project} taskCount={tasks.length} />
+              </div>
+            </header>
+            {notice && <p className="tk-notice" role="status">{notice}</p>}
+
+            <div className="tk-board" style={{ '--project': project.colour } as React.CSSProperties}>
+              {columns.map((column, columnIndex) => {
+                const cards = tasks.filter(task => task.column_id === column.id);
+                const visible = cards.filter(task => task.id !== dragging);
+                const left = columns[columnIndex - 1];
+                const right = columns[columnIndex + 1];
+                return (
+                  <section
+                    key={column.id}
+                    className={`tk-column${column.is_done ? ' is-done' : ''}${spot?.columnId === column.id ? ' is-over' : ''}`}
+                    aria-label={column.name}
+                    onDragOver={event => onDragOver(event, column.id)}
+                    onDrop={onDrop}
+                  >
+                    <header className="tk-column-head">
+                      {renaming === column.id ? (
+                        <input
+                          className="tk-inline-input tk-column-rename"
+                          defaultValue={column.name}
+                          maxLength={40}
+                          autoFocus
+                          aria-label="Column name"
+                          onFocus={event => event.currentTarget.select()}
+                          onBlur={event => renameColumn(column.id, event.currentTarget.value)}
+                          onKeyDown={event => {
+                            if (event.key === 'Enter') event.currentTarget.blur();
+                            if (event.key === 'Escape') setRenaming(null);
+                          }}
+                        />
+                      ) : (
+                        <h3 onDoubleClick={() => column.id > 0 && setRenaming(column.id)} title="Double-click to rename"><i aria-hidden="true" />{column.name}</h3>
+                      )}
+                      <span className="tk-count">{cards.length}</span>
+                      {column.id > 0 && (
+                        <ColumnMenu column={column} columns={columns} onRename={() => setRenaming(column.id)} onToggleDone={() => toggleDone(column)} onDelete={() => deleteColumn(column)} />
+                      )}
+                    </header>
+
+                    <button type="button" className="tk-add-open" onClick={() => openAdd(column.id)} disabled={column.id < 0}><AdminIcon name="plus" /> Add a task</button>
+
+                    <ol className="tk-cards">
+                      {cards.map(task => (
+                        <TaskCard
+                          key={task.id}
+                          task={task}
+                          done={Boolean(column.is_done)}
+                          people={people}
+                          dragging={task.id === dragging}
+                          dropBefore={dragging !== null && spot?.columnId === column.id && spot.index === visible.indexOf(task)}
+                          canMoveLeft={Boolean(left)}
+                          canMoveRight={Boolean(right)}
+                          leftName={left?.name}
+                          rightName={right?.name}
+                          onDragStart={event => {
+                            event.dataTransfer.effectAllowed = 'move';
+                            event.dataTransfer.setData('text/plain', String(task.id));
+                            setDragging(task.id);
+                          }}
+                          onDragEnd={() => { setDragging(null); setSpot(null); }}
+                          onOpen={() => setDetailId(task.id)}
+                          onSave={fields => save(task.id, fields)}
+                          onMove={direction => { const target = direction < 0 ? left : right; if (target) move(task.id, target.id, 0); }}
+                          onFiles={files => void attach(task.id, files)}
+                        />
+                      ))}
+                      {dragging !== null && spot?.columnId === column.id && spot.index >= visible.length && <li className="tk-drop-end" aria-hidden="true" />}
+                      {!cards.length && <li className="tk-empty-column">{column.is_done ? 'Finished tasks land here.' : 'Drop cards here.'}</li>}
+                    </ol>
+                  </section>
+                );
+              })}
+
+              <div className="tk-new-column">
+                {newColumn === null ? (
+                  <button type="button" className="tk-add-column" onClick={() => setNewColumn('')}><AdminIcon name="plus" /> Add column</button>
+                ) : (
+                  <form onSubmit={event => { event.preventDefault(); addColumn(newColumn); }} className="tk-form">
+                    <label className="visually-hidden" htmlFor="new-column">Column name</label>
+                    <input id="new-column" className="tk-inline-input" value={newColumn} maxLength={40} autoFocus placeholder="e.g. On hold"
+                      onChange={event => setNewColumn(event.target.value)}
+                      onKeyDown={event => { if (event.key === 'Escape') setNewColumn(null); }} />
+                    <div className="tk-add-actions">
+                      <button type="submit" className="button is-small" disabled={!newColumn.trim()}>Add column</button>
+                      <button type="button" className="tk-text-button" onClick={() => setNewColumn(null)}>Cancel</button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="tk-empty">
+            <AdminIcon name="tasks" />
+            <h2>Start your first project</h2>
+            <p>Name it in the sidebar. Each project gets a board with To do, In progress and Done; add your own columns, such as On hold, whenever you need them.</p>
+          </div>
+        )}
+      </section>
+
+      <Modal open={Boolean(detail)} onClose={() => setDetailId(null)} labelledBy="detail-title" className="tk-modal-wide">
+        {detail && project && (
+          <TaskDetail
+            key={detail.id}
+            task={detail}
+            projectName={project.name}
+            columns={columns.filter(column => column.id > 0)}
+            people={people}
+            onSave={fields => save(detail.id, fields)}
+            onMove={columnId => move(detail.id, columnId, 0)}
+            onDelete={() => remove(detail.id)}
+            onCounts={counts => patch(detail.id, counts)}
+            onClose={() => setDetailId(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} labelledBy="add-task-title">
+        <AddTask
+          draft={draft}
+          setDraft={setDraft}
+          columns={columns.filter(column => column.id > 0)}
+          people={people}
+          onCreate={createFromDraft}
+          onUploaded={taskId => setTasks(current => current.map(task => (task.id === taskId ? { ...task, attachment_count: task.attachment_count + 1 } : task)))}
+          onDone={() => { setDraft(current => ({ columnId: current.columnId, title: '', notes: '', assignee: '', due: '', files: [] })); router.refresh(); }}
+          onClose={() => setAddOpen(false)}
+        />
+      </Modal>
+    </div>
+  );
+}

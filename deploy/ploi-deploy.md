@@ -62,7 +62,7 @@ Server > Daemons > New daemon:
 
 ## 5. nginx
 
-Paste `deploy/nginx-ploi.conf` into Site > Manage > NGINX configuration and save. It proxies
+Paste `deploy/nginx-ploi.conf` into Site > Manage > NGINX configuration and save. It includes a `location = /admin/tasks/upload` block that allows 25 MB requests, so task attachments (up to 20 MB) can be uploaded; everything else stays at 1 MB. Task attachments are stored privately in the same Spaces bucket as the media, so production's `.env` also needs `SPACES_ENDPOINT`, `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_PREFIX`, `SPACES_KEY` and `SPACES_SECRET`. It proxies
 every request to the daemon on port 3090.
 
 ## 6. Check

@@ -1,0 +1,201 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { addCommentAction, deleteCommentAction, getTaskDetailAction } from '../../tasks-actions';
+import AdminIcon from '../AdminIcon';
+import Attachments, { DropZone, UploadList, useUploads } from './Attachments';
+import { AutoTextarea, initials, timeAgo } from './task-ui';
+import type { Task, TaskAttachment, TaskColumn, TaskComment } from '@/lib/tasks';
+
+// The task popup. Everything saves as you go (title and description when you leave the field, the
+// rest at once), so closing it by clicking outside never loses anything.
+
+type Props = {
+  task: Task;
+  projectName: string;
+  columns: TaskColumn[];
+  people: string[];
+  onSave: (fields: { title?: string; notes?: string | null; assignee?: string | null; due?: string | null }) => void;
+  onMove: (columnId: number) => void;
+  onDelete: () => void;
+  onCounts: (counts: { comment_count?: number; attachment_count?: number }) => void;
+  onClose: () => void;
+};
+
+export default function TaskDetail({ task, projectName, columns, people, onSave, onMove, onDelete, onCounts, onClose }: Props) {
+  const [title, setTitle] = useState(task.title);
+  const [notes, setNotes] = useState(task.notes ?? '');
+  const [comments, setComments] = useState<TaskComment[] | null>(null);
+  const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
+  const [comment, setComment] = useState('');
+  const [posting, setPosting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const { uploads, upload, dismiss } = useUploads(task.id, attachment => setAttachments(current => [...current, attachment]));
+
+  // Keep the card's comment and file counts in step with what's here.
+  useEffect(() => { if (loaded) onCounts({ attachment_count: attachments.length }); }, [loaded, attachments.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (comments) onCounts({ comment_count: comments.length }); }, [comments?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let live = true;
+    getTaskDetailAction(task.id).then(detail => {
+      if (!live) return;
+      setComments(detail.comments);
+      setAttachments(detail.attachments);
+      setLoaded(true);
+    }).catch(() => live && setComments([]));
+    return () => { live = false; };
+  }, [task.id]);
+
+  const column = columns.find(item => item.id === task.column_id);
+
+  function saveTitle() {
+    const clean = title.replace(/\s+/g, ' ').trim();
+    if (!clean) { setTitle(task.title); return; }
+    if (clean !== task.title) onSave({ title: clean });
+  }
+
+  function saveNotes() {
+    const clean = notes.trim();
+    if (clean !== (task.notes ?? '')) onSave({ notes: clean || null });
+  }
+
+  async function postComment() {
+    const body = comment.trim();
+    if (!body || posting) return;
+    setPosting(true);
+    const saved = await addCommentAction(task.id, body).catch(() => null);
+    setPosting(false);
+    if (!saved) return;
+    setComment('');
+    setComments(current => [...(current ?? []), saved]);
+  }
+
+  function removeComment(id: number) {
+    setComments(current => (current ?? []).filter(item => item.id !== id));
+    void deleteCommentAction(id);
+  }
+
+  return (
+    <div
+      className={`tk-detail${dropping ? ' is-dropping' : ''}`}
+      onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDropping(true); } }}
+      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropping(false); }}
+      onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); setDropping(false); void upload([...event.dataTransfer.files]); }}
+      onPaste={event => {
+        const files = [...event.clipboardData.files];
+        if (!files.length) return;
+        event.preventDefault();
+        void upload(files);
+      }}
+    >
+      <header className="tk-detail-head">
+        <p className="tk-crumb"><span>{projectName}</span><AdminIcon name="right" /><span>{column?.name ?? 'Task'}</span></p>
+        <button type="button" className="tk-icon-button" aria-label="Close" onClick={onClose}><AdminIcon name="close" /></button>
+      </header>
+
+      <div className="tk-detail-body">
+        <div className="tk-detail-main">
+          <label className="visually-hidden" htmlFor="detail-title">Task title</label>
+          <AutoTextarea
+            id="detail-title"
+            className="tk-detail-title"
+            value={title}
+            maxLength={200}
+            rows={1}
+            onChange={event => setTitle(event.target.value.replace(/\n/g, ' '))}
+            onBlur={saveTitle}
+            onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}
+          />
+
+          <section className="tk-detail-section" aria-labelledby="detail-desc-label">
+            <h3 id="detail-desc-label">Description</h3>
+            <AutoTextarea
+              className="tk-detail-notes"
+              value={notes}
+              maxLength={4000}
+              rows={3}
+              placeholder="Add more detail…"
+              aria-labelledby="detail-desc-label"
+              onChange={event => setNotes(event.target.value)}
+              onBlur={saveNotes}
+            />
+          </section>
+
+          <section className="tk-detail-section" aria-labelledby="detail-files-label">
+            <h3 id="detail-files-label">Attachments {attachments.length > 0 && <b>{attachments.length}</b>}</h3>
+            <Attachments
+              attachments={attachments}
+              onDeleted={id => setAttachments(current => current.filter(item => item.id !== id))}
+            />
+            <UploadList uploads={uploads} dismiss={dismiss} />
+            <DropZone onFiles={files => void upload(files)} />
+          </section>
+
+          <section className="tk-detail-section" aria-labelledby="detail-comments-label">
+            <h3 id="detail-comments-label">Comments {comments && comments.length > 0 && <b>{comments.length}</b>}</h3>
+            {comments === null ? <p className="tk-quiet">Loading…</p> : (
+              <ol className="tk-comments">
+                {comments.map(item => (
+                  <li key={item.id}>
+                    <span className="tk-avatar" aria-hidden="true">{initials(item.author)}</span>
+                    <div>
+                      <p className="tk-comment-meta"><b>{item.author}</b> <time dateTime={item.created_at}>{timeAgo(item.created_at)}</time></p>
+                      <p className="tk-comment-body">{item.body}</p>
+                    </div>
+                    <button type="button" className="tk-icon-button tk-comment-delete" aria-label="Delete comment" onClick={() => removeComment(item.id)}><AdminIcon name="trash" /></button>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <form className="tk-comment-form" onSubmit={event => { event.preventDefault(); void postComment(); }}>
+              <label className="visually-hidden" htmlFor="new-comment">Write a comment</label>
+              <AutoTextarea
+                id="new-comment"
+                value={comment}
+                rows={2}
+                maxLength={4000}
+                placeholder="Write a comment… (Ctrl+Enter to post)"
+                onChange={event => setComment(event.target.value)}
+                onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void postComment(); } }}
+              />
+              <button type="submit" className="button is-small" disabled={!comment.trim() || posting}>{posting ? 'Posting…' : 'Comment'}</button>
+            </form>
+          </section>
+        </div>
+
+        <aside className="tk-detail-side" aria-label="Task details">
+          <div className="field">
+            <label htmlFor="detail-column">Column</label>
+            <select id="detail-column" value={task.column_id} onChange={event => onMove(Number(event.target.value))}>
+              {columns.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="detail-assignee">Assigned to</label>
+            <select id="detail-assignee" value={task.assignee ?? ''} onChange={event => onSave({ assignee: event.target.value || null })}>
+              <option value="">Nobody yet</option>
+              {[...new Set([...people, ...(task.assignee ? [task.assignee] : [])])].map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="detail-due">Due date</label>
+            <input id="detail-due" type="date" value={task.due_date ?? ''} onChange={event => onSave({ due: event.target.value || null })} />
+          </div>
+          {task.created_by && <p className="tk-quiet">Added by {task.created_by}{task.created_at ? `, ${timeAgo(task.created_at)}` : ''}</p>}
+          <button
+            type="button"
+            className={`admin-button is-small is-danger tk-delete${confirmDelete ? ' is-confirm' : ''}`}
+            onBlur={() => setConfirmDelete(false)}
+            onClick={() => { if (confirmDelete) onDelete(); else setConfirmDelete(true); }}
+          >
+            <AdminIcon name="trash" /> {confirmDelete ? 'Click again to delete' : 'Delete task'}
+          </button>
+        </aside>
+      </div>
+      {dropping && <div className="tk-drop-overlay" aria-hidden="true"><AdminIcon name="upload" /> Drop to attach</div>}
+    </div>
+  );
+}
