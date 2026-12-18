@@ -337,7 +337,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                 <span className="tk-quiet">{openCount} open · {tasks.length - openCount} done</span>
               </div>
               <div className="tk-board-actions">
-                <button type="button" className="button is-small" onClick={() => openAdd(columns[0]?.id ?? 0)} disabled={!columns.length}>Add task <span className="arrow" aria-hidden="true">+</span></button>
+                <button type="button" className="tk-new-task" onClick={() => openAdd(columns[0]?.id ?? 0)} disabled={!columns.length}><AdminIcon name="plus" /> New task</button>
                 <ProjectSettings project={project} taskCount={tasks.length} />
               </div>
             </header>
@@ -391,11 +391,13 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                       )}
                       <span className="tk-count">{cards.length}</span>
                       {column.id > 0 && (
+                        <button type="button" className="tk-icon-button" aria-label={`Add a task to ${column.name}`} title="Add a task" onClick={() => openAdd(column.id)}><AdminIcon name="plus" /></button>
+                      )}
+                      {column.id > 0 && (
                         <ColumnMenu column={column} columns={columns} onRename={() => setRenaming(column.id)} onToggleDone={() => toggleDone(column)} onDelete={() => deleteColumn(column)} onMove={direction => shiftColumn(column.id, direction)} />
                       )}
                     </header>
 
-                    <button type="button" className="tk-add-open" onClick={() => openAdd(column.id)} disabled={column.id < 0}><AdminIcon name="plus" /> Add a task</button>
 
                     <ol className="tk-cards">
                       {cards.map(task => (
@@ -423,15 +425,20 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                         />
                       ))}
                       {dragging !== null && spot?.columnId === column.id && spot.index >= visible.length && <li className="tk-drop-end" aria-hidden="true" />}
-                      {!cards.length && <li className="tk-empty-column">{column.is_done ? 'Finished tasks land here.' : 'Drop cards here.'}</li>}
+                      {!cards.length && dragging === null && (
+                        <li className="tk-empty-column">
+                          <button type="button" className="tk-add-open" onClick={() => openAdd(column.id)} disabled={column.id < 0}><AdminIcon name="plus" /> Add a task</button>
+                          <span>{column.is_done ? 'or drop finished cards here' : 'or drop cards here'}</span>
+                        </li>
+                      )}
                     </ol>
                   </section>
                 );
               })}
 
-              <div className="tk-new-column">
+              <div className={`tk-new-column${newColumn === null ? '' : ' is-open'}`}>
                 {newColumn === null ? (
-                  <button type="button" className="tk-add-column" onClick={() => setNewColumn('')}><AdminIcon name="plus" /> Add column</button>
+                  <button type="button" className="tk-add-column" onClick={() => setNewColumn('')} aria-label="Add column" title="Add column"><AdminIcon name="plus" /></button>
                 ) : (
                   <form onSubmit={event => { event.preventDefault(); addColumn(newColumn); }} className="tk-form">
                     <label className="visually-hidden" htmlFor="new-column">Column name</label>
