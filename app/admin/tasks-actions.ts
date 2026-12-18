@@ -19,6 +19,7 @@ import {
   listTaskComments,
   moveTask,
   renameTaskProject,
+  reorderTaskColumns,
   reorderTaskProjects,
   updateTask,
   updateTaskColumn,
@@ -97,6 +98,13 @@ export async function updateColumnAction(id: number, fields: { name?: string; is
   if (!isId(id)) return;
   const name = fields.name === undefined ? undefined : text(fields.name, 40) || undefined;
   await updateTaskColumn(id, { name, isDone: typeof fields.isDone === 'boolean' ? fields.isDone : undefined });
+  refresh();
+}
+
+export async function reorderColumnsAction(projectId: number, ids: number[]): Promise<void> {
+  await requireAdmin('tasks');
+  if (!isId(projectId) || !Array.isArray(ids) || !ids.every(isId) || ids.length > 100) return;
+  await reorderTaskColumns(projectId, ids);
   refresh();
 }
 

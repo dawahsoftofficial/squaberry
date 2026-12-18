@@ -113,6 +113,11 @@ export async function updateTaskColumn(id: number, fields: { name?: string; isDo
   if (fields.isDone !== undefined) await db().execute('UPDATE task_columns SET is_done = ? WHERE id = ?', [fields.isDone ? 1 : 0, id]);
 }
 
+/** Saves a new left-to-right order for a project's columns (ids from other projects are ignored). */
+export async function reorderTaskColumns(projectId: number, ids: number[]): Promise<void> {
+  for (const [index, id] of ids.entries()) await db().execute('UPDATE task_columns SET sort_order = ? WHERE id = ? AND project_id = ?', [index + 1, id, projectId]);
+}
+
 /** Deletes a column; its cards move to the end of the project's first remaining column. False if it is the last column. */
 export async function deleteTaskColumn(id: number): Promise<boolean> {
   const column = await getColumn(id);

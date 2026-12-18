@@ -1,11 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useTransition, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type DragEvent } from 'react';
 import {
   createColumnAction,
   createTaskAction,
   deleteColumnAction,
+  reorderColumnsAction,
   deleteProjectAction,
   deleteTaskAction,
   moveTaskAction,
@@ -68,7 +69,7 @@ function ProjectSettings({ project, taskCount }: { project: TaskProject; taskCou
   );
 }
 
-function ColumnMenu({ column, columns, onRename, onToggleDone, onDelete }: { column: TaskColumn; columns: TaskColumn[]; onRename: () => void; onToggleDone: () => void; onDelete: () => void }) {
+function ColumnMenu({ column, columns, onRename, onToggleDone, onDelete, onMove }: { column: TaskColumn; columns: TaskColumn[]; onRename: () => void; onToggleDone: () => void; onDelete: () => void; onMove: (direction: -1 | 1) => void }) {
   const menu = useMenu<HTMLDivElement>();
   const [confirm, setConfirm] = useState(false);
   const target = columns.find(item => item.id !== column.id);
@@ -79,6 +80,8 @@ function ColumnMenu({ column, columns, onRename, onToggleDone, onDelete }: { col
       {menu.open && (
         <div className="tk-menu-list" role="menu">
           <button type="button" role="menuitem" onClick={() => { menu.setOpen(false); onRename(); }}>Rename</button>
+          {columns[0]?.id !== column.id && <button type="button" role="menuitem" onClick={() => { menu.setOpen(false); onMove(-1); }}>Move left</button>}
+          {columns[columns.length - 1]?.id !== column.id && <button type="button" role="menuitem" onClick={() => { menu.setOpen(false); onMove(1); }}>Move right</button>}
           <button type="button" role="menuitemcheckbox" aria-checked={Boolean(column.is_done)} onClick={() => { menu.setOpen(false); onToggleDone(); }}>
             Cards here count as done {column.is_done ? <AdminIcon name="check" /> : null}
           </button>
@@ -108,6 +111,33 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   const [draft, setDraft] = useState<TaskDraft>({ columnId: initialColumns[0]?.id ?? 0, title: '', notes: '', assignee: '', due: '', files: [] });
   const [renaming, setRenaming] = useState<number | null>(null);
   const [newColumn, setNewColumn] = useState<string | null>(null);
+  const [movingColumn, setMovingColumn] = useState<number | null>(null);
+  const columnOrderAtStart = useRef<string>('');
+  const columnEls = useRef(new Map<number, HTMLElement>());
+  const columnLefts = useRef<Map<number, number> | null>(null);
+  const lastSwap = useRef<number | null>(null);
+  const columnOrder = columns.map(column => column.id).join();
+
+  // Glide columns to their new places (FLIP): note where each sat before a reorder, then after React
+  // has moved them, animate each from its old spot to the new one. Skipped under reduced motion.
+  useLayoutEffect(() => {
+    const before = columnLefts.current;
+    columnLefts.current = null;
+    if (!before || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    columnEls.current.forEach((element, id) => {
+      const left = before.get(id);
+      if (left === undefined) return;
+      const shift = left - element.getBoundingClientRect().left;
+      if (Math.abs(shift) < 1) return;
+      element.animate([{ transform: `translateX(${shift}px)` }, { transform: 'translateX(0)' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+    });
+  }, [columnOrder]);
+
+  function noteColumnPositions() {
+    const lefts = new Map<number, number>();
+    columnEls.current.forEach((element, id) => lefts.set(id, element.getBoundingClientRect().left));
+    columnLefts.current = lefts;
+  }
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -189,7 +219,54 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   }
 
   // --- Drag and drop -----------------------------------------------------------------------------
+  // --- Column order ------------------------------------------------------------------------------
+  function saveColumnOrder(next: TaskColumn[]) {
+    if (!project) return;
+    const ids = next.filter(column => column.id > 0).map(column => column.id);
+    run(() => reorderColumnsAction(project.id, ids));
+  }
+
+  function shiftColumn(id: number, direction: -1 | 1) {
+    const from = columns.findIndex(column => column.id === id);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= columns.length) return;
+    const next = [...columns];
+    [next[from], next[to]] = [next[to], next[from]];
+    noteColumnPositions();
+    setColumns(next);
+    saveColumnOrder(next);
+  }
+
+  /**
+   * The moment a dragged column is over another one, it takes that column's place (the others shift
+   * along). The column it just swapped with is ignored until the pointer is back over the dragged
+   * column, so the two don't flick back and forth while they glide past each other.
+   */
+  function columnDragOver(event: DragEvent<HTMLElement>, targetId: number) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (movingColumn === null) return;
+    if (targetId === movingColumn) { lastSwap.current = null; return; }
+    if (lastSwap.current === targetId) return;
+    const from = columns.findIndex(column => column.id === movingColumn);
+    const to = columns.findIndex(column => column.id === targetId);
+    if (from < 0 || to < 0) return;
+    const next = [...columns];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    lastSwap.current = targetId;
+    noteColumnPositions();
+    setColumns(next);
+  }
+
+  function columnDragEnd() {
+    setMovingColumn(null);
+    lastSwap.current = null;
+    if (columns.map(column => column.id).join() !== columnOrderAtStart.current) saveColumnOrder(columns);
+  }
+
   function onDragOver(event: DragEvent<HTMLElement>, columnId: number) {
+    if (movingColumn !== null) { columnDragOver(event, columnId); return; }
     if (dragging === null) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
@@ -203,6 +280,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   }
 
   function onDrop(event: DragEvent<HTMLElement>) {
+    if (movingColumn !== null) { event.preventDefault(); return; }
     if (dragging === null) return;
     event.preventDefault();
     if (spot) move(dragging, spot.columnId, spot.index);
@@ -274,12 +352,26 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                 return (
                   <section
                     key={column.id}
-                    className={`tk-column${column.is_done ? ' is-done' : ''}${spot?.columnId === column.id ? ' is-over' : ''}`}
+                    ref={element => { if (element) columnEls.current.set(column.id, element); else columnEls.current.delete(column.id); }}
+                    className={`tk-column${column.is_done ? ' is-done' : ''}${spot?.columnId === column.id ? ' is-over' : ''}${movingColumn === column.id ? ' is-moving' : ''}`}
                     aria-label={column.name}
                     onDragOver={event => onDragOver(event, column.id)}
                     onDrop={onDrop}
                   >
-                    <header className="tk-column-head">
+                    <header
+                      className="tk-column-head"
+                      draggable={column.id > 0 && renaming !== column.id}
+                      title={column.id > 0 ? 'Drag to move this column' : undefined}
+                      onDragStart={event => {
+                        if ((event.target as HTMLElement).closest('button, input')) { event.preventDefault(); return; }
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', `column-${column.id}`);
+                        columnOrderAtStart.current = columns.map(item => item.id).join();
+                        setMovingColumn(column.id);
+                      }}
+                      onDragEnd={columnDragEnd}
+                    >
+                      <span className="tk-column-grip" aria-hidden="true"><AdminIcon name="grip" /></span>
                       {renaming === column.id ? (
                         <input
                           className="tk-inline-input tk-column-rename"
@@ -295,11 +387,11 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                           }}
                         />
                       ) : (
-                        <h3 onDoubleClick={() => column.id > 0 && setRenaming(column.id)} title="Double-click to rename"><i aria-hidden="true" />{column.name}</h3>
+                        <h3 onDoubleClick={() => column.id > 0 && setRenaming(column.id)}><i aria-hidden="true" />{column.name}</h3>
                       )}
                       <span className="tk-count">{cards.length}</span>
                       {column.id > 0 && (
-                        <ColumnMenu column={column} columns={columns} onRename={() => setRenaming(column.id)} onToggleDone={() => toggleDone(column)} onDelete={() => deleteColumn(column)} />
+                        <ColumnMenu column={column} columns={columns} onRename={() => setRenaming(column.id)} onToggleDone={() => toggleDone(column)} onDelete={() => deleteColumn(column)} onMove={direction => shiftColumn(column.id, direction)} />
                       )}
                     </header>
 

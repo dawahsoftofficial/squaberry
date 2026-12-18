@@ -85,7 +85,13 @@
 .admin-main:has(.tk-app){max-width:none}
 .tk-column{flex:1 0 260px;max-width:360px;display:grid;align-content:start;gap:10px;min-height:min(62vh,560px);padding:12px;border:1px solid var(--admin-border);border-radius:18px;background:var(--a-card);transition:border-color .2s,background .2s}
 .tk-column.is-over{border-color:var(--lav);background:#25232f}
-.tk-column-head{display:flex;align-items:center;gap:6px;min-height:32px;padding-left:4px}
+.tk-column-head{position:relative;display:flex;align-items:center;gap:6px;min-height:32px;padding-left:4px;cursor:grab}
+.tk-column-head[draggable=false]{cursor:default}
+.tk-column-grip{position:absolute;top:50%;left:-10px;display:grid;place-items:center;color:var(--a-muted);opacity:0;transform:translateY(-50%);transition:opacity .15s}
+.tk-column-grip .admin-icon{width:14px;height:14px}
+.tk-column-head[draggable=true]:hover .tk-column-grip{opacity:1}
+.tk-column.is-moving{border-style:dashed;border-color:var(--lav);background:rgba(179,168,255,.05);opacity:.6}
+.tk-column.is-moving .tk-cards{pointer-events:none}
 .tk-column-head h3{display:flex;flex:1;align-items:center;gap:9px;min-width:0;font-family:var(--font-body);font-size:15px;font-weight:600;letter-spacing:0;overflow-wrap:anywhere;cursor:default}
 .tk-column-head h3 i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--lav)}
 .tk-column.is-done .tk-column-head h3 i{background:#8fe3b5}
