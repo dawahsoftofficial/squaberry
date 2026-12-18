@@ -6,6 +6,7 @@ import { Fragment, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { logout } from '../actions';
 import AdminIcon from './AdminIcon';
 import Logo from '@/components/Logo';
+import { ADMIN_NAV_COOKIE } from '@/lib/admin-prefs';
 import type { AdminSection } from '@/lib/team-roles';
 
 const sections = [
@@ -44,8 +45,18 @@ function CurrentClientSubnav({ items }: { items: ClientProductCount[] }) {
 }
 
 // Only the sections the signed-in role can open are listed (lib/team-roles.ts).
-export function AdminSidebar({ clientProducts, sections: open }: { clientProducts: ClientProductCount[]; sections: AdminSection[] }) {
+export function AdminSidebar({ clientProducts, sections: open, collapsed: startCollapsed }: { clientProducts: ClientProductCount[]; sections: AdminSection[]; collapsed: boolean }) {
   const section = useAdminSection();
+  const [collapsed, setCollapsed] = useState(startCollapsed);
+
+  // Collapse to an icon rail. The choice is kept in a cookie (path /admin) so the server renders the
+  // next page already collapsed, without a jump.
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    document.querySelector('.admin')?.classList.toggle('is-nav-collapsed', next);
+    document.cookie = `${ADMIN_NAV_COOKIE}=${next ? 'collapsed' : 'open'}; path=/admin; max-age=31536000; samesite=lax`;
+  }
   const navRef = useRef<HTMLElement>(null);
 
   // Below 820px the navigation is one row that scrolls sideways: keep the current section in view.
@@ -58,15 +69,28 @@ export function AdminSidebar({ clientProducts, sections: open }: { clientProduct
 
   return (
     <aside className="admin-sidebar">
-      <Link href="/admin" className="admin-brand" aria-label="Squaberry admin home">
-        <Logo local alt="" />
-      </Link>
+      <div className="admin-sidebar-top">
+        <Link href="/admin" className="admin-brand" aria-label="Squaberry admin home">
+          <Logo local alt="" className="admin-brand-full" />
+          <Logo variant="mark" local alt="" className="admin-brand-mark" />
+        </Link>
+        <button
+          type="button"
+          className="admin-collapse"
+          onClick={toggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+          title={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+        >
+          <AdminIcon name={collapsed ? 'panelOpen' : 'panelClose'} />
+        </button>
+      </div>
       <nav className="admin-nav" aria-label="Admin navigation" ref={navRef}>
         {sections.filter(item => open.includes(item.key)).map(item => (
           <Fragment key={item.href}>
-            <Link href={item.href} aria-current={section === item ? 'page' : undefined}>
+            <Link href={item.href} aria-current={section === item ? 'page' : undefined} title={collapsed ? item.label : undefined}>
               <AdminIcon name={item.icon} />
-              {item.label}
+              <span className="admin-nav-label">{item.label}</span>
             </Link>
             {item.href === '/admin/clients' && section === item && clientProducts.length > 0 && (
               <Suspense fallback={<ClientSubnav items={clientProducts} current={null} />}>
@@ -76,13 +100,13 @@ export function AdminSidebar({ clientProducts, sections: open }: { clientProduct
           </Fragment>
         ))}
         {open.includes('presentations') && (
-          <a href="/admin/presentations">
+          <a href="/admin/presentations" title={collapsed ? 'Presentations' : undefined}>
             <AdminIcon name="presentation" />
-            Presentations
+            <span className="admin-nav-label">Presentations</span>
           </a>
         )}
       </nav>
-      <a className="admin-view-site" href="/" target="_blank" rel="noopener noreferrer" aria-label="View site (opens in a new tab)">
+      <a className="admin-view-site" href="/" target="_blank" rel="noopener noreferrer" aria-label="View site (opens in a new tab)" title={collapsed ? 'View site' : undefined}>
         <span>View site</span>
         <AdminIcon name="external" />
       </a>

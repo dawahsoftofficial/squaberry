@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import '../admin-base.css';
 import '../admin.css';
 import '../onboarding.css';
 import '../tasks.css';
 import { AdminHeader, AdminSidebar } from './AdminNavigation';
+import { ADMIN_NAV_COOKIE } from '@/lib/admin-prefs';
 import { getAdminAccess, openSections } from '@/lib/auth';
 import { countEnquiries } from '@/lib/data';
 import { countClients } from '@/lib/onboarding';
@@ -30,10 +32,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ]);
   const clientProducts = products.map(product => ({ slug: product.slug, name: product.name, count: clients?.byProduct.get(product.slug) ?? 0 }));
   const who = access.kind === 'admin' ? 'Admin' : teamRoleLabels[access.role];
+  const collapsed = (await cookies()).get(ADMIN_NAV_COOKIE)?.value === 'collapsed';
   return (
-    <div className="admin">
+    <div className={`admin${collapsed ? ' is-nav-collapsed' : ''}`}>
       <AdminHeader newEnquiries={sections.includes('enquiries') ? counts?.new ?? null : null} who={who} />
-      <AdminSidebar clientProducts={clientProducts} sections={sections} />
+      <AdminSidebar clientProducts={clientProducts} sections={sections} collapsed={collapsed} />
       <main id="main" className="admin-main">{children}</main>
     </div>
   );
