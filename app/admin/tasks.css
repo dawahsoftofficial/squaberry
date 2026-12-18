@@ -269,3 +269,10 @@
   .tk-detail-title{font-size:22px}
   .tk-pop{position:fixed;top:auto;right:16px;bottom:16px;left:16px;width:auto}
 }
+
+/* Links inside descriptions and comments */
+.tk-text-link{color:var(--lav);text-decoration:underline;text-decoration-color:rgba(179,168,255,.45);text-underline-offset:3px;overflow-wrap:anywhere;cursor:pointer}
+.tk-text-link:hover{color:var(--spark);text-decoration-color:currentColor}
+.tk-notes-view{min-height:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+.tk-notes-view.is-empty{color:var(--a-muted)}
+.tk-notes-view:focus-visible{outline:2px solid var(--lav);outline-offset:2px}

@@ -123,3 +123,41 @@ export function uploadTaskFile(taskId: number, file: File, onProgress: (share: n
     request.send(body);
   });
 }
+
+// Web addresses (http, https or www.) and email addresses in plain text, turned into links. Only
+// http(s) and mailto links are made, so text can never produce a javascript: link. Trailing
+// punctuation such as a full stop or closing bracket stays outside the link.
+const linkPattern = /\b(?:https?:\/\/|www\.)[^\s<>"']+|\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/gi;
+
+function splitTrailing(raw: string): [string, string] {
+  let url = raw;
+  let tail = '';
+  while (/[.,;:!?)\]}'"]$/.test(url)) {
+    // Keep a closing bracket that pairs with one inside the address, e.g. wikipedia links.
+    if (url.endsWith(')') && (url.match(/\(/g)?.length ?? 0) >= (url.match(/\)/g)?.length ?? 0)) break;
+    tail = url.slice(-1) + tail;
+    url = url.slice(0, -1);
+  }
+  return [url, tail];
+}
+
+export function Linkify({ text }: { text: string }) {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(linkPattern)) {
+    const start = match.index ?? 0;
+    const [label, tail] = splitTrailing(match[0]);
+    if (!label) continue;
+    if (start > last) parts.push(text.slice(last, start));
+    const isEmail = !/^(https?:\/\/|www\.)/i.test(label);
+    const href = isEmail ? `mailto:${label}` : /^www\./i.test(label) ? `https://${label}` : label;
+    parts.push(
+      <a key={start} href={href} className="tk-text-link" target={isEmail ? undefined : '_blank'} rel="noopener noreferrer nofollow" draggable={false}
+        onClick={event => event.stopPropagation()}>{label}</a>,
+    );
+    if (tail) parts.push(tail);
+    last = start + match[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}

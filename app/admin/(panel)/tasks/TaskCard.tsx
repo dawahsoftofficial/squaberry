@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import AdminIcon from '../AdminIcon';
-import { AutoTextarea, dueLabel, initials, useMenu } from './task-ui';
+import { AutoTextarea, dueLabel, initials, Linkify, useMenu } from './task-ui';
 import type { Task } from '@/lib/tasks';
 
 // One card. Click the title or description to edit it right there; click anywhere else on the card
@@ -156,7 +156,7 @@ export default function TaskCard(props: Props) {
         />
       ) : task.notes ? (
         <div className="tk-card-notes" data-no-open>
-          <p ref={notesRef} className={expanded ? 'is-expanded' : undefined} onClick={() => start('notes')} title="Click to edit">{task.notes}</p>
+          <p ref={notesRef} className={expanded ? 'is-expanded' : undefined} onClick={() => start('notes')} title="Click to edit"><Linkify text={task.notes} /></p>
           {(clamped || expanded) && (
             <button type="button" className="tk-read-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'Read more'}</button>
           )}

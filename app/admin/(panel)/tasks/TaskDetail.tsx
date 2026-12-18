@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { addCommentAction, deleteCommentAction, getTaskDetailAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
 import Attachments, { DropZone, UploadList, useUploads } from './Attachments';
-import { AutoTextarea, initials, timeAgo } from './task-ui';
+import { AutoTextarea, initials, Linkify, timeAgo } from './task-ui';
 import type { Task, TaskAttachment, TaskColumn, TaskComment } from '@/lib/tasks';
 
 // The task popup. Everything saves as you go (title and description when you leave the field, the
@@ -25,6 +25,7 @@ type Props = {
 export default function TaskDetail({ task, projectName, columns, people, onSave, onMove, onDelete, onCounts, onClose }: Props) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
+  const [editingNotes, setEditingNotes] = useState(false);
   const [comments, setComments] = useState<TaskComment[] | null>(null);
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [comment, setComment] = useState('');
@@ -58,6 +59,7 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
   }
 
   function saveNotes() {
+    setEditingNotes(false);
     const clean = notes.trim();
     if (clean !== (task.notes ?? '')) onSave({ notes: clean || null });
   }
@@ -112,16 +114,32 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
 
           <section className="tk-detail-section" aria-labelledby="detail-desc-label">
             <h3 id="detail-desc-label">Description</h3>
-            <AutoTextarea
-              className="tk-detail-notes"
-              value={notes}
-              maxLength={4000}
-              rows={3}
-              placeholder="Add more detail…"
-              aria-labelledby="detail-desc-label"
-              onChange={event => setNotes(event.target.value)}
-              onBlur={saveNotes}
-            />
+            {editingNotes ? (
+              <AutoTextarea
+                className="tk-detail-notes"
+                value={notes}
+                maxLength={4000}
+                rows={3}
+                autoFocus
+                placeholder="Add more detail…"
+                aria-labelledby="detail-desc-label"
+                onChange={event => setNotes(event.target.value)}
+                onBlur={saveNotes}
+                onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); event.currentTarget.blur(); } }}
+              />
+            ) : (
+              // Shown as text so links work; click (or Enter) anywhere else on it to edit.
+              <div
+                className={`tk-detail-notes tk-notes-view${notes.trim() ? '' : ' is-empty'}`}
+                role="button"
+                tabIndex={0}
+                aria-label={notes.trim() ? 'Description. Click to edit' : 'Add a description'}
+                onClick={() => setEditingNotes(true)}
+                onKeyDown={event => { if (event.key === 'Enter' && event.target === event.currentTarget) { event.preventDefault(); setEditingNotes(true); } }}
+              >
+                {notes.trim() ? <Linkify text={notes} /> : 'Add more detail…'}
+              </div>
+            )}
           </section>
 
           <section className="tk-detail-section" aria-labelledby="detail-files-label">
@@ -143,7 +161,7 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
                     <span className="tk-avatar" aria-hidden="true">{initials(item.author)}</span>
                     <div>
                       <p className="tk-comment-meta"><b>{item.author}</b> <time dateTime={item.created_at}>{timeAgo(item.created_at)}</time></p>
-                      <p className="tk-comment-body">{item.body}</p>
+                      <p className="tk-comment-body"><Linkify text={item.body} /></p>
                     </div>
                     <button type="button" className="tk-icon-button tk-comment-delete" aria-label="Delete comment" onClick={() => removeComment(item.id)}><AdminIcon name="trash" /></button>
                   </li>
