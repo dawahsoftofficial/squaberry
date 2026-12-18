@@ -93,7 +93,7 @@ export function timeAgo(value: string): string {
 export function fileProblem(file: File): string | null {
   if (!file.size) return `${file.name} is empty.`;
   if (file.size > MAX_TASK_FILE_BYTES) return `${file.name} is over 20 MB.`;
-  if (!taskFileExtension(file.name || 'pasted.png')) return `${file.name} isn’t a type that can be attached.`;
+  if (!taskFileExtension(file.name || 'pasted.png')) return `${file.name} can’t be attached. Images, PDFs, Word, Excel, PowerPoint, text, CSV, ZIP and video files work.`;
   return null;
 }
 
@@ -160,4 +160,53 @@ export function Linkify({ text }: { text: string }) {
   }
   if (last < text.length) parts.push(text.slice(last));
   return <>{parts}</>;
+}
+
+/**
+ * Tracks files being dragged over an element. Enter and leave events are counted (they also fire
+ * for every child), and any drop or cancelled drag anywhere resets it, so the highlight can't stick.
+ * With `stop`, a drop here isn't passed on to the elements around it.
+ */
+export function useFileDrag(onFiles: (files: File[]) => void, { stop = false }: { stop?: boolean } = {}) {
+  const [over, setOver] = useState(false);
+  const depth = useRef(0);
+  useEffect(() => {
+    if (!over) return;
+    const reset = () => { depth.current = 0; setOver(false); };
+    window.addEventListener('dragend', reset, true);
+    window.addEventListener('drop', reset, true);
+    return () => {
+      window.removeEventListener('dragend', reset, true);
+      window.removeEventListener('drop', reset, true);
+    };
+  }, [over]);
+  const hasFiles = (event: React.DragEvent) => event.dataTransfer.types.includes('Files');
+  return {
+    over,
+    props: {
+      onDragEnter: (event: React.DragEvent) => { if (!hasFiles(event)) return; event.preventDefault(); depth.current += 1; setOver(true); },
+      onDragOver: (event: React.DragEvent) => { if (hasFiles(event)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } },
+      onDragLeave: (event: React.DragEvent) => { if (!hasFiles(event)) return; depth.current = Math.max(0, depth.current - 1); if (!depth.current) setOver(false); },
+      onDropCapture: () => { depth.current = 0; setOver(false); },
+      onDrop: (event: React.DragEvent) => {
+        if (!event.dataTransfer.files.length) return;
+        event.preventDefault();
+        if (stop) event.stopPropagation();
+        onFiles([...event.dataTransfer.files]);
+      },
+    },
+  };
+}
+
+/** Stops the browser opening a file that's dropped outside a drop area (it would leave the admin). */
+export function usePreventFileNavigation() {
+  useEffect(() => {
+    const block = (event: DragEvent) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); };
+    window.addEventListener('dragover', block);
+    window.addEventListener('drop', block);
+    return () => {
+      window.removeEventListener('dragover', block);
+      window.removeEventListener('drop', block);
+    };
+  }, []);
 }

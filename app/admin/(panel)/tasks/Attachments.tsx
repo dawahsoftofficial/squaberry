@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { deleteAttachmentAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
-import { fileProblem, namedFile, timeAgo, uploadTaskFile } from './task-ui';
+import { fileProblem, namedFile, timeAgo, uploadTaskFile, useFileDrag } from './task-ui';
 import { formatBytes, isImageType, taskFileAccept } from '@/lib/task-files';
 import type { TaskAttachment } from '@/lib/tasks';
 
@@ -59,14 +59,9 @@ export function UploadList({ uploads, dismiss }: { uploads: Upload[]; dismiss: (
 
 export function DropZone({ onFiles, label = 'Drop files here, paste an image, or' }: { onFiles: (files: File[]) => void; label?: string }) {
   const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
+  const drag = useFileDrag(onFiles, { stop: true });
   return (
-    <div
-      className={`tk-dropzone${over ? ' is-over' : ''}`}
-      onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setOver(true); } }}
-      onDragLeave={() => setOver(false)}
-      onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); event.stopPropagation(); setOver(false); onFiles([...event.dataTransfer.files]); }}
-    >
+    <div className={`tk-dropzone${drag.over ? ' is-over' : ''}`} {...drag.props}>
       <AdminIcon name="upload" />
       <span>{label} <button type="button" className="tk-link-button" onClick={() => input.current?.click()}>browse</button></span>
       <small>Images, PDFs, Office files, CSV, ZIP · up to 20 MB each</small>

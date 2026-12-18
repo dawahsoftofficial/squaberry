@@ -19,7 +19,7 @@ import AddTask, { type TaskDraft } from './AddTask';
 import ProjectSidebar, { ColourPicker } from './ProjectSidebar';
 import TaskCard from './TaskCard';
 import TaskDetail from './TaskDetail';
-import { Modal, uploadTaskFile, useMenu, fileProblem, namedFile } from './task-ui';
+import { Modal, uploadTaskFile, useMenu, fileProblem, namedFile, usePreventFileNavigation } from './task-ui';
 import type { Task, TaskColumn, TaskProject } from '@/lib/tasks';
 
 // The task manager screen: projects on the left, the selected project's board on the right. The board
@@ -101,6 +101,7 @@ function ColumnMenu({ column, columns, onRename, onToggleDone, onDelete, onMove 
 
 export default function TasksApp({ projects, project, initialColumns, initialTasks, people }: Props) {
   const router = useRouter();
+  usePreventFileNavigation();
   const [columns, setColumns] = useState(initialColumns);
   const [tasks, setTasks] = useState(initialTasks);
   const [saving, startTransition] = useTransition();

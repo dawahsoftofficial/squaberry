@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (file.size > MAX_TASK_FILE_BYTES) return fail(413, 'Files can be up to 20 MB.');
   const name = (file.name || 'pasted-image.png').split(/[\\/]/).pop()!.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200) || 'file';
   const ext = taskFileExtension(name);
-  if (!ext) return fail(415, 'That file type can’t be attached. Images, PDFs, Office and text documents, CSV, ZIP and MP4 work.');
+  if (!ext) return fail(415, 'That file type can’t be attached. Images, PDFs, Word, Excel, PowerPoint, text, CSV, ZIP and video files work.');
   if (!(await getTaskProjectId(taskId))) return fail(404, 'That task no longer exists.');
 
   const mime = taskFileTypes[ext];

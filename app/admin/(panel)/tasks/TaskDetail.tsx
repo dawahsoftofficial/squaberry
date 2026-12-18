@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { addCommentAction, deleteCommentAction, getTaskDetailAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
 import Attachments, { DropZone, UploadList, useUploads } from './Attachments';
-import { AutoTextarea, initials, Linkify, timeAgo } from './task-ui';
+import { AutoTextarea, initials, Linkify, timeAgo, useFileDrag } from './task-ui';
 import type { Task, TaskAttachment, TaskColumn, TaskComment } from '@/lib/tasks';
 
 // The task popup. Everything saves as you go (title and description when you leave the field, the
@@ -31,9 +31,9 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
   const [comment, setComment] = useState('');
   const [posting, setPosting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [dropping, setDropping] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const { uploads, upload, dismiss } = useUploads(task.id, attachment => setAttachments(current => [...current, attachment]));
+  const fileDrag = useFileDrag(files => void upload(files));
 
   // Keep the card's comment and file counts in step with what's here.
   useEffect(() => { if (loaded) onCounts({ attachment_count: attachments.length }); }, [loaded, attachments.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -82,10 +82,8 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
 
   return (
     <div
-      className={`tk-detail${dropping ? ' is-dropping' : ''}`}
-      onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDropping(true); } }}
-      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropping(false); }}
-      onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); setDropping(false); void upload([...event.dataTransfer.files]); }}
+      className={`tk-detail${fileDrag.over ? ' is-dropping' : ''}`}
+      {...fileDrag.props}
       onPaste={event => {
         const files = [...event.clipboardData.files];
         if (!files.length) return;
@@ -213,7 +211,7 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
           </button>
         </aside>
       </div>
-      {dropping && <div className="tk-drop-overlay" aria-hidden="true"><AdminIcon name="upload" /> Drop to attach</div>}
+      {fileDrag.over && <div className="tk-drop-overlay" aria-hidden="true"><AdminIcon name="upload" /> Drop to attach</div>}
     </div>
   );
 }

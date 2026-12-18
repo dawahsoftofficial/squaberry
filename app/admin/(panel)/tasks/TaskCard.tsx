@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import AdminIcon from '../AdminIcon';
-import { AutoTextarea, dueLabel, initials, Linkify, useMenu } from './task-ui';
+import { AutoTextarea, dueLabel, initials, Linkify, useFileDrag, useMenu } from './task-ui';
 import type { Task } from '@/lib/tasks';
 
 // One card. Click the title or description to edit it right there; click anywhere else on the card
@@ -66,9 +66,10 @@ export default function TaskCard(props: Props) {
   const [draft, setDraft] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
-  const [fileOver, setFileOver] = useState(false);
   const notesRef = useRef<HTMLParagraphElement>(null);
   const saving = task.id < 0;
+  const fileDrag = useFileDrag(files => { if (!saving) onFiles(files); }, { stop: true });
+  const fileOver = fileDrag.over && !saving;
 
   // Show "Read more" only when the description is longer than three lines.
   useLayoutEffect(() => {
@@ -109,9 +110,7 @@ export default function TaskCard(props: Props) {
       draggable={!editing && !saving}
       onDragStart={props.onDragStart}
       onDragEnd={props.onDragEnd}
-      onDragOver={event => { if (event.dataTransfer.types.includes('Files') && !saving) { event.preventDefault(); event.stopPropagation(); setFileOver(true); } }}
-      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setFileOver(false); }}
-      onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); event.stopPropagation(); setFileOver(false); onFiles([...event.dataTransfer.files]); }}
+      {...fileDrag.props}
       onClick={event => {
         if (editing || saving) return;
         if ((event.target as HTMLElement).closest('button, a, textarea, input, [data-no-open]')) return;
