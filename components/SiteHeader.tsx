@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import Icon from './Icon';
 import { products } from '@/lib/products';
 import { services, serviceStyle } from '@/lib/services';
@@ -45,6 +45,17 @@ const offers: { label: string; slug: string }[] = [
 // The product shown as a card in the Products panel (the newest one).
 const spotlight = products.find(product => product.slug === 'amanah-ai') ?? products[0];
 
+/**
+ * The header's call to action. A service page and a product page each have their own form, so there it
+ * jumps to that form ("Start a conversation" / "Book a demo"); everywhere else it opens the contact page.
+ */
+const defaultCta = { href: '/contact#enquiry', label: 'Start a project', anchor: false };
+function pageCta(pathname: string): { href: string; label: string; anchor: boolean } {
+  if (/^\/services\/[^/]+\/?$/.test(pathname)) return { href: '#enquiry', label: 'Start a conversation', anchor: true };
+  if (/^\/products\/[^/]+\/?$/.test(pathname)) return { href: '#signup', label: 'Book a demo', anchor: true };
+  return defaultCta;
+}
+
 type Menu = 'services' | 'products';
 const menus: Menu[] = ['services', 'products'];
 
@@ -62,6 +73,37 @@ export default function SiteHeader() {
   const visibleSlugs = new Set(services.map(service => service.slug));
   const visibleOffers = offers.filter(offer => visibleSlugs.has(offer.slug));
   const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  // A mistyped service or product address shows the 404 page, which has no form: fall back to the contact page.
+  const [noFormOn, setNoFormOn] = useState<string | null>(null);
+  const pageAction = pageCta(pathname);
+  const cta = pageAction.anchor && noFormOn !== pathname ? pageAction : defaultCta;
+  useEffect(() => {
+    const action = pageCta(pathname);
+    if (action.anchor && !document.querySelector(action.href)) setNoFormOn(pathname);
+  }, [pathname]);
+
+  // Jumps to the form on this page. From the phone menu it closes the menu first, since scrolling is
+  // locked while it is open. Without the form (or Lenis) the browser's own jump takes over.
+  const goToForm = (event: MouseEvent<HTMLAnchorElement>) => {
+    const target = document.querySelector<HTMLElement>(cta.href);
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu(null);
+    setOpen(false);
+    window.setTimeout(() => {
+      const lenis = window.squaberryLenis;
+      if (lenis) lenis.scrollTo(target, { offset: -110 });
+      else target.scrollIntoView();
+      history.replaceState(null, '', cta.href);
+    }, open ? 60 : 0);
+  };
+  const ctaContent = (
+    <>
+      <span>{cta.label}</span>
+      <span className="btn-icon"><Icon name={cta.anchor ? 'arrow-down' : 'arrow-up-right'} size={18} /></span>
+    </>
+  );
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -200,10 +242,11 @@ export default function SiteHeader() {
         </nav>
 
         <a href="mailto:hello@squaberry.co.uk" className="dock-mail" onPointerEnter={() => mega && closeMegaSoon()}>hello@squaberry.co.uk</a>
-        <Link href="/contact#enquiry" className="btn is-accent header-cta" onPointerEnter={() => mega && closeMegaSoon()}>
-          <span>Start a project</span>
-          <span className="btn-icon"><Icon name="arrow-up-right" size={18} /></span>
-        </Link>
+        {cta.anchor ? (
+          <a href={cta.href} className="btn is-accent header-cta" onClick={goToForm} onPointerEnter={() => mega && closeMegaSoon()}>{ctaContent}</a>
+        ) : (
+          <Link href={cta.href} className="btn is-accent header-cta" onPointerEnter={() => mega && closeMegaSoon()}>{ctaContent}</Link>
+        )}
 
         <button
           ref={buttonRef}
@@ -358,10 +401,11 @@ export default function SiteHeader() {
           </ul>
         </nav>
         <div className="mobile-menu-foot">
-          <Link href="/contact#enquiry" className="btn is-accent">
-            <span>Start a project</span>
-            <span className="btn-icon"><Icon name="arrow-up-right" size={18} /></span>
-          </Link>
+          {cta.anchor ? (
+            <a href={cta.href} className="btn is-accent" onClick={goToForm}>{ctaContent}</a>
+          ) : (
+            <Link href={cta.href} className="btn is-accent">{ctaContent}</Link>
+          )}
           <a href="mailto:hello@squaberry.co.uk" className="text-link">hello@squaberry.co.uk</a>
         </div>
       </div>

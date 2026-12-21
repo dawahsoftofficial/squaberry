@@ -129,7 +129,7 @@ export default async function ProductPage({ params }: Props) {
                 <div className="is-wide"><dt>Service</dt><dd><Link href={`/services/${service.slug}`}>{service.name}</Link></dd></div>
               )}
             </dl>
-            <a className="btn is-accent" href="#signup"><span>Get started</span><span className="btn-icon"><Icon name="arrow-up-right" size={18} /></span></a>
+            <a className="btn is-accent" href="#signup"><span>Book a demo</span><span className="btn-icon"><Icon name="arrow-up-right" size={18} /></span></a>
           </div>
         </aside>
 
@@ -216,7 +216,7 @@ export default async function ProductPage({ params }: Props) {
           <h2 id="ctaTitle" className="display-l">Ready to see it working?</h2>
           <div className="cta-side">
             <p>Book a demo of {product.name}, or ask for pricing. It only takes a minute.</p>
-            <a className="btn is-dark is-lg" href="#signup"><span>Get started</span><span className="btn-icon"><Icon name="arrow-up-right" size={20} /></span></a>
+            <a className="btn is-dark is-lg" href="#signup"><span>Book a demo</span><span className="btn-icon"><Icon name="arrow-up-right" size={20} /></span></a>
           </div>
         </div>
       </section>

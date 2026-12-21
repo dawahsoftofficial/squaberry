@@ -5,16 +5,17 @@ import { startTransition, useActionState, useEffect, useId, useRef, useState, ty
 import Icon from './Icon';
 import { getFormToken } from '@/app/actions/form-token';
 import { submitProductSignup, type ProductSignupState } from '@/app/actions/product';
-import { signupInterests } from '@/lib/products';
 
 const initialState: ProductSignupState = { status: 'idle', message: '', errors: {} };
-type Values = { name: string; email: string; company: string; phone: string; interest: string; message: string };
+type Values = { name: string; email: string; company: string; phone: string; message: string };
+// Every product signup asks for a demo (saved as the enquiry's topic; one of signupInterests in lib/products.ts).
+const INTEREST = 'Book a demo';
 
-/** Product page signup card. Saved as a product enquiry; the visitor gets an email confirmation. */
+/** Product page demo request card. Saved as a product enquiry; the visitor gets an email confirmation. */
 export default function ProductSignupForm({ product, productName, organisation = 'business' }: { product: string; productName: string; organisation?: string }) {
   const Organisation = organisation.charAt(0).toUpperCase() + organisation.slice(1);
   const [state, formAction, pending] = useActionState(submitProductSignup, initialState);
-  const [values, setValues] = useState<Values>({ name: '', email: '', company: '', phone: '', interest: signupInterests[0], message: '' });
+  const [values, setValues] = useState<Values>({ name: '', email: '', company: '', phone: '', message: '' });
   const [token, setToken] = useState('');
   const statusRef = useRef<HTMLParagraphElement>(null);
   const successRef = useRef<HTMLDivElement>(null);
@@ -45,8 +46,8 @@ export default function ProductSignupForm({ product, productName, organisation =
     return (
       <div className="step-form product-form step-success" ref={successRef} tabIndex={-1} role="status" aria-live="polite">
         <span className="step-success-mark" aria-hidden="true"><Icon name="check" size={28} /></span>
-        <h3>You’re on the list{values.name ? `, ${values.name.split(' ')[0]}` : ''}.</h3>
-        <p>Thanks for your interest in our {productName}. We’ve emailed a confirmation to <strong>{values.email}</strong> and one of the team will be in touch soon.</p>
+        <h3>Thanks{values.name ? `, ${values.name.split(' ')[0]}` : ''}. Your demo request is in.</h3>
+        <p>We’ve emailed a confirmation to <strong>{values.email}</strong>, and one of the team will be in touch soon to find a time to show you {productName}.</p>
         <Link className="text-link" href="/products">Explore our other products</Link>
       </div>
     );
@@ -58,19 +59,7 @@ export default function ProductSignupForm({ product, productName, organisation =
       <h2 id={fid('title')} className="product-form-title">Get {productName} for your {organisation}</h2>
 
       <input type="hidden" name="product" value={product} />
-
-      <fieldset className="product-interest">
-        <legend>What would you like?</legend>
-        <div className={`topic-grid${state.errors.interest ? ' is-invalid' : ''}`}>
-          {signupInterests.map(option => (
-            <label className="topic-option" key={option}>
-              <input type="radio" name="interest" value={option} checked={values.interest === option} onChange={set('interest')} />
-              <span className="topic-card">{option}</span>
-            </label>
-          ))}
-        </div>
-        {error('interest')}
-      </fieldset>
+      <input type="hidden" name="interest" value={INTEREST} />
 
       <div className="product-fields">
         <div className="field">
@@ -112,7 +101,7 @@ export default function ProductSignupForm({ product, productName, organisation =
 
       <div className="product-form-foot">
         <button className="btn is-accent" type="submit" disabled={pending}>
-          <span>{pending ? 'Sending…' : 'Get started'}</span>
+          <span>{pending ? 'Sending…' : 'Book a demo'}</span>
           <span className="btn-icon"><Icon name="arrow-up-right" size={18} /></span>
         </button>
         <p className="product-form-note">We’ll only use these details to reply. See our <Link href="/privacy#form">privacy policy</Link>.</p>

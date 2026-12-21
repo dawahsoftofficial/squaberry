@@ -112,7 +112,7 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
 .logo-pic{display:contents} /* <picture> around the logo (components/Logo.tsx) adds no box */
 .dock-divider{flex:none;width:1px;height:26px;margin:0 12px 0 20px;background:rgba(255,255,255,.14)}
 .dock-nav{display:flex;align-items:center;gap:2px;margin-right:auto}
-.dock-link{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--fg-2);font:inherit;font-size:15px;font-weight:500;line-height:1;cursor:pointer;transition:background .25s,color .25s}
+.dock-link{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--fg-2);font:inherit;font-size:15px;font-weight:500;line-height:1;cursor:pointer;white-space:nowrap;transition:background .25s,color .25s}
 .dock-link:hover,.dock-link[aria-expanded=true]{background:rgba(255,255,255,.07);color:var(--fg)}
 .dock-link[aria-current=page],.dock-link.is-current{color:var(--fg)}
 /* Current page: a small gradient square (the "square" in Squaberry). */
@@ -620,11 +620,6 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
 .product-hero-form::before{content:'';position:absolute;z-index:-1;inset:-10% -6%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent,var(--lav)) 22%,transparent),transparent);pointer-events:none}
 
 .product-form .product-form-title{margin-bottom:6px;font-size:clamp(24px,2.2vw,30px);letter-spacing:-.025em;line-height:1.15}
-.product-interest{margin-top:16px;padding:0;border:0}
-.product-interest legend{padding:0;color:var(--fg-2);font-size:14px;font-weight:600}
-.product-interest .topic-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
-.product-interest .topic-option:last-child:nth-child(odd){grid-column:auto}
-.product-interest .topic-card{justify-content:center;min-height:50px;padding:10px 12px;font-size:14px;font-weight:600;text-align:center}
 .product-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
 .product-fields .field-wide{grid-column:1/-1}
 .product-form .field textarea{min-height:96px}
@@ -671,7 +666,6 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
 }
 @media (max-width:640px){
   .product-fields{grid-template-columns:minmax(0,1fr)}
-  .product-interest .topic-grid{grid-template-columns:minmax(0,1fr)}
   .product-cover-media{aspect-ratio:4/3}
 }
 
