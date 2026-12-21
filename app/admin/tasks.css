@@ -134,8 +134,10 @@
 .tk-read-more{padding:0;border:0;background:none;color:var(--lav);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .tk-read-more:hover{text-decoration:underline;text-underline-offset:3px}
 .tk-inline-notes{font-size:13.5px}
-.tk-add-notes{justify-self:start;padding:0;border:0;background:none;color:var(--a-muted);font:inherit;font-size:12.5px;font-weight:600;cursor:text;opacity:0;transition:opacity .15s}
-.tk-card:hover .tk-add-notes,.tk-add-notes:focus-visible{opacity:1}
+/* Hidden until the card is hovered or the button has keyboard focus, and takes no room while hidden. */
+.tk-add-notes{flex:none;max-width:0;margin-left:-6px;padding:0;overflow:hidden;border:0;background:none;color:var(--a-muted);font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:text;opacity:0;transition:opacity .15s}
+.tk-card-foot > .tk-add-notes:first-child{margin-left:0}
+.tk-card:hover .tk-add-notes,.tk-add-notes:focus-visible{max-width:120px;margin-left:0;opacity:1}
 .tk-card-foot{display:flex;align-items:center;gap:6px;min-height:30px}
 .tk-due,.tk-count-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--fg-2);font-size:12px;font-weight:600}
 .tk-count-chip{padding:2px 6px;background:none;color:var(--a-muted)}
@@ -159,6 +161,7 @@
 @media (hover:none){
   .tk-card-move{display:flex}
   .tk-add-notes,.tk-assign-empty{opacity:1}
+  .tk-add-notes{max-width:120px;margin-left:0}
 }
 
 /* Popups */

@@ -163,10 +163,10 @@ export default function TaskCard(props: Props) {
       ) : null}
 
       <div className="tk-card-foot">
-        {!task.notes && !saving && editing !== 'notes' && <button type="button" className="tk-add-notes" onClick={() => start('notes')}>+ Description</button>}
         {due && <span className={`tk-due ${done ? '' : due.tone}`}>{due.text}</span>}
         {task.comment_count > 0 && <span className="tk-count-chip" title={`${task.comment_count} comments`}><AdminIcon name="comment" />{task.comment_count}</span>}
         {task.attachment_count > 0 && <span className="tk-count-chip" title={`${task.attachment_count} attachments`}><AdminIcon name="paperclip" />{task.attachment_count}</span>}
+        {!task.notes && !saving && editing !== 'notes' && <button type="button" className="tk-add-notes" onClick={() => start('notes')}>+ Description</button>}
         <span className="tk-foot-space" />
         {!saving && <Assign task={task} people={people} onSave={onSave} />}
         {!saving && <button type="button" className="tk-icon-button" aria-label={`Open “${task.title}”`} title="Open" onClick={onOpen}><AdminIcon name="open" /></button>}
