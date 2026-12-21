@@ -103,7 +103,36 @@ export async function setEnquiryStatus(id: number, status: EnquiryStatus): Promi
 }
 
 export async function deleteEnquiry(id: number): Promise<void> {
-  await db().execute('DELETE FROM enquiries WHERE id = ?', [id]);
+  await deleteEnquiries([id]);
+}
+
+/** Archives several enquiries at once. */
+export async function archiveEnquiries(ids: number[]): Promise<number> {
+  if (!ids.length) return 0;
+  const [result] = await db().query<ResultSetHeader>("UPDATE enquiries SET status = 'archived' WHERE id IN (?)", [ids]);
+  return result.affectedRows;
+}
+
+/**
+ * Deletes enquiries for good, with their activity history. A client made from one keeps its record
+ * (only the link back to the enquiry is cleared). Returns how many were deleted.
+ */
+export async function deleteEnquiries(ids: number[]): Promise<number> {
+  if (!ids.length) return 0;
+  const connection = await db().getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.query('UPDATE clients SET enquiry_id = NULL WHERE enquiry_id IN (?)', [ids]);
+    await connection.query('DELETE FROM activity_log WHERE enquiry_id IN (?)', [ids]);
+    const [result] = await connection.query<ResultSetHeader>('DELETE FROM enquiries WHERE id IN (?)', [ids]);
+    await connection.commit();
+    return result.affectedRows;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 // --- Portfolio ------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import AdminIcon from './AdminIcon';
+import EnquiryList, { type EnquiryRow } from './EnquiryList';
 import { formatDate } from './format';
 import { requireAdmin } from '@/lib/auth';
 import { countEnquiries, listEnquiries, type Enquiry, type EnquiryKind, type EnquiryStatus } from '@/lib/data';
@@ -23,7 +24,7 @@ const kinds: { value: EnquiryKind; label: string }[] = [
   { value: 'product', label: 'Products' },
 ];
 
-type Props = { searchParams: Promise<{ status?: string; type?: string; deleted?: string }> };
+type Props = { searchParams: Promise<{ status?: string; type?: string; deleted?: string; archived?: string }> };
 
 /** Builds an inbox link keeping the other filter. */
 function inboxHref(status: string, kind: EnquiryKind) {
@@ -40,7 +41,7 @@ function initials(name: string) {
 
 export default async function EnquiriesPage({ searchParams }: Props) {
   await requireAdmin('enquiries');
-  const { status, type, deleted } = await searchParams;
+  const { status, type, deleted, archived } = await searchParams;
   const filter: Filter = filters.some(item => item.value === status) ? (status as Filter) : 'inbox';
   const kind: EnquiryKind = kinds.some(item => item.value === type) ? (type as EnquiryKind) : 'all';
 
@@ -53,6 +54,18 @@ export default async function EnquiriesPage({ searchParams }: Props) {
     failed = true;
     console.error('Admin enquiries could not be loaded:', error instanceof Error ? error.message : error);
   }
+  const rows: EnquiryRow[] = enquiries.map(enquiry => ({
+    id: enquiry.id,
+    name: enquiry.name,
+    initials: initials(enquiry.name),
+    contact: `${enquiry.email}${enquiry.company ? ` · ${enquiry.company}` : ''}`,
+    status: enquiry.status,
+    product: enquiry.product ? productName(enquiry.product) : null,
+    topic: enquiry.topic,
+    excerpt: enquiry.message ? (enquiry.message.length > 140 ? `${enquiry.message.slice(0, 140)}…` : enquiry.message) : 'No message added.',
+    createdIso: new Date(enquiry.created_at).toISOString(),
+    createdText: formatDate(enquiry.created_at),
+  }));
   const countFor = (value: Filter) => (value === 'inbox' ? counts.new + counts.read : counts[value]);
 
   return (
@@ -65,7 +78,8 @@ export default async function EnquiriesPage({ searchParams }: Props) {
         </dl>
       </div>
 
-      {deleted && <p className="admin-flash" role="status">Enquiry deleted.</p>}
+      {deleted && <p className="admin-flash" role="status">{Number(deleted) > 1 ? `${Number(deleted)} enquiries deleted.` : 'Enquiry deleted.'}</p>}
+      {archived && <p className="admin-flash" role="status">{Number(archived) === 1 ? 'Enquiry archived.' : `${Number(archived)} enquiries archived.`}</p>}
       {failed && <p className="admin-flash is-error" role="alert">The database couldn’t be reached. Check the DB_* settings and try again.</p>}
 
       <div className="inbox-card">
@@ -85,35 +99,7 @@ export default async function EnquiriesPage({ searchParams }: Props) {
         </div>
 
         {enquiries.length ? (
-          <>
-            <div className="enquiry-columns" aria-hidden="true">
-              <span>Sender</span><span>Enquiry</span><span>Status</span><span>Received</span>
-            </div>
-            <ul className="enquiry-list">
-              {enquiries.map(enquiry => (
-                <li key={enquiry.id} className={`enquiry-row is-${enquiry.status}`}>
-                  <Link href={`/admin/enquiries/${enquiry.id}`}>
-                    <span className="enquiry-sender">
-                      <span className="enquiry-avatar" aria-hidden="true">{initials(enquiry.name)}</span>
-                      <span className="enquiry-who">
-                        <strong>{enquiry.name}</strong>
-                        <span>{enquiry.email}{enquiry.company ? ` · ${enquiry.company}` : ''}</span>
-                      </span>
-                    </span>
-                    <span className="enquiry-excerpt">
-                      {enquiry.product
-                        ? <strong><span className="product-badge">{productName(enquiry.product)}</span> {enquiry.topic}</strong>
-                        : enquiry.topic && <strong>{enquiry.topic}</strong>}
-                      <span>{enquiry.message ? (enquiry.message.length > 140 ? `${enquiry.message.slice(0, 140)}…` : enquiry.message) : 'No message added.'}</span>
-                    </span>
-                    <span className={`status-badge is-${enquiry.status}`}>{enquiry.status}</span>
-                    <time dateTime={new Date(enquiry.created_at).toISOString()}>{formatDate(enquiry.created_at)}</time>
-                    <AdminIcon name="right" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
+          <EnquiryList rows={rows} status={filter} type={kind} />
         ) : (
           !failed && <div className="admin-empty"><AdminIcon name="inbox" /><h2>Nothing here yet.</h2><p>New enquiries from the website appear in your inbox.</p></div>
         )}

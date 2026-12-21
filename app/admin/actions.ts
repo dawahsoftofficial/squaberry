@@ -21,6 +21,8 @@ import {
 import { generatePassword, hashPassword } from '@/lib/password-hash.mjs';
 import { sendCustomerEmail } from '@/lib/mail';
 import {
+  archiveEnquiries,
+  deleteEnquiries,
   deleteEnquiry,
   deletePortfolioItem,
   enquiryStatuses,
@@ -216,6 +218,24 @@ export async function updateEnquiryStatus(formData: FormData): Promise<void> {
   const id = idFrom(formData);
   await setEnquiryStatus(id, status);
   revalidatePath('/admin', 'layout');
+}
+
+// Bulk actions from the inbox: the selected rows' ids, the action, and the filters to return to.
+export async function bulkEnquiryAction(formData: FormData): Promise<void> {
+  await requireAdmin('enquiries');
+  const ids = [...new Set(formData.getAll('ids').map(Number))].filter(id => Number.isInteger(id) && id > 0).slice(0, 500);
+  const back = new URLSearchParams();
+  const status = String(formData.get('status') ?? '');
+  const type = String(formData.get('type') ?? '');
+  if (/^(new|read|archived|all)$/.test(status)) back.set('status', status);
+  if (/^(project|product)$/.test(type)) back.set('type', type);
+  if (formData.get('action') === 'archive') {
+    back.set('archived', String(await archiveEnquiries(ids)));
+  } else if (formData.get('action') === 'delete' && formData.get('confirm') === 'yes') {
+    back.set('deleted', String(await deleteEnquiries(ids)));
+  }
+  revalidatePath('/admin', 'layout');
+  redirect(`/admin?${back}`);
 }
 
 export async function removeEnquiry(formData: FormData): Promise<void> {
