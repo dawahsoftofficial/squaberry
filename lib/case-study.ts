@@ -81,3 +81,28 @@ export type CardProject = {
 export function toCardProject({ id, service_slug, title, client, summary, site_url, image_url, slug }: CardProject): CardProject {
   return { id, service_slug, title, client, summary, site_url, image_url, slug };
 }
+
+export type CardSlot = { className: string; featured: boolean };
+
+/**
+ * Widths for a grid of project cards. Every card's picture box is 4:3 (the covers' shape), so cards in a
+ * row must share a width: rows alternate two and three equal cards and never leave one card alone. A
+ * single card uses the wide layout (picture beside the text). With an odd count the last card is marked
+ * is-wide so it fills its row, picture beside text, in the two-column tablet grid.
+ */
+export function cardLayout(count: number): CardSlot[] {
+  if (count <= 0) return [];
+  if (count === 1) return [{ className: 'span-12', featured: true }];
+  const slots: CardSlot[] = [];
+  let left = count;
+  let size = 2;
+  while (left > 0) {
+    let row = Math.min(size, left);
+    if (left - row === 1) row = row === 2 ? 3 : 2;
+    for (let i = 0; i < row; i++) slots.push({ className: row === 3 ? 'span-4' : 'span-6', featured: false });
+    left -= row;
+    size = row === 2 ? 3 : 2;
+  }
+  if (count % 2 === 1) slots[count - 1].className += ' is-wide';
+  return slots;
+}

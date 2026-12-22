@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
@@ -42,15 +41,15 @@ const offers: { label: string; slug: string }[] = [
   { label: 'Automation', slug: 'ai-workflow-automation' },
 ];
 
-// The product shown as a card in the Products panel (the newest one).
-const spotlight = products.find(product => product.slug === 'amanah-ai') ?? products[0];
-
 /**
  * The header's call to action. A service page and a product page each have their own form, so there it
- * jumps to that form ("Start a conversation" / "Book a demo"); everywhere else it opens the contact page.
+ * jumps to that form ("Start a conversation" / "Book a demo"); the products overview has none (each card
+ * leads to its product's own "Book a demo"); everywhere else it opens the contact page.
  */
-const defaultCta = { href: '/contact#enquiry', label: 'Start a project', anchor: false };
-function pageCta(pathname: string): { href: string; label: string; anchor: boolean } {
+type Cta = { href: string; label: string; anchor: boolean };
+const defaultCta: Cta = { href: '/contact#enquiry', label: 'Start a project', anchor: false };
+function pageCta(pathname: string): Cta | null {
+  if (/^\/products\/?$/.test(pathname)) return null;
   if (/^\/services\/[^/]+\/?$/.test(pathname)) return { href: '#enquiry', label: 'Start a conversation', anchor: true };
   if (/^\/products\/[^/]+\/?$/.test(pathname)) return { href: '#signup', label: 'Book a demo', anchor: true };
   return defaultCta;
@@ -76,15 +75,16 @@ export default function SiteHeader() {
   // A mistyped service or product address shows the 404 page, which has no form: fall back to the contact page.
   const [noFormOn, setNoFormOn] = useState<string | null>(null);
   const pageAction = pageCta(pathname);
-  const cta = pageAction.anchor && noFormOn !== pathname ? pageAction : defaultCta;
+  const cta = pageAction && pageAction.anchor && noFormOn === pathname ? defaultCta : pageAction;
   useEffect(() => {
     const action = pageCta(pathname);
-    if (action.anchor && !document.querySelector(action.href)) setNoFormOn(pathname);
+    if (action?.anchor && !document.querySelector(action.href)) setNoFormOn(pathname);
   }, [pathname]);
 
   // Jumps to the form on this page. From the phone menu it closes the menu first, since scrolling is
   // locked while it is open. Without the form (or Lenis) the browser's own jump takes over.
   const goToForm = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!cta) return;
     const target = document.querySelector<HTMLElement>(cta.href);
     if (!target) return;
     event.preventDefault();
@@ -98,7 +98,7 @@ export default function SiteHeader() {
       history.replaceState(null, '', cta.href);
     }, open ? 60 : 0);
   };
-  const ctaContent = (
+  const ctaContent = cta && (
     <>
       <span>{cta.label}</span>
       <span className="btn-icon"><Icon name={cta.anchor ? 'arrow-down' : 'arrow-up-right'} size={18} /></span>
@@ -242,11 +242,11 @@ export default function SiteHeader() {
         </nav>
 
         <a href="mailto:hello@squaberry.co.uk" className="dock-mail" onPointerEnter={() => mega && closeMegaSoon()}>hello@squaberry.co.uk</a>
-        {cta.anchor ? (
+        {cta && (cta.anchor ? (
           <a href={cta.href} className="btn is-accent header-cta" onClick={goToForm} onPointerEnter={() => mega && closeMegaSoon()}>{ctaContent}</a>
         ) : (
           <Link href={cta.href} className="btn is-accent header-cta" onPointerEnter={() => mega && closeMegaSoon()}>{ctaContent}</Link>
-        )}
+        ))}
 
         <button
           ref={buttonRef}
@@ -298,22 +298,11 @@ export default function SiteHeader() {
                 <li key={offer.label}><Link href={`/services/${offer.slug}`}>{offer.label}</Link></li>
               ))}
             </ul>
-            <Link href="/services" className="mega-all">All services <Icon name="arrow-right" size={16} /></Link>
           </div>
-
-          <Link href="/work/muntada-aid" className="mega-work">
-            <span className="mega-work-media">
-              <Image src="/assets/portfolio/muntada-aid.png" alt="" width={1168} height={880} sizes="340px" />
-              <span className="mega-work-label">Case study</span>
-            </span>
-            <span className="mega-work-title">Muntada Aid</span>
-            <span className="mega-work-text">A giving platform that turns urgent appeals into donations.</span>
-          </Link>
         </div>
 
-        <div className="mega-foot">
-          <p>Not sure which service fits? Tell us the problem and we’ll suggest the right mix.</p>
-          <Link href="/contact#enquiry" className="text-link">Start a conversation <Icon name="arrow-right" size={16} /></Link>
+        <div className="mega-foot is-end">
+          <Link href="/services" className="text-link">All services <Icon name="arrow-right" size={16} /></Link>
         </div>
       </div>
 
@@ -346,15 +335,6 @@ export default function SiteHeader() {
               </li>
             </ul>
           </div>
-
-          <Link href={`/products/${spotlight.slug}`} className="mega-work">
-            <span className="mega-work-media">
-              <Image src={spotlight.cover.src} alt="" width={1200} height={900} sizes="340px" />
-              <span className="mega-work-label">New</span>
-            </span>
-            <span className="mega-work-title">{spotlight.name}</span>
-            <span className="mega-work-text">{spotlight.headline}.</span>
-          </Link>
         </div>
 
         <div className="mega-foot">
@@ -401,11 +381,11 @@ export default function SiteHeader() {
           </ul>
         </nav>
         <div className="mobile-menu-foot">
-          {cta.anchor ? (
+          {cta && (cta.anchor ? (
             <a href={cta.href} className="btn is-accent" onClick={goToForm}>{ctaContent}</a>
           ) : (
             <Link href={cta.href} className="btn is-accent">{ctaContent}</Link>
-          )}
+          ))}
           <a href="mailto:hello@squaberry.co.uk" className="text-link">hello@squaberry.co.uk</a>
         </div>
       </div>

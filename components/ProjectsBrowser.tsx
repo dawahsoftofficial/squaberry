@@ -2,27 +2,17 @@
 
 import { useState } from 'react';
 import ProjectCard from './ProjectCard';
-import type { CardProject } from '@/lib/case-study';
+import { cardLayout, type CardProject } from '@/lib/case-study';
 
 type Filter = { value: string; label: string; count: number };
 type Props = { filters: Filter[]; projects: CardProject[] };
 
-// Card widths repeat in this rhythm so rows always fill the 12-column grid.
-const pattern = ['span-7', 'span-5', 'span-4', 'span-4', 'span-4', 'span-5', 'span-7'];
 
 /** Segmented service filter (with count badges) above the project grid. */
 export default function ProjectsBrowser({ filters, projects }: Props) {
   const [active, setActive] = useState('all');
   const visible = projects.filter(project => active === 'all' || project.service_slug === active);
-  const spanFor = (index: number) => {
-    if (visible.length === 1) return 'span-12';
-    // Avoid a lone half-row at the end: stretch the last card when the rhythm would leave a gap.
-    const isLast = index === visible.length - 1;
-    const remainder = visible.length % pattern.length;
-    if (isLast && (remainder === 1 || remainder === 3 || remainder === 6)) return 'span-12';
-    if (isLast && remainder === 4) return 'span-8';
-    return pattern[index % pattern.length];
-  };
+  const layout = cardLayout(visible.length);
 
   return (
     <>
@@ -41,7 +31,7 @@ export default function ProjectsBrowser({ filters, projects }: Props) {
       </div>
       <div className="bento work-grid">
         {visible.map((project, index) => (
-          <ProjectCard key={project.id} project={project} className={spanFor(index)} priority={index < 2} />
+          <ProjectCard key={project.id} project={project} className={layout[index].className} featured={layout[index].featured} priority={index < 2} />
         ))}
       </div>
     </>

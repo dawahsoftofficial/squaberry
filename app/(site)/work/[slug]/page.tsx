@@ -15,7 +15,7 @@ import JsonLd from '@/components/JsonLd';
 import { breadcrumbSchema, caseStudySchema } from '@/lib/schema';
 import ProjectCard from '@/components/ProjectCard';
 import SectionIntro from '@/components/SectionIntro';
-import { displayDomain, galleryImages, lines, paragraphs, type GalleryImage } from '@/lib/case-study';
+import { cardLayout, displayDomain, galleryImages, lines, paragraphs, type GalleryImage } from '@/lib/case-study';
 import { projectBySlug, relatedProjects, safeAllProjects } from '@/lib/portfolio';
 import { productForCaseStudy } from '@/lib/products';
 import { getService, services, serviceStyle } from '@/lib/services';
@@ -29,11 +29,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const project = await loadProject(slug).catch(() => null);
   if (!project) return { title: 'Project not found' };
   const description = clip(project.intro || project.summary || `A ${project.client ?? ''} project by Squaberry.`);
-  // A pre-rendered share card if there is one, else the first gallery screenshot or the cover.
-  const card = `work-${project.slug}`;
-  const og = existsSync(path.join(process.cwd(), 'public', 'og', `${card}.jpg`))
-    ? card
-    : galleryImages(project.gallery)[0]?.src ?? project.image_url ?? 'work';
+  // A pre-rendered share card if there is one (a redrawn card gets a "-2" name, since the CDN caches
+  // for a year), else the first gallery screenshot or the cover.
+  const card = [`work-${project.slug}-2`, `work-${project.slug}`]
+    .find(key => existsSync(path.join(process.cwd(), 'public', 'og', `${key}.jpg`)));
+  const og = card ?? galleryImages(project.gallery)[0]?.src ?? project.image_url ?? 'work';
   const service = getService(project.service_slug);
   return pageMetadata({
     title: service ? `${project.title} case study: ${service.name}` : `${project.title} case study`,
@@ -214,7 +214,10 @@ export default async function ProjectPage({ params }: Props) {
         <section className="container section" aria-labelledby="relatedTitle">
           <SectionIntro label="More work" title="Keep exploring" id="relatedTitle" />
           <div className="bento case-related">
-            {related.map(item => <ProjectCard key={item.id} project={item} className="span-4" />)}
+            {related.map((item, index, all) => {
+              const slot = cardLayout(all.length)[index];
+              return <ProjectCard key={item.id} project={item} className={slot.className} featured={slot.featured} />;
+            })}
           </div>
           <p className="case-all"><Link className="text-link" href="/work">See all projects <Icon name="arrow-right" size={18} /></Link></p>
         </section>

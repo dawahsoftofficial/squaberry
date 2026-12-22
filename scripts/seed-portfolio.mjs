@@ -19,6 +19,7 @@ const gallery = (slug, name) =>
 const projects = [
   {
     slug: 'muntada-aid',
+    image: '/assets/portfolio/muntada-aid-2.png',
     service: 'web-app-development',
     title: 'Muntada Aid',
     sector: 'Charity',
@@ -43,6 +44,7 @@ Supporters can give to more than one cause in a single visit, on any device, wit
   },
   {
     slug: 'chips-n-chops',
+    image: '/assets/portfolio/chips-n-chops-2.jpg',
     service: 'web-app-development',
     title: 'Chips n Chops',
     sector: 'Food delivery',
@@ -65,6 +67,7 @@ The menu team can update deals and items as often as they like, and customers ca
   },
   {
     slug: 'pure-half',
+    image: '/assets/portfolio/pure-half-2.png',
     service: 'design-digital-experiences',
     title: 'Pure Half',
     sector: 'Marriage app',
@@ -87,6 +90,7 @@ Visitors understand the app’s privacy and review promises before they sign up,
   },
   {
     slug: 'fit-track-gym',
+    image: '/assets/portfolio/fit-track-gym-2.png',
     service: 'web-app-development',
     title: 'Fit Track Gym',
     sector: 'Fitness',
@@ -131,6 +135,7 @@ The team adds new work and thinking on their own, keeping the site current.`,
   },
   {
     slug: 'discover-islam',
+    image: '/assets/portfolio/discover-islam-2.png',
     service: 'web-app-development',
     title: 'Discover Islam',
     sector: 'Education',
@@ -263,7 +268,7 @@ let added = 0;
 let updated = 0;
 for (const [index, project] of projects.entries()) {
   const values = [
-    project.service, project.title, project.sector, project.headline, `/assets/portfolio/${project.slug}.png`, index + 1,
+    project.service, project.title, project.sector, project.headline, project.image ?? `/assets/portfolio/${project.slug}.png`, index + 1,
     project.slug, project.intro, project.scope, project.overview, project.challenge, project.solution, project.results,
     gallery(project.slug, project.title),
   ];

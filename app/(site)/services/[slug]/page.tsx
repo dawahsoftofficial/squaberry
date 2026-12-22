@@ -12,6 +12,7 @@ import { breadcrumbSchema, serviceSchema } from '@/lib/schema';
 import { absoluteUrl, clip, ogImage } from '@/lib/seo';
 import { productsForService } from '@/lib/products';
 import ProjectCard from '@/components/ProjectCard';
+import { cardLayout } from '@/lib/case-study';
 import SectionIntro from '@/components/SectionIntro';
 import { safeServiceProjects } from '@/lib/portfolio';
 import { getService, inSentence, services, serviceStyle } from '@/lib/services';
@@ -34,8 +35,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 // Card widths for 1, 2 or more projects so the grid always fills neatly.
-const spanFor = (index: number, total: number) =>
-  total === 1 || (total % 2 === 1 && index === total - 1) ? 'span-12' : ['span-7', 'span-5', 'span-5', 'span-7'][index % 4];
 
 export default async function ServicePage({ params }: Props) {
   const { slug } = await params;
@@ -116,7 +115,10 @@ export default async function ServicePage({ params }: Props) {
         </SectionIntro>
         {projects.length ? (
           <div className="bento work-grid">
-            {projects.map((project, index) => <ProjectCard key={project.id} project={project} className={spanFor(index, projects.length)} />)}
+            {projects.map((project, index, all) => {
+              const slot = cardLayout(all.length)[index];
+              return <ProjectCard key={project.id} project={project} className={slot.className} featured={slot.featured} />;
+            })}
           </div>
         ) : (
           <div className="empty-card reveal">

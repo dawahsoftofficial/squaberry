@@ -141,12 +141,13 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
 .site-header.is-mega .nav-scrim{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .35s var(--ease-soft),visibility 0s}
 .mega{position:absolute;z-index:1;top:calc(100% + 10px);left:50%;width:min(calc(100% - var(--gutter)*2),var(--max));padding:26px;border:1px solid rgba(255,255,255,.09);border-radius:22px;background:#222;box-shadow:0 40px 100px -30px rgba(0,0,0,.75);opacity:0;visibility:hidden;transform:translate(-50%,-10px);transition:opacity .3s var(--ease-soft),transform .4s var(--ease-soft),visibility 0s linear .4s}
 .site-header.is-mega .mega.is-open{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .3s var(--ease-soft),transform .4s var(--ease-soft),visibility 0s}
-.mega-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr);align-items:start;gap:clamp(20px,2.6vw,36px)}
+.mega-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start;gap:clamp(20px,2.6vw,36px)}
 .mega-col{display:grid;align-content:start;gap:12px}
 .mega-label{padding-left:10px;color:var(--fg-3);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
 .mega-features{display:grid;gap:2px}
 .mega-features.is-two{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px}
-.mega-grid.is-products{grid-template-columns:minmax(0,2.2fr) minmax(0,.8fr)}
+.mega-grid.is-products{grid-template-columns:minmax(0,1fr)}
+.mega-grid.is-products .mega-features.is-two{grid-template-columns:repeat(3,minmax(0,1fr))}
 .mega-feature{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px;border-radius:14px;transition:background .25s}
 .mega-feature-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:12px;background:color-mix(in srgb,var(--accent,var(--lav)) 16%,transparent);color:var(--accent,var(--lav))}
 .mega-feature-text{display:grid;gap:2px;min-width:0}
@@ -159,18 +160,9 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
 .mega-offers{display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px}
 .mega-offers a{display:block;padding:9px 10px;border-radius:10px;color:var(--fg-2);font-size:15px;transition:background .25s,color .25s}
 .mega-offers a:hover,.mega-offers a:focus-visible{background:rgba(255,255,255,.05);color:var(--fg)}
-.mega-all{display:inline-flex;align-items:center;justify-self:start;gap:6px;margin-top:4px;padding:9px 10px;border-radius:10px;color:var(--spark);font-size:15px;font-weight:600;transition:background .25s}
-.mega-all:hover{background:rgba(196,155,255,.1)}
-.mega-work{display:grid;align-content:start;gap:6px;padding:10px;border-radius:16px;background:var(--surface);transition:background .3s}
-.mega-work:hover{background:var(--surface-2)}
-.mega-work-media{position:relative;display:block;overflow:hidden;aspect-ratio:4/3;border-radius:12px}
-.mega-work-media img{width:100%;height:100%;object-fit:cover;transition:transform .8s var(--ease-soft)}
-.mega-work:hover .mega-work-media img{transform:scale(1.04)}
-.mega-work-label{position:absolute;top:10px;left:10px;padding:5px 10px;border-radius:8px;background:rgba(20,20,20,.72);color:#fff;font-size:12px;font-weight:600}
-.mega-work-title{padding:6px 6px 0;font-family:var(--font-display);font-size:18px;font-weight:600;letter-spacing:-.02em}
-.mega-work-text{padding:0 6px 4px;color:var(--fg-3);font-size:14px;line-height:1.45}
 .mega-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;margin-top:22px;padding:18px 10px 0;border-top:1px solid var(--border);color:var(--fg-2);font-size:15px}
 .mega-foot .text-link{color:var(--spark)}
+.mega-foot.is-end{justify-content:flex-end}
 
 /* ---------- Footer ---------- */
 .site-footer{padding-top:clamp(40px,6vw,80px);overflow:hidden;background:var(--bg)}
@@ -247,11 +239,12 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
 /* ---------- Bento & project cards ---------- */
 .bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px}
 .span-4{grid-column:span 4}.span-5{grid-column:span 5}.span-6{grid-column:span 6}.span-7{grid-column:span 7}.span-8{grid-column:span 8}.span-12{grid-column:span 12}
-.project-card{position:relative;display:flex;min-height:clamp(420px,38vw,540px);padding:10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);transition:border-color .35s,background .35s}
+.project-card{position:relative;display:flex;padding:10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);transition:border-color .35s,background .35s}
 .project-card>a,.project-card>div{display:flex;flex:1;flex-direction:column;min-width:0}
-.project-media{position:relative;flex:1;min-height:220px;overflow:hidden;border-radius:16px;background:var(--bg-2)}
+/* The picture box always has the covers' own shape (1168x880), so a cover is never cropped. */
+.project-media{position:relative;flex:none;aspect-ratio:1168/880;overflow:hidden;border-radius:16px;background:var(--bg-2)}
 .project-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.1s var(--ease-soft)}
-.project-meta{display:grid;gap:18px;padding:20px 12px 8px}
+.project-meta{display:grid;flex:1;align-content:space-between;gap:18px;padding:20px 12px 8px}
 .project-text{display:grid;gap:6px}
 .project-name{color:var(--fg-3);font-size:14px;font-weight:500}
 .project-meta h3{max-width:28ch;font-size:clamp(21px,1.9vw,27px);letter-spacing:-.025em;line-height:1.15}
@@ -265,9 +258,10 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
 .project-card:hover .project-go,.project-card a:focus-visible .project-go{background:var(--grad) border-box;color:#fff}
 .project-card:hover .project-go svg{transform:translate(2px,-2px)}
 .project-card a:focus-visible{outline-offset:6px;border-radius:16px}
-/* Featured (home): image beside the text on wide screens. */
+/* Featured (home, or a single card): picture beside the text. A lone last card in the two-column tablet
+   grid (.is-wide) does the same, so no picture grows to the full page width. */
 .project-card.is-featured>a,.project-card.is-featured>div{flex-direction:row}
-.project-card.is-featured .project-media{flex:1.55}
+.project-card.is-featured .project-media{flex:0 0 58%;align-self:center}
 .project-card.is-featured .project-meta{flex:1;align-content:space-between;padding:clamp(20px,2.6vw,36px)}
 .project-card.is-featured .project-meta h3{font-size:clamp(28px,3vw,44px);line-height:1.08}
 .project-card.is-featured .project-name{font-size:15px}
@@ -586,7 +580,6 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
 .case-help ul{display:grid;gap:8px;color:var(--fg-2)}
 
 .case-related{margin-top:clamp(40px,5vw,64px)}
-.case-related .project-card{min-height:clamp(340px,30vw,440px)}
 .case-all{margin-top:28px}
 
 @media (max-width:960px){
@@ -604,6 +597,24 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
 
 /* ---------- Products: cards, listing and onboarding pages ---------- */
 .product-name{display:flex;align-items:center;gap:8px}
+/* /products overview: text-only tiles, four across (two on tablets, one on phones). */
+.product-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:0;padding:0;list-style:none}
+.product-tile{border:1px solid var(--border);border-radius:var(--radius);background:radial-gradient(120% 75% at 0% 0%,color-mix(in srgb,var(--accent,var(--lav)) 15%,transparent) 0%,transparent 62%),var(--surface);transition:border-color .35s,background-color .35s}
+.product-tile a{display:flex;flex-direction:column;gap:28px;height:100%;min-height:clamp(340px,27vw,400px);padding:clamp(22px,2vw,30px)}
+.product-tile-icon{display:block;width:56px;height:56px;color:var(--accent,var(--lav));--icon-ink:var(--surface)}
+.product-tile-icon .brand-icon{width:100%;height:100%}
+.product-tile-body{display:grid;gap:10px}
+.product-tile-category{justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid var(--border);border-radius:999px;background:rgba(255,255,255,.05);color:var(--fg-2);font-size:13px;font-weight:500}
+.product-tile-category::before{content:'';flex:none;width:7px;height:7px;border-radius:2px;background:var(--accent,var(--lav))}
+.product-tile h3{margin-top:4px;font-size:clamp(22px,1.7vw,26px);letter-spacing:-.02em;line-height:1.15}
+.product-tile-headline{color:var(--fg-3);font-size:15.5px;line-height:1.5}
+.product-tile-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto}
+.product-tile-more{color:var(--fg-3);font-size:14px}
+.product-tile:hover{border-color:color-mix(in srgb,var(--accent,var(--lav)) 45%,var(--border))}
+.product-tile:hover .project-go,.product-tile a:focus-visible .project-go{background:var(--grad) border-box;color:#fff}
+.product-tile:hover .project-go svg{transform:translate(2px,-2px)}
+@media (max-width:1100px){.product-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.product-tiles{grid-template-columns:minmax(0,1fr);gap:14px}.product-tile a{min-height:0;gap:22px}}
 .product-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;background:color-mix(in srgb,var(--accent,var(--lav)) 20%,transparent);color:var(--accent,var(--lav))}
 
 .product-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);align-items:start;gap:40px clamp(40px,6vw,96px);padding-top:clamp(140px,14vw,184px);padding-bottom:clamp(48px,6vw,80px)}
@@ -833,7 +844,7 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
   .dock-mail{display:none}
   .mega-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .mega-grid.is-products{grid-template-columns:minmax(0,1fr)}
-  .mega-work{display:none}
+  .mega-grid.is-products .mega-features.is-two{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:960px){
   .dock-nav,.dock-divider,.dock-mail,.header-cta,.mega,.nav-scrim{display:none}
@@ -845,9 +856,10 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
   .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
   .span-4,.span-5,.span-6,.span-7,.span-8{grid-column:span 1}
   .span-12,.bento>.is-wide{grid-column:1/-1}
-  .project-card.is-featured>a,.project-card.is-featured>div{flex-direction:column}
-  .project-card.is-featured .project-media{flex:1;min-height:300px}
-  .project-card.is-featured .project-meta{padding:20px 12px 8px}
+  .project-card.is-featured .project-media,.bento>.project-card.is-wide .project-media{flex-basis:52%}
+  .bento>.project-card.is-wide>a,.bento>.project-card.is-wide>div{flex-direction:row}
+  .bento>.project-card.is-wide .project-media{flex:0 0 52%;align-self:center}
+  .bento>.project-card.is-wide .project-meta,.project-card.is-featured .project-meta{padding:16px 10px 8px 24px}
   .split,.form-layout,.cta-panel{grid-template-columns:1fr}
   .form-intro{position:static}
   .intro.has-text{grid-template-columns:1fr}
@@ -868,7 +880,9 @@ a.chip:hover{border-color:var(--fg);background:rgba(255,255,255,.06)}
   .brand img{width:116px}
   .bento,.svc-grid,.feature-grid,.feature-grid.cols-4,.pastel-grid{grid-template-columns:1fr}
   .bento>*{grid-column:1/-1}
-  .project-card{min-height:400px}
+  .project-card.is-featured>a,.project-card.is-featured>div,.bento>.project-card.is-wide>a,.bento>.project-card.is-wide>div{flex-direction:column}
+  .project-card.is-featured .project-media,.bento>.project-card.is-wide .project-media{flex:none;align-self:auto}
+  .project-card.is-featured .project-meta,.bento>.project-card.is-wide .project-meta{padding:20px 12px 8px}
   .topic-grid{grid-template-columns:1fr;gap:8px}
   .topic-card{min-height:50px}
   .step-fields{grid-template-columns:1fr}
