@@ -9,14 +9,14 @@ export type AdminSection = (typeof adminSections)[number];
 
 export const teamRoleLabels: Record<TeamRole, string> = {
   administrator: 'Administrator',
-  business_developer: 'Business Developer',
+  business_developer: 'Developer', // the stored id keeps its first name, so existing logins carry on
   hr_finance: 'HR and Finance',
   presentations: 'Presentations only',
 };
 
 export const teamRoleSummaries: Record<TeamRole, string> = {
   administrator: 'Everything, including team logins.',
-  business_developer: 'Enquiries, Queries, Products, Clients, Tasks and the presentations.',
+  business_developer: 'Tasks and nothing else.',
   hr_finance: 'Clients (billing and invoices), Tasks, team logins and the presentations.',
   presentations: 'The presentations and nothing else.',
 };
@@ -24,7 +24,7 @@ export const teamRoleSummaries: Record<TeamRole, string> = {
 /** Sections each role opens, home section first. */
 export const roleSections: Record<TeamRole, readonly AdminSection[]> = {
   administrator: adminSections,
-  business_developer: ['enquiries', 'queries', 'products', 'clients', 'tasks', 'presentations'],
+  business_developer: ['tasks'],
   hr_finance: ['clients', 'tasks', 'users', 'presentations'],
   presentations: ['presentations'],
 };

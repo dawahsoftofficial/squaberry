@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import AdminIcon from '../AdminIcon';
 import { AutoTextarea, dueLabel, initials, Linkify, useFileDrag, useMenu } from './task-ui';
 import type { Task } from '@/lib/tasks';
@@ -25,6 +25,7 @@ type Props = {
   onSave: (fields: { title?: string; notes?: string | null; assignee?: string | null }) => void;
   onMove: (direction: -1 | 1) => void;
   onFiles: (files: File[]) => void;
+  onDelete: () => void;
 };
 
 function Assign({ task, people, onSave }: Pick<Props, 'task' | 'people' | 'onSave'>) {
@@ -57,6 +58,28 @@ function Assign({ task, people, onSave }: Pick<Props, 'task' | 'people' | 'onSav
         </div>
       )}
     </div>
+  );
+}
+
+/** Two clicks: the bin turns into "Delete?" and goes back by itself if it isn't pressed again. */
+function QuickDelete({ title, onDelete }: { title: string; onDelete: () => void }) {
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = window.setTimeout(() => setAsking(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [asking]);
+  return (
+    <button
+      type="button"
+      className={`tk-icon-button tk-card-delete${asking ? ' is-confirm' : ''}`}
+      aria-label={asking ? `Delete “${title}” for good` : `Delete “${title}”`}
+      title={asking ? 'Click again to delete for good' : 'Delete'}
+      onClick={() => { if (asking) onDelete(); else setAsking(true); }}
+      onBlur={() => setAsking(false)}
+    >
+      {asking ? 'Delete?' : <AdminIcon name="trash" />}
+    </button>
   );
 }
 
@@ -168,8 +191,13 @@ export default function TaskCard(props: Props) {
         {task.attachment_count > 0 && <span className="tk-count-chip" title={`${task.attachment_count} attachments`}><AdminIcon name="paperclip" />{task.attachment_count}</span>}
         {!task.notes && !saving && editing !== 'notes' && <button type="button" className="tk-add-notes" onClick={() => start('notes')}>+ Description</button>}
         <span className="tk-foot-space" />
-        {!saving && <Assign task={task} people={people} onSave={onSave} />}
-        {!saving && <button type="button" className="tk-icon-button" aria-label={`Open “${task.title}”`} title="Open" onClick={onOpen}><AdminIcon name="open" /></button>}
+        {!saving && (
+          <div className="tk-card-tools">
+            <QuickDelete title={task.title} onDelete={props.onDelete} />
+            <Assign task={task} people={people} onSave={onSave} />
+            <button type="button" className="tk-icon-button" aria-label={`Open “${task.title}”`} title="Open" onClick={onOpen}><AdminIcon name="open" /></button>
+          </div>
+        )}
       </div>
 
       {!saving && (

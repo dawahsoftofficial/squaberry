@@ -116,7 +116,8 @@ export function AdminSidebar({ clientProducts, sections: open, collapsed: startC
 
 type Panel = 'notifications' | 'account';
 
-export function AdminHeader({ newEnquiries, who }: { newEnquiries: number | null; who: string }) {
+/** The bell only counts enquiries, so roles that can't open them don't get one (`notifications`). */
+export function AdminHeader({ newEnquiries, notifications, who }: { newEnquiries: number | null; notifications: boolean; who: string }) {
   const section = useAdminSection();
   const [open, setOpen] = useState<Panel | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -164,7 +165,7 @@ export function AdminHeader({ newEnquiries, who }: { newEnquiries: number | null
           <strong>{section.label}</strong>
         </div>
         <div className="admin-bar-actions" ref={actionsRef}>
-          <button
+          {notifications && <button
             type="button"
             className="admin-notifications"
             ref={bellRef}
@@ -175,8 +176,8 @@ export function AdminHeader({ newEnquiries, who }: { newEnquiries: number | null
           >
             <AdminIcon name="bell" />
             {unread > 0 && <span className="admin-notification-count" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
-          </button>
-          <div className="admin-popover" id={notificationsId} hidden={open !== 'notifications'}>
+          </button>}
+          {notifications && <div className="admin-popover" id={notificationsId} hidden={open !== 'notifications'}>
             <h2>Notifications</h2>
             <p>
               {newEnquiries === null ? 'Enquiry count unavailable.'
@@ -193,7 +194,7 @@ export function AdminHeader({ newEnquiries, who }: { newEnquiries: number | null
             >
               View new enquiries <AdminIcon name="right" />
             </Link>
-          </div>
+          </div>}
           <button
             type="button"
             className="admin-account"

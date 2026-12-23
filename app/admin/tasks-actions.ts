@@ -75,6 +75,14 @@ export async function deleteProjectAction(formData: FormData): Promise<void> {
   redirect('/admin/tasks?done=project_deleted');
 }
 
+/** Deletes a project from the list beside the board (its confirmation is on the page). */
+export async function removeProjectAction(id: number): Promise<void> {
+  await requireAdmin('tasks');
+  if (!isId(id)) return;
+  await removeFiles(await deleteTaskProject(id));
+  refresh();
+}
+
 export async function reorderProjectsAction(ids: number[]): Promise<void> {
   await requireAdmin('tasks');
   if (!Array.isArray(ids) || !ids.every(isId) || ids.length > 500) return;

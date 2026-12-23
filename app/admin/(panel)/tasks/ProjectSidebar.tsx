@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from 'react';
-import { createProjectAction, reorderProjectsAction } from '../../tasks-actions';
+import { createProjectAction, removeProjectAction, reorderProjectsAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
 import { projectColours } from '@/lib/task-meta';
 import type { TaskProject } from '@/lib/tasks';
@@ -40,6 +41,8 @@ export function ColourPicker({ current, name = 'colour' }: { current?: string; n
 export default function ProjectSidebar({ projects, currentId }: { projects: TaskProject[]; currentId: number | null }) {
   const [collapsed, setCollapsed] = useState(false);
   const [adding, setAdding] = useState(projects.length === 0);
+  const [deleting, setDeleting] = useState<{ id: number; state: 'asking' | 'busy' | 'failed' } | null>(null);
+  const router = useRouter();
   const [sort, setSort] = useState<Sort>('manual');
   const [ids, setIds] = useState(projects.map(project => project.id));
   const [dragging, setDragging] = useState<number | null>(null);
@@ -153,6 +156,19 @@ export default function ProjectSidebar({ projects, currentId }: { projects: Task
     window.addEventListener('pointercancel', end);
   }
 
+  async function remove(id: number) {
+    setDeleting({ id, state: 'busy' });
+    try {
+      await removeProjectAction(id);
+    } catch {
+      setDeleting({ id, state: 'failed' });
+      return;
+    }
+    setDeleting(null);
+    if (id === currentId) router.push('/admin/tasks?done=project_deleted'); // its board has gone
+    else router.refresh();
+  }
+
   function nudge(id: number, step: -1 | 1) {
     const list = manual.map(project => project.id);
     const target = list[list.indexOf(id) + step];
@@ -219,6 +235,26 @@ export default function ProjectSidebar({ projects, currentId }: { projects: Task
                   if (step) { event.preventDefault(); nudge(project.id, step); }
                 }}
               ><AdminIcon name="grip" /></button>
+            )}
+            {!collapsed && (
+              <button
+                type="button"
+                className="tk-icon-button tk-project-delete"
+                aria-label={`Delete ${project.name}…`}
+                aria-expanded={deleting?.id === project.id}
+                title="Delete project"
+                onPointerDown={event => event.stopPropagation()}
+                onClick={() => setDeleting(deleting?.id === project.id ? null : { id: project.id, state: 'asking' })}
+              ><AdminIcon name="trash" /></button>
+            )}
+            {!collapsed && deleting?.id === project.id && (
+              <div className="tk-project-confirm" role="group" aria-label={`Delete ${project.name}`} onPointerDown={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape' && deleting.state !== 'busy') setDeleting(null); }}>
+                <p>{deleting.state === 'failed' ? 'It couldn’t be deleted. Try again?' : project.total_tasks === 0 ? `Delete “${project.name}”? It has no tasks.` : `Delete “${project.name}” with its ${project.total_tasks} ${project.total_tasks === 1 ? 'task' : 'tasks'} and every file attached? This can’t be undone.`}</p>
+                <div>
+                  <button type="button" className="tk-confirm-delete" disabled={deleting.state === 'busy'} onClick={() => void remove(project.id)}>{deleting.state === 'busy' ? 'Deleting…' : 'Delete'}</button>
+                  <button type="button" className="tk-text-button" autoFocus disabled={deleting.state === 'busy'} onClick={() => setDeleting(null)}>Cancel</button>
+                </div>
+              </div>
             )}
           </li>
         ))}

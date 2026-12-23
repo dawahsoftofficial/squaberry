@@ -465,6 +465,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                           onSave={fields => save(task.id, fields)}
                           onMove={direction => { const target = direction < 0 ? left : right; if (target) move(task.id, target.id, 0); }}
                           onFiles={files => void attach(task.id, files)}
+                          onDelete={() => remove(task.id)}
                         />
                       ))}
                       {dragging !== null && spot?.columnId === column.id && spot.index >= visible.length && <li className="tk-drop-end" aria-hidden="true" />}

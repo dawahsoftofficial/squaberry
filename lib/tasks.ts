@@ -9,7 +9,7 @@ import { db } from './db';
 type Row<T> = T & RowDataPacket;
 export type LegacyStatus = 'todo' | 'doing' | 'done';
 
-export type TaskProject = { id: number; name: string; colour: string; open_tasks: number };
+export type TaskProject = { id: number; name: string; colour: string; open_tasks: number; total_tasks: number };
 export type TaskColumn = { id: number; project_id: number; name: string; is_done: number; legacy_status: LegacyStatus | null };
 export type Task = {
   id: number;
@@ -33,10 +33,11 @@ export type TaskAttachment = { id: number; task_id: number; name: string; mime: 
 export async function listTaskProjects(): Promise<TaskProject[]> {
   const [rows] = await db().query<Row<TaskProject>[]>(
     `SELECT p.id, p.name, p.colour,
-       (SELECT COUNT(*) FROM tasks t JOIN task_columns c ON c.id = t.column_id WHERE t.project_id = p.id AND c.is_done = 0) AS open_tasks
+       (SELECT COUNT(*) FROM tasks t JOIN task_columns c ON c.id = t.column_id WHERE t.project_id = p.id AND c.is_done = 0) AS open_tasks,
+       (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id) AS total_tasks
      FROM task_projects p ORDER BY p.sort_order, p.id`,
   );
-  return rows.map(row => ({ ...row, open_tasks: Number(row.open_tasks) }));
+  return rows.map(row => ({ ...row, open_tasks: Number(row.open_tasks), total_tasks: Number(row.total_tasks) }));
 }
 
 export async function createTaskProject(name: string, colour: string): Promise<number> {

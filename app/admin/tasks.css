@@ -59,7 +59,7 @@
 .tk-project-list{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0;padding:0;list-style:none}
 .tk-project-list li{position:relative;border-radius:11px}
 /* The grip sits over the left edge, in the padding before the colour square. */
-.tk-project-grip{position:absolute;top:0;bottom:0;left:0;display:grid;place-items:center;width:18px;padding:0;border:0;border-radius:8px;background:none;color:var(--a-muted);cursor:grab;opacity:0;touch-action:none;transition:opacity .15s}
+.tk-project-grip{position:absolute;top:0;left:0;height:40px;display:grid;place-items:center;width:18px;padding:0;border:0;border-radius:8px;background:none;color:var(--a-muted);cursor:grab;opacity:0;touch-action:none;transition:opacity .15s}
 .tk-project-grip .admin-icon{width:14px;height:14px}
 .tk-project-list li:hover .tk-project-grip,.tk-project-grip:focus-visible{opacity:1}
 .tk-project-list.is-manual a{padding-left:20px}
@@ -67,6 +67,19 @@
 .tk-project-list li[data-dragging]{background:#26223a;box-shadow:0 0 0 1px var(--lav),0 10px 24px rgba(0,0,0,.45);z-index:2}
 .is-collapsed .tk-project-grip{display:none}
 @media(hover:none){.tk-project-grip{opacity:.7}}
+/* The bin takes the count's place while a project is hovered; it stays visible on touch screens. */
+.tk-project-delete{position:absolute;top:5px;right:7px;opacity:0}
+.tk-project-list li:hover .tk-project-delete,.tk-project-delete:focus-visible,.tk-project-delete[aria-expanded=true]{opacity:1}
+.tk-project-list li:hover a b,.tk-project-list li:has(.tk-project-delete:focus-visible) a b,.tk-project-list li:has(.tk-project-delete[aria-expanded=true]) a b{visibility:hidden}
+.tk-project-list.is-dragging .tk-project-delete{opacity:0!important}
+.tk-project-delete:hover,.tk-project-delete[aria-expanded=true]{color:var(--a-danger)}
+@media(hover:none){.tk-project-delete{opacity:.7}.tk-project-list a{padding-right:42px}.tk-project-list li a b{visibility:visible!important}}
+.tk-project-confirm{display:grid;gap:8px;margin:2px 0 6px;padding:10px 12px;border:1px solid rgba(255,180,171,.35);border-radius:11px;background:rgba(255,180,171,.08)}
+.tk-project-confirm p{margin:0;color:var(--fg-2);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.tk-project-confirm div{display:flex;align-items:center;gap:10px}
+.tk-confirm-delete{min-height:34px;padding:0 14px;border:0;border-radius:9px;background:var(--a-danger);color:#1b1b1b;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.tk-confirm-delete:hover{filter:brightness(1.08)}
+.tk-confirm-delete:disabled{opacity:.6;cursor:default}
 .tk-project-list a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:11px;color:var(--a-muted);font-size:14px;font-weight:600;transition:background .15s,color .15s}
 .tk-project-list a i{display:grid;place-items:center;flex:none;width:10px;height:10px;border-radius:3px;background:var(--swatch);color:#1b1b1b;font-size:0;font-style:normal;font-weight:700}
 .tk-project-list a span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -208,17 +221,27 @@
 .tk-read-more{padding:0;border:0;background:none;color:var(--lav);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .tk-read-more:hover{text-decoration:underline;text-underline-offset:3px}
 .tk-inline-notes{font-size:13.5px}
+/* Delete, assign and open sit close together at the end of a card; roomier for fingers. */
+.tk-card-tools{display:flex;flex:none;align-items:center;gap:0;margin-right:-3px}
+.tk-card-tools :is(.tk-icon-button,.tk-avatar-button){width:26px;height:26px}
+.tk-card-tools .tk-avatar{width:22px;height:22px;font-size:9.5px}
+.tk-card-tools .tk-card-delete.is-confirm{width:auto}
+@media(hover:none){.tk-card-tools :is(.tk-icon-button,.tk-avatar-button){width:34px;height:34px}}
+/* The bin on a card; the first click swaps it for "Delete?" */
+.tk-card-delete:hover{color:var(--a-danger)}
+.tk-card-delete.is-confirm{width:auto;padding:0 9px;font:inherit;font-size:12.5px;font-weight:600}
+.tk-card-delete.is-confirm:hover{background:rgba(255,180,171,.24);color:var(--a-danger)}
 /* Hidden until the card is hovered or the button has keyboard focus, and takes no room while hidden. */
 .tk-add-notes{flex:none;max-width:0;margin-left:-6px;padding:0;overflow:hidden;border:0;background:none;color:var(--a-muted);font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:text;opacity:0;transition:opacity .15s}
 .tk-card-foot > .tk-add-notes:first-child{margin-left:0}
 .tk-card:hover .tk-add-notes,.tk-add-notes:focus-visible{max-width:120px;margin-left:0;opacity:1}
-.tk-card-foot{display:flex;align-items:center;gap:6px;min-height:30px}
+.tk-card-foot{display:flex;align-items:center;gap:6px;min-height:26px}
 .tk-due,.tk-count-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--fg-2);font-size:12px;font-weight:600}
 .tk-count-chip{padding:2px 6px;background:none;color:var(--a-muted)}
 .tk-count-chip .admin-icon{width:14px;height:14px}
 .tk-due.is-today{background:rgba(255,210,138,.14);color:#ffd28a}
 .tk-due.is-overdue{background:rgba(255,180,171,.14);color:var(--a-danger)}
-.tk-foot-space{flex:1;align-self:stretch;min-height:28px}
+.tk-foot-space{flex:1;align-self:stretch;min-height:26px}
 .tk-assign{position:relative}
 .tk-avatar-button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
 .tk-avatar-button:hover .tk-avatar{box-shadow:0 0 0 2px var(--lav)}
@@ -328,7 +351,8 @@
   .tk-sidebar-head{display:none}
   .tk-sort,.is-collapsed .tk-sort{display:block;flex:1 1 140px;max-width:240px}
   .tk-sort select{min-height:40px}
-  .tk-project-list{order:3}
+  .tk-project-list{order:3;align-items:flex-start}
+  .tk-project-confirm{width:min(270px,76vw);white-space:normal}
   .tk-project-list.is-manual a,.is-collapsed .tk-project-list.is-manual a{padding-left:24px}
   .tk-project-grip,.is-collapsed .tk-project-grip{display:grid;width:22px}
   .tk-project-list{display:flex;flex:1 1 100%;gap:8px;min-width:0;overflow-x:auto;scrollbar-width:none}

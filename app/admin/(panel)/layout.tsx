@@ -35,7 +35,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const collapsed = (await cookies()).get(ADMIN_NAV_COOKIE)?.value === 'collapsed';
   return (
     <div className={`admin${collapsed ? ' is-nav-collapsed' : ''}`}>
-      <AdminHeader newEnquiries={sections.includes('enquiries') ? counts?.new ?? null : null} who={who} />
+      <AdminHeader newEnquiries={counts?.new ?? null} notifications={sections.includes('enquiries')} who={who} />
       <AdminSidebar clientProducts={clientProducts} sections={sections} collapsed={collapsed} />
       <main id="main" className="admin-main">{children}</main>
     </div>
