@@ -1,16 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from 'react';
 import { createProjectAction, reorderProjectsAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
 import { projectColours } from '@/lib/task-meta';
 import type { TaskProject } from '@/lib/tasks';
 
-// Projects down the left of the board. It collapses to a slim rail (remembered on this device), and
-// projects can be dragged into a new order. On phones it becomes a row of chips above the board.
+// Projects down the left of the board, in the team's own order (drag a project, or use its grip on a
+// touch screen or with the arrow keys), by name, or by how many tasks are open. The order choice and
+// the collapsed rail are remembered on this device. On phones it becomes a row of chips.
 
 const STORAGE_KEY = 'sq-tasks-sidebar';
+const SORT_KEY = 'sq-tasks-sort';
+const sorts = { manual: 'My order (drag to arrange)', az: 'Name, A to Z', za: 'Name, Z to A', most: 'Most open tasks', fewest: 'Fewest open tasks' } as const;
+type Sort = keyof typeof sorts;
+const byName = (a: TaskProject, b: TaskProject) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base', numeric: true });
+const sorters: Record<Exclude<Sort, 'manual'>, (a: TaskProject, b: TaskProject) => number> = {
+  az: byName,
+  za: (a, b) => byName(b, a),
+  most: (a, b) => b.open_tasks - a.open_tasks || byName(a, b),
+  fewest: (a, b) => a.open_tasks - b.open_tasks || byName(a, b),
+};
 
 export function ColourPicker({ current, name = 'colour' }: { current?: string; name?: string }) {
   return (
@@ -29,38 +40,132 @@ export function ColourPicker({ current, name = 'colour' }: { current?: string; n
 export default function ProjectSidebar({ projects, currentId }: { projects: TaskProject[]; currentId: number | null }) {
   const [collapsed, setCollapsed] = useState(false);
   const [adding, setAdding] = useState(projects.length === 0);
-  const [order, setOrder] = useState(projects);
+  const [sort, setSort] = useState<Sort>('manual');
+  const [ids, setIds] = useState(projects.map(project => project.id));
   const [dragging, setDragging] = useState<number | null>(null);
-  const [, startTransition] = useTransition();
+  const [saving, startTransition] = useTransition();
+  const items = useRef(new Map<number, HTMLElement>());
+  const before = useRef<Map<number, DOMRect> | null>(null);
+  const moved = useRef(false);
+  const idsNow = useRef(ids);
+  idsNow.current = ids;
 
-  useEffect(() => { setCollapsed(localStorage.getItem(STORAGE_KEY) === 'collapsed'); }, []);
-  useEffect(() => { if (dragging === null) setOrder(projects); }, [projects, dragging]);
+  const known = new Map(projects.map(project => [project.id, project]));
+  const manual = [...ids.flatMap(id => known.get(id) ?? []), ...projects.filter(project => !ids.includes(project.id))];
+  const shown = sort === 'manual' ? manual : [...projects].sort(sorters[sort]);
+  const shownOrder = shown.map(project => project.id).join();
+
+  useEffect(() => {
+    setCollapsed(localStorage.getItem(STORAGE_KEY) === 'collapsed');
+    const saved = localStorage.getItem(SORT_KEY);
+    if (saved && saved in sorts) setSort(saved as Sort);
+  }, []);
+  // The server's order replaces this one when it changes, but not mid-drag or before a new order is saved.
+  useEffect(() => { if (dragging === null && !saving) setIds(projects.map(project => project.id)); }, [projects]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Glide projects to their new places (as the board's columns do), except under reduced motion.
+  useLayoutEffect(() => {
+    const old = before.current;
+    before.current = null;
+    if (!old || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    items.current.forEach((element, id) => {
+      const was = old.get(id);
+      if (!was) return;
+      const now = element.getBoundingClientRect();
+      const x = was.left - now.left;
+      const y = was.top - now.top;
+      if (Math.abs(x) + Math.abs(y) < 1) return;
+      element.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.22,1,.36,1)' });
+    });
+  }, [shownOrder]);
+  const notePlaces = () => { before.current = new Map([...items.current].map(([id, element]) => [id, element.getBoundingClientRect()])); };
+
+  function changeSort(next: Sort) {
+    notePlaces();
+    setSort(next);
+    localStorage.setItem(SORT_KEY, next);
+  }
+
+  /** Puts project `id` where `targetId` is now; the ones between shift along. */
+  function place(id: number, targetId: number) {
+    const list = manual.map(project => project.id);
+    const current = idsNow.current.length === list.length ? idsNow.current : list;
+    const from = current.indexOf(id);
+    const to = current.indexOf(targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    const next = current.filter(item => item !== id);
+    next.splice(to, 0, id);
+    notePlaces();
+    idsNow.current = next;
+    setIds(next);
+  }
+
+  function saveOrder() {
+    const next = idsNow.current;
+    if (next.join() !== projects.map(project => project.id).join()) startTransition(() => reorderProjectsAction(next));
+  }
+
+  // Dragging uses pointer events, so it works with a mouse (anywhere on the project) and by touch (on
+  // the grip). A small movement is needed first, so clicks still open the project.
+  function pointerDown(event: ReactPointerEvent<HTMLElement>, id: number) {
+    if (sort !== 'manual' || event.button !== 0) return;
+    if (event.pointerType !== 'mouse' && !(event.target as HTMLElement).closest('.tk-project-grip')) return;
+    const start = { x: event.clientX, y: event.clientY };
+    const panel = event.currentTarget.closest<HTMLElement>('.tk-sidebar');
+    let active = false;
+    let lastSwap: number | null = null;
+    moved.current = false;
+
+    const move = (now: PointerEvent) => {
+      if (now.pointerId !== event.pointerId) return;
+      if (!active) {
+        if (Math.hypot(now.clientX - start.x, now.clientY - start.y) < 6) return;
+        active = true;
+        moved.current = true;
+        setDragging(id);
+      }
+      now.preventDefault();
+      const box = panel?.getBoundingClientRect();
+      if (panel && box) {
+        if (now.clientY < box.top + 40) panel.scrollBy(0, -10);
+        else if (now.clientY > box.bottom - 40) panel.scrollBy(0, 10);
+      }
+      const over = document.elementFromPoint(now.clientX, now.clientY)?.closest<HTMLElement>('[data-project]');
+      const overId = Number(over?.dataset.project);
+      // Ignore the one it just swapped with until the pointer is back over the dragged project, so the
+      // two don't flick back and forth while they glide past each other.
+      if (overId === id) { lastSwap = null; return; }
+      if (!overId || overId === lastSwap) return;
+      lastSwap = overId;
+      place(id, overId);
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (!active) return;
+      setDragging(null);
+      saveOrder();
+      window.setTimeout(() => { moved.current = false; }, 0); // after the click that follows a drag
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
+
+  function nudge(id: number, step: -1 | 1) {
+    const list = manual.map(project => project.id);
+    const target = list[list.indexOf(id) + step];
+    if (target === undefined) return;
+    place(id, target);
+    saveOrder();
+  }
 
   function toggle() {
     const next = !collapsed;
     setCollapsed(next);
     localStorage.setItem(STORAGE_KEY, next ? 'collapsed' : 'open');
     if (next) setAdding(false);
-  }
-
-  function dragOver(targetId: number) {
-    if (dragging === null || dragging === targetId) return;
-    setOrder(current => {
-      const from = current.findIndex(item => item.id === dragging);
-      const to = current.findIndex(item => item.id === targetId);
-      if (from < 0 || to < 0) return current;
-      const next = [...current];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      return next;
-    });
-  }
-
-  function dragEnd() {
-    if (dragging === null) return;
-    setDragging(null);
-    const ids = order.map(item => item.id);
-    if (ids.join() !== projects.map(item => item.id).join()) startTransition(() => reorderProjectsAction(ids));
   }
 
   return (
@@ -72,28 +177,49 @@ export default function ProjectSidebar({ projects, currentId }: { projects: Task
         </button>
       </div>
 
-      <ul className="tk-project-list">
-        {order.map(project => (
+      {projects.length > 1 && (
+        <label className="tk-sort">
+          <span className="visually-hidden">Sort projects</span>
+          <select value={sort} onChange={event => changeSort(event.target.value as Sort)} title="Sort projects">
+            {Object.entries(sorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+      )}
+
+      <ul className={`tk-project-list${sort === 'manual' ? ' is-manual' : ''}${dragging !== null ? ' is-dragging' : ''}`}>
+        {shown.map(project => (
           <li
             key={project.id}
-            draggable={!collapsed}
+            ref={element => { if (element) items.current.set(project.id, element); else items.current.delete(project.id); }}
+            data-project={project.id}
             data-dragging={dragging === project.id ? '' : undefined}
-            onDragStart={event => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', `project-${project.id}`); setDragging(project.id); }}
-            onDragOver={event => { if (dragging !== null) { event.preventDefault(); dragOver(project.id); } }}
-            onDrop={event => event.preventDefault()}
-            onDragEnd={dragEnd}
+            onPointerDown={event => pointerDown(event, project.id)}
+            onClickCapture={event => { if (moved.current) { event.preventDefault(); event.stopPropagation(); } }}
           >
             <Link
               href={`/admin/tasks?project=${project.id}`}
+              draggable={false}
               aria-current={project.id === currentId ? 'page' : undefined}
               style={{ '--swatch': project.colour } as React.CSSProperties}
-              title={collapsed ? `${project.name} (${project.open_tasks} open)` : undefined}
+              title={collapsed ? `${project.name} (${project.open_tasks} open)` : project.name}
               aria-label={collapsed ? `${project.name}, ${project.open_tasks} open` : undefined}
             >
               <i aria-hidden="true">{project.name.slice(0, 1).toUpperCase()}</i>
               <span>{project.name}</span>
-              <b>{project.open_tasks}</b>
+              <b title={`${project.open_tasks} open`}>{project.open_tasks}</b>
             </Link>
+            {sort === 'manual' && projects.length > 1 && (
+              <button
+                type="button"
+                className="tk-project-grip"
+                aria-label={`Move ${project.name}: arrow keys, or drag`}
+                title="Drag to move"
+                onKeyDown={event => {
+                  const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : 0;
+                  if (step) { event.preventDefault(); nudge(project.id, step); }
+                }}
+              ><AdminIcon name="grip" /></button>
+            )}
           </li>
         ))}
       </ul>

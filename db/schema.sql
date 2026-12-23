@@ -348,6 +348,17 @@ CREATE TABLE IF NOT EXISTS task_comments (
   CONSTRAINT fk_task_comments_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Voice notes on the Tasks page: the text of what was said, kept so it can be turned into tasks.
+CREATE TABLE IF NOT EXISTS task_notes (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  project_id INT UNSIGNED NULL,
+  body TEXT NOT NULL,
+  author VARCHAR(80) NOT NULL,
+  tasks_added INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_task_notes_project FOREIGN KEY (project_id) REFERENCES task_projects (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Files attached to tasks: private objects in DigitalOcean Spaces (lib/spaces.ts), opened through
 -- /admin/tasks/files/<id>, which checks access and redirects to a short-lived signed link.
 CREATE TABLE IF NOT EXISTS task_attachments (

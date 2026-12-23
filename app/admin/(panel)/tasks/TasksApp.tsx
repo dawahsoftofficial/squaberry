@@ -19,6 +19,7 @@ import AddTask, { type TaskDraft } from './AddTask';
 import ProjectSidebar, { ColourPicker } from './ProjectSidebar';
 import TaskCard from './TaskCard';
 import TaskDetail from './TaskDetail';
+import VoiceNotes from './VoiceNotes';
 import { Modal, uploadTaskFile, useMenu, fileProblem, namedFile, usePreventFileNavigation } from './task-ui';
 import type { Task, TaskColumn, TaskProject } from '@/lib/tasks';
 
@@ -26,7 +27,10 @@ import type { Task, TaskColumn, TaskProject } from '@/lib/tasks';
 // keeps its own copy of columns and cards so every change shows at once; the server's copy replaces it
 // whenever the page data refreshes and nothing is still saving.
 
-type Props = { projects: TaskProject[]; project: TaskProject | null; initialColumns: TaskColumn[]; initialTasks: Task[]; people: string[] };
+type Props = { projects: TaskProject[]; project: TaskProject | null; initialColumns: TaskColumn[]; initialTasks: Task[]; people: string[]; aiReady: boolean; voiceReady: boolean };
+// The person filter lasts while the tab is open, so it carries over from project to project.
+const PERSON_KEY = 'sq-tasks-person';
+const NOBODY = '';
 type DropSpot = { columnId: number; index: number } | null;
 type TaskFields = { title?: string; notes?: string | null; assignee?: string | null; due?: string | null };
 
@@ -40,6 +44,25 @@ function moved(tasks: Task[], id: number, columnId: number, index: number): Task
   const before = column[index];
   const at = before ? rest.indexOf(before) : column.length ? rest.indexOf(column[column.length - 1]) + 1 : rest.length;
   return [...rest.slice(0, at), updated, ...rest.slice(at)];
+}
+
+/** Shows only one person's cards (or the ones nobody has yet). Counts are open tasks in this project. */
+function PersonFilter({ tasks, doneIds, people, person, onChange }: { tasks: Task[]; doneIds: Set<number>; people: string[]; person: string | null; onChange: (person: string | null) => void }) {
+  const open = tasks.filter(task => !doneIds.has(task.column_id));
+  // Everyone on the team, plus anyone who still has cards here after leaving it.
+  const names = [...new Set([...people, ...tasks.flatMap(task => task.assignee ?? []), ...(person ? [person] : [])])].sort((a, b) => a.localeCompare(b, 'en'));
+  const option = (value: string, label: string, count: number) => <option key={value} value={value}>{label} ({count})</option>;
+  return (
+    <label className={`tk-person${person === null ? '' : ' is-on'}`}>
+      <AdminIcon name="user" />
+      <span className="visually-hidden">Show tasks for</span>
+      <select value={person === null ? 'all' : `p:${person}`} title="Show tasks for one person" onChange={event => onChange(event.target.value === 'all' ? null : event.target.value.slice(2))}>
+        {option('all', 'Everyone', open.length)}
+        {names.map(name => option(`p:${name}`, name, open.filter(task => task.assignee === name).length))}
+        {option(`p:${NOBODY}`, 'Nobody yet', open.filter(task => !task.assignee).length)}
+      </select>
+    </label>
+  );
 }
 
 function ProjectSettings({ project, taskCount }: { project: TaskProject; taskCount: number }) {
@@ -99,7 +122,7 @@ function ColumnMenu({ column, columns, onRename, onToggleDone, onDelete, onMove 
   );
 }
 
-export default function TasksApp({ projects, project, initialColumns, initialTasks, people }: Props) {
+export default function TasksApp({ projects, project, initialColumns, initialTasks, people, aiReady, voiceReady }: Props) {
   const router = useRouter();
   usePreventFileNavigation();
   const [columns, setColumns] = useState(initialColumns);
@@ -110,6 +133,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   const [detailId, setDetailId] = useState<number | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [draft, setDraft] = useState<TaskDraft>({ columnId: initialColumns[0]?.id ?? 0, title: '', notes: '', assignee: '', due: '', files: [] });
+  const [person, setPerson] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [newColumn, setNewColumn] = useState<string | null>(null);
   const [movingColumn, setMovingColumn] = useState<number | null>(null);
@@ -141,6 +165,13 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   }
   const [notice, setNotice] = useState<string | null>(null);
 
+  useEffect(() => { setPerson(sessionStorage.getItem(PERSON_KEY)); }, []);
+  function choosePerson(next: string | null) {
+    setPerson(next);
+    if (next === null) sessionStorage.removeItem(PERSON_KEY);
+    else sessionStorage.setItem(PERSON_KEY, next);
+  }
+
   useEffect(() => {
     if (saving) return;
     setTasks(initialTasks);
@@ -150,7 +181,8 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   const run = (work: () => Promise<unknown>) => startTransition(async () => { await work(); });
   const detail = tasks.find(task => task.id === detailId) ?? null;
   const doneIds = new Set(columns.filter(column => column.is_done).map(column => column.id));
-  const openCount = tasks.filter(task => !doneIds.has(task.column_id)).length;
+  const shownTasks = person === null ? tasks : tasks.filter(task => (task.assignee ?? NOBODY) === person);
+  const openCount = shownTasks.filter(task => !doneIds.has(task.column_id)).length;
 
   // --- Cards -------------------------------------------------------------------------------------
   function patch(id: number, changes: Partial<Task>) {
@@ -200,7 +232,8 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   }
 
   function openAdd(columnId: number) {
-    setDraft(current => ({ ...current, columnId: current.title || current.notes || current.files.length ? current.columnId : columnId }));
+    // A fresh task starts with the person being filtered, so it doesn't vanish from view once added.
+    setDraft(current => (current.title || current.notes || current.files.length ? current : { ...current, columnId, assignee: person && people.includes(person) ? person : '' }));
     setAddOpen(true);
   }
 
@@ -280,11 +313,19 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
     if (spot?.columnId !== next.columnId || spot.index !== next.index) setSpot(next);
   }
 
+  /** Turns a place among the cards on show into a place among all the column's cards (some may be filtered out). */
+  function fullIndex(columnId: number, index: number) {
+    const all = tasks.filter(task => task.column_id === columnId && task.id !== dragging);
+    const visible = all.filter(task => shownTasks.includes(task));
+    if (visible[index]) return all.indexOf(visible[index]);
+    return visible.length ? all.indexOf(visible[visible.length - 1]) + 1 : 0;
+  }
+
   function onDrop(event: DragEvent<HTMLElement>) {
     if (movingColumn !== null) { event.preventDefault(); return; }
     if (dragging === null) return;
     event.preventDefault();
-    if (spot) move(dragging, spot.columnId, spot.index);
+    if (spot) move(dragging, spot.columnId, fullIndex(spot.columnId, spot.index));
     setDragging(null);
     setSpot(null);
   }
@@ -335,7 +376,8 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
               <div className="tk-board-title">
                 <i style={{ background: project.colour }} aria-hidden="true" />
                 <h2>{project.name}</h2>
-                <span className="tk-quiet">{openCount} open · {tasks.length - openCount} done</span>
+                <span className="tk-quiet">{openCount} open · {shownTasks.length - openCount} done</span>
+                <PersonFilter tasks={tasks} doneIds={doneIds} people={people} person={person} onChange={choosePerson} />
               </div>
               <div className="tk-board-actions">
                 <button type="button" className="tk-new-task" onClick={() => openAdd(columns[0]?.id ?? 0)} disabled={!columns.length}><AdminIcon name="plus" /> New task</button>
@@ -346,7 +388,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
 
             <div className="tk-board" style={{ '--project': project.colour } as React.CSSProperties}>
               {columns.map((column, columnIndex) => {
-                const cards = tasks.filter(task => task.column_id === column.id);
+                const cards = shownTasks.filter(task => task.column_id === column.id);
                 const visible = cards.filter(task => task.id !== dragging);
                 const left = columns[columnIndex - 1];
                 const right = columns[columnIndex + 1];
@@ -463,6 +505,17 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
           </div>
         )}
       </section>
+
+      {project && (
+        <VoiceNotes
+          projects={projects}
+          project={project}
+          people={people}
+          aiReady={aiReady}
+          voiceReady={voiceReady}
+          onAdded={message => { setNotice(message); window.setTimeout(() => setNotice(null), 6000); router.refresh(); }}
+        />
+      )}
 
       <Modal open={Boolean(detail)} onClose={() => setDetailId(null)} labelledBy="detail-title" className="tk-modal-wide">
         {detail && project && (

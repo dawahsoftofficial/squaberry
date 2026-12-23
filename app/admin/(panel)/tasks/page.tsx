@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import TasksApp from './TasksApp';
 import { requireAdmin } from '@/lib/auth';
 import { listTeamUsers } from '@/lib/data';
+import { taskAiReady } from '@/lib/task-ai';
+import { transcribeReady } from '@/lib/task-voice';
 import { ensureColumns, listTaskColumns, listTaskProjects, listTasks, type Task, type TaskColumn, type TaskProject } from '@/lib/tasks';
 
 export const metadata: Metadata = { title: 'Tasks' };
@@ -46,7 +48,7 @@ export default async function TasksPage({ searchParams }: Props) {
       {params.done === 'project_deleted' && <p className="admin-flash" role="status">Project deleted, with its tasks and their files.</p>}
       {params.error === 'confirm' && <p className="admin-flash is-error" role="alert">Tick the box to confirm before deleting the project.</p>}
       {params.error === 'name' && <p className="admin-flash is-error" role="alert">Give the project a name.</p>}
-      <TasksApp key={project?.id ?? 0} projects={projects} project={project} initialColumns={columns} initialTasks={tasks} people={[...new Set(people)]} />
+      <TasksApp key={project?.id ?? 0} projects={projects} project={project} initialColumns={columns} initialTasks={tasks} people={[...new Set(people)]} aiReady={taskAiReady()} voiceReady={transcribeReady()} />
     </>
   );
 }

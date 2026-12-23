@@ -27,13 +27,15 @@ const contentSecurityPolicy = [
   ...(dev ? [] : ['upgrade-insecure-requests']),
 ].join('; ');
 
+const permissionsPolicy = (microphone: string) => `camera=(), microphone=${microphone}, geolocation=(), payment=(), usb=(), browsing-topics=()`;
+
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: contentSecurityPolicy },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
+  { key: 'Permissions-Policy', value: permissionsPolicy('()') },
   ...(dev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }]),
 ];
 
@@ -62,7 +64,8 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
-      { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      // The admin may use the microphone (voice notes on the Tasks page); the public site may not.
+      { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
       // Media normally comes from Spaces; these cover the local copies and the icons the site serves itself.
       ...['/assets/:path*', '/og/:path*', '/icon-:size.png'].map(source => ({
         source,
