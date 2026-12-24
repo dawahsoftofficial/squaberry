@@ -53,7 +53,8 @@ export async function renameTaskProject(id: number, name: string, colour: string
 }
 
 export async function reorderTaskProjects(ids: number[]): Promise<void> {
-  for (const [index, id] of ids.entries()) await db().execute('UPDATE task_projects SET sort_order = ? WHERE id = ?', [index + 1, id]);
+  // One statement, so the new order is saved before anyone can reload the page.
+  if (ids.length) await db().query('UPDATE task_projects SET sort_order = FIELD(id, ?) WHERE id IN (?)', [ids, ids]);
 }
 
 /** Deletes a project (columns, tasks, comments and attachment rows cascade). Returns the attachments' object keys. */
@@ -158,6 +159,30 @@ export async function listTasks(projectId: number): Promise<Task[]> {
     [projectId],
   );
   return rows.map(row => ({ ...row, comment_count: Number(row.comment_count), attachment_count: Number(row.attachment_count) }));
+}
+
+export type OpenTask = { id: number; project_id: number; title: string; notes: string | null; column_name: string; assignee: string | null; due_date: string | null; created_at: string };
+
+/** Every unfinished task on every board, soonest due first (the AI manager's view of the work). */
+export async function listOpenTasks(limit = 300): Promise<OpenTask[]> {
+  const [rows] = await db().query<Row<OpenTask>[]>(
+    `SELECT t.id, t.project_id, t.title, LEFT(t.notes, 240) AS notes, c.name AS column_name, t.assignee,
+       DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date, DATE_FORMAT(t.created_at, '%Y-%m-%d') AS created_at
+     FROM tasks t JOIN task_columns c ON c.id = t.column_id
+     WHERE c.is_done = 0 ORDER BY t.due_date IS NULL, t.due_date, t.id LIMIT ?`,
+    [limit],
+  );
+  return rows;
+}
+
+export type Workload = { project_id: number; assignee: string; tasks: number };
+
+/** How many tasks each person has had on each project, finished ones included: who usually works on what. */
+export async function listWorkload(): Promise<Workload[]> {
+  const [rows] = await db().query<Row<Workload>[]>(
+    'SELECT project_id, assignee, COUNT(*) AS tasks FROM tasks WHERE assignee IS NOT NULL GROUP BY project_id, assignee ORDER BY project_id, tasks DESC, assignee',
+  );
+  return rows.map(row => ({ ...row, tasks: Number(row.tasks) }));
 }
 
 export async function getTaskProjectId(taskId: number): Promise<number | null> {

@@ -15,11 +15,11 @@ import {
   updateTaskAction,
 } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
+import AiManager from './AiManager';
 import AddTask, { type TaskDraft } from './AddTask';
 import ProjectSidebar, { ColourPicker } from './ProjectSidebar';
 import TaskCard from './TaskCard';
 import TaskDetail from './TaskDetail';
-import VoiceNotes from './VoiceNotes';
 import { Modal, uploadTaskFile, useMenu, fileProblem, namedFile, usePreventFileNavigation } from './task-ui';
 import type { Task, TaskColumn, TaskProject } from '@/lib/tasks';
 
@@ -27,7 +27,7 @@ import type { Task, TaskColumn, TaskProject } from '@/lib/tasks';
 // keeps its own copy of columns and cards so every change shows at once; the server's copy replaces it
 // whenever the page data refreshes and nothing is still saving.
 
-type Props = { projects: TaskProject[]; project: TaskProject | null; initialColumns: TaskColumn[]; initialTasks: Task[]; people: string[]; aiReady: boolean; voiceReady: boolean };
+type Props = { projects: TaskProject[]; project: TaskProject | null; initialColumns: TaskColumn[]; initialTasks: Task[]; people: string[]; me: string; openTaskId: number | null; aiReady: boolean; voiceReady: boolean };
 // The person filter lasts while the tab is open, so it carries over from project to project.
 const PERSON_KEY = 'sq-tasks-person';
 const NOBODY = '';
@@ -122,7 +122,7 @@ function ColumnMenu({ column, columns, onRename, onToggleDone, onDelete, onMove 
   );
 }
 
-export default function TasksApp({ projects, project, initialColumns, initialTasks, people, aiReady, voiceReady }: Props) {
+export default function TasksApp({ projects, project, initialColumns, initialTasks, people, me, openTaskId, aiReady, voiceReady }: Props) {
   const router = useRouter();
   usePreventFileNavigation();
   const [columns, setColumns] = useState(initialColumns);
@@ -130,7 +130,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   const [saving, startTransition] = useTransition();
   const [dragging, setDragging] = useState<number | null>(null);
   const [spot, setSpot] = useState<DropSpot>(null);
-  const [detailId, setDetailId] = useState<number | null>(null);
+  const [detailId, setDetailId] = useState<number | null>(openTaskId);
   const [addOpen, setAddOpen] = useState(false);
   const [draft, setDraft] = useState<TaskDraft>({ columnId: initialColumns[0]?.id ?? 0, title: '', notes: '', assignee: '', due: '', files: [] });
   const [person, setPerson] = useState<string | null>(null);
@@ -447,6 +447,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                         <TaskCard
                           key={task.id}
                           task={task}
+                          projectName={project.name}
                           done={Boolean(column.is_done)}
                           people={people}
                           dragging={task.id === dragging}
@@ -507,13 +508,16 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
       </section>
 
       {project && (
-        <VoiceNotes
+        <AiManager
           projects={projects}
           project={project}
           people={people}
+          me={me}
           aiReady={aiReady}
           voiceReady={voiceReady}
-          onAdded={message => { setNotice(message); window.setTimeout(() => setNotice(null), 6000); router.refresh(); }}
+          onAdded={message => { setNotice(message); window.setTimeout(() => setNotice(null), 8000); router.refresh(); }}
+          onOpenTask={setDetailId}
+          onAssign={(id, name) => save(id, { assignee: name })}
         />
       )}
 

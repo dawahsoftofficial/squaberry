@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import AdminIcon from '../AdminIcon';
+import CopyPrompt from './CopyPrompt';
 import { AutoTextarea, dueLabel, initials, Linkify, useFileDrag, useMenu } from './task-ui';
 import type { Task } from '@/lib/tasks';
 
@@ -11,6 +12,7 @@ import type { Task } from '@/lib/tasks';
 
 type Props = {
   task: Task;
+  projectName: string;
   done: boolean;
   people: string[];
   dragging: boolean;
@@ -168,6 +170,7 @@ export default function TaskCard(props: Props) {
         {task.attachment_count > 0 && <span className="tk-count-chip" title={`${task.attachment_count} attachments`}><AdminIcon name="paperclip" />{task.attachment_count}</span>}
         {!task.notes && !saving && editing !== 'notes' && <button type="button" className="tk-add-notes" onClick={() => start('notes')}>+ Description</button>}
         <span className="tk-foot-space" />
+        {!saving && <CopyPrompt task={task} projectName={props.projectName} />}
         {!saving && <Assign task={task} people={people} onSave={onSave} />}
         {!saving && <button type="button" className="tk-icon-button" aria-label={`Open “${task.title}”`} title="Open" onClick={onOpen}><AdminIcon name="open" /></button>}
       </div>

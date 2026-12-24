@@ -1,4 +1,4 @@
-import { Bell, BriefcaseBusiness, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CloudUpload, Download, ExternalLink, FileText, GripVertical, Inbox, KanbanSquare, ListChecks, LogOut, Maximize2, MessageSquare, Mic, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, Presentation, Settings2, Sparkles, Square, Trash2, User, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { Bell, BriefcaseBusiness, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCopy, CloudUpload, Download, ExternalLink, FileText, GripVertical, ImagePlus, Inbox, KanbanSquare, ListChecks, LogOut, Maximize2, MessageSquare, Mic, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Paperclip, Plus, Presentation, Settings2, Sparkles, Square, Trash2, User, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
 
 // Admin icons, also from Lucide.
 const icons = {
@@ -36,6 +36,8 @@ const icons = {
   mic: Mic,
   stop: Square,
   sparkles: Sparkles,
+  picture: ImagePlus,
+  copyPrompt: ClipboardCopy,
 } satisfies Record<string, LucideIcon>;
 
 export type AdminIconName = keyof typeof icons;

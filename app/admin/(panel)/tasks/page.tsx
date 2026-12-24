@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import TasksApp from './TasksApp';
-import { requireAdmin } from '@/lib/auth';
+import { actorName, requireAdmin } from '@/lib/auth';
 import { listTeamUsers } from '@/lib/data';
 import { taskAiReady } from '@/lib/task-ai';
 import { transcribeReady } from '@/lib/task-voice';
@@ -8,10 +8,10 @@ import { ensureColumns, listTaskColumns, listTaskProjects, listTasks, type Task,
 
 export const metadata: Metadata = { title: 'Tasks' };
 
-type Props = { searchParams: Promise<{ project?: string; done?: string; error?: string }> };
+type Props = { searchParams: Promise<{ project?: string; task?: string; done?: string; error?: string }> };
 
 export default async function TasksPage({ searchParams }: Props) {
-  await requireAdmin('tasks');
+  const access = await requireAdmin('tasks');
   const params = await searchParams;
   let projects: TaskProject[] = [];
   let columns: TaskColumn[] = [];
@@ -48,7 +48,7 @@ export default async function TasksPage({ searchParams }: Props) {
       {params.done === 'project_deleted' && <p className="admin-flash" role="status">Project deleted, with its tasks and their files.</p>}
       {params.error === 'confirm' && <p className="admin-flash is-error" role="alert">Tick the box to confirm before deleting the project.</p>}
       {params.error === 'name' && <p className="admin-flash is-error" role="alert">Give the project a name.</p>}
-      <TasksApp key={project?.id ?? 0} projects={projects} project={project} initialColumns={columns} initialTasks={tasks} people={[...new Set(people)]} aiReady={taskAiReady()} voiceReady={transcribeReady()} />
+      <TasksApp key={project?.id ?? 0} projects={projects} project={project} initialColumns={columns} initialTasks={tasks} people={[...new Set(people)]} me={await actorName(access)} openTaskId={tasks.some(task => String(task.id) === params.task) ? Number(params.task) : null} aiReady={taskAiReady()} voiceReady={transcribeReady()} />
     </>
   );
 }

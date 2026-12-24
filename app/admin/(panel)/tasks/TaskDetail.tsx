@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { addCommentAction, deleteCommentAction, getTaskDetailAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
 import Attachments, { DropZone, UploadList, useUploads } from './Attachments';
+import CopyPrompt from './CopyPrompt';
 import { AutoTextarea, initials, Linkify, timeAgo, useFileDrag } from './task-ui';
 import type { Task, TaskAttachment, TaskColumn, TaskComment } from '@/lib/tasks';
 
@@ -201,6 +202,7 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
             <input id="detail-due" type="date" value={task.due_date ?? ''} onChange={event => onSave({ due: event.target.value || null })} />
           </div>
           {task.created_by && <p className="tk-quiet">Added by {task.created_by}{task.created_at ? `, ${timeAgo(task.created_at)}` : ''}</p>}
+          <CopyPrompt task={task} projectName={projectName} labelled />
           <button
             type="button"
             className={`admin-button is-small is-danger tk-delete${confirmDelete ? ' is-confirm' : ''}`}
