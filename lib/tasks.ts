@@ -161,18 +161,20 @@ export async function listTasks(projectId: number): Promise<Task[]> {
   return rows.map(row => ({ ...row, comment_count: Number(row.comment_count), attachment_count: Number(row.attachment_count) }));
 }
 
-export type OpenTask = { id: number; project_id: number; title: string; notes: string | null; column_name: string; assignee: string | null; due_date: string | null; created_at: string };
+export type OpenTask = { id: number; project_id: number; title: string; notes: string | null; column_name: string; assignee: string | null; due_date: string | null; created_at: string; started: boolean; idle_days: number };
 
 /** Every unfinished task on every board, soonest due first (the AI manager's view of the work). */
 export async function listOpenTasks(limit = 300): Promise<OpenTask[]> {
   const [rows] = await db().query<Row<OpenTask>[]>(
     `SELECT t.id, t.project_id, t.title, LEFT(t.notes, 240) AS notes, c.name AS column_name, t.assignee,
-       DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date, DATE_FORMAT(t.created_at, '%Y-%m-%d') AS created_at
+       DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date, DATE_FORMAT(t.created_at, '%Y-%m-%d') AS created_at,
+       c.sort_order > (SELECT MIN(f.sort_order) FROM task_columns f WHERE f.project_id = t.project_id) AS started,
+       DATEDIFF(CURRENT_TIMESTAMP, t.updated_at) AS idle_days
      FROM tasks t JOIN task_columns c ON c.id = t.column_id
      WHERE c.is_done = 0 ORDER BY t.due_date IS NULL, t.due_date, t.id LIMIT ?`,
     [limit],
   );
-  return rows;
+  return rows.map(row => ({ ...row, started: Boolean(Number(row.started)), idle_days: Number(row.idle_days) }));
 }
 
 export type Workload = { project_id: number; assignee: string; tasks: number };

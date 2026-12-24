@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { addSuggestedTasksAction, correctSpeechAction } from '../../ai-manager-actions';
 import AdminIcon from '../AdminIcon';
+import { onQuestion, takeQuestion } from './ask-manager';
 import { pictureAccept, shrinkPictures, sortPictures, type Picture } from './pictures';
 import { AutoTextarea, dueLabel, Modal, uploadTaskFile, useFileDrag } from './task-ui';
 import { useDictation } from './useDictation';
@@ -26,6 +27,7 @@ type Props = {
   onAdded: (message: string) => void;
   onOpenTask: (id: number) => void;
   onAssign: (id: number, name: string) => void;
+  onSetDue: (id: number, due: string) => void;
 };
 type Draft = SuggestedTask & { key: number };
 /** `sent` is what Claude is told was said, when that's more than what's on screen. */
@@ -33,7 +35,7 @@ type Turn = { who: 'me' | 'manager'; text: string; sent?: string; next?: NextTas
 
 const LANGUAGE_KEY = 'sq-voice-language';
 const MAX_TURNS = 12;
-const starters = ['What should I work on?', 'What’s overdue or due soon?', 'Which tasks has nobody taken?'];
+const starters = ['What should I work on?', 'What’s overdue or due soon?', 'Which tasks has nobody taken?', 'Review the board', 'Suggest due dates'];
 const languages = [
   { code: 'en-PK', label: 'English (Pakistan)' },
   { code: 'en-GB', label: 'English (UK)' },
@@ -45,7 +47,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 
 const firstName = (name: string) => name.split(/\s+/)[0];
 
-export default function AiManager({ projects, project, people, me, aiReady, voiceReady, onAdded, onOpenTask, onAssign }: Props) {
+export default function AiManager({ projects, project, people, me, aiReady, voiceReady, onAdded, onOpenTask, onAssign, onSetDue }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -203,6 +205,19 @@ export default function AiManager({ projects, project, people, me, aiReady, voic
     setBusy(null);
   }
 
+  // A question handed over by a reminder, on this page or from another one.
+  useEffect(() => {
+    const answer = () => {
+      const question = takeQuestion();
+      if (!question) return;
+      setOpen(true);
+      setChecking(false);
+      void send(question);
+    };
+    answer();
+    return onQuestion(answer);
+  });
+
   function startAgain() {
     setTurns([]);
     setDrafts([]);
@@ -212,9 +227,14 @@ export default function AiManager({ projects, project, people, me, aiReady, voic
     clearPictures();
   }
 
+  const updateShown = (id: number, fields: Partial<NextTask>) => setTurns(current => current.map(turn => (turn.next ? { ...turn, next: turn.next.map(item => (item.id === id ? { ...item, ...fields } : item)) } : turn)));
   function assign(task: NextTask) {
     onAssign(task.id, task.suggested);
-    setTurns(current => current.map(turn => (turn.next ? { ...turn, next: turn.next.map(item => (item.id === task.id ? { ...item, assignee: task.suggested, suggested: '' } : item)) } : turn)));
+    updateShown(task.id, { assignee: task.suggested, suggested: '' });
+  }
+  function setDue(task: NextTask) {
+    onSetDue(task.id, task.suggestedDue);
+    updateShown(task.id, { due: task.suggestedDue, suggestedDue: '' });
   }
 
   // --- Checking and adding the drafts --------------------------------------------------------------
@@ -344,6 +364,7 @@ export default function AiManager({ projects, project, people, me, aiReady, voic
                                   <span>{[task.project, task.assignee || 'Nobody yet', due && `due ${due.text.toLowerCase()}`.replace('due overdue', 'overdue'), task.why].filter(Boolean).join(' · ')}</span>
                                 </button>
                                 {task.suggested && <button type="button" className="tk-next-assign" title={`Assign to ${task.suggested}`} onClick={() => assign(task)}>Assign to {firstName(task.suggested)}</button>}
+                                {task.suggestedDue && <button type="button" className="tk-next-assign" onClick={() => setDue(task)}>Due {dueLabel(task.suggestedDue).text.replace(/^To/, 'to')}</button>}
                               </li>
                             );
                           })}

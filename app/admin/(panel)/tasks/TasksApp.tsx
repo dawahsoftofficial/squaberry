@@ -16,6 +16,7 @@ import {
 } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
 import AiManager from './AiManager';
+import { onOpenTask } from './ask-manager';
 import AddTask, { type TaskDraft } from './AddTask';
 import ProjectSidebar, { ColourPicker } from './ProjectSidebar';
 import TaskCard from './TaskCard';
@@ -178,6 +179,18 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
     setColumns(initialColumns);
   }, [initialTasks, initialColumns, saving]);
 
+  // A reminder about a card on this board opens it here; from anywhere else, the link's ?task= does.
+  useEffect(() => onOpenTask(id => {
+    if (!tasks.some(task => task.id === id)) return false;
+    setDetailId(id);
+    return true;
+  }), [tasks]);
+  // Closing the card tidies the address, so a refresh doesn't open it again.
+  function closeDetail() {
+    setDetailId(null);
+    if (project && new URLSearchParams(window.location.search).has('task')) window.history.replaceState(null, '', `/admin/tasks?project=${project.id}`);
+  }
+
   const run = (work: () => Promise<unknown>) => startTransition(async () => { await work(); });
   const detail = tasks.find(task => task.id === detailId) ?? null;
   const doneIds = new Set(columns.filter(column => column.is_done).map(column => column.id));
@@ -205,7 +218,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   }
 
   function remove(id: number) {
-    setDetailId(null);
+    closeDetail();
     setTasks(current => current.filter(task => task.id !== id));
     run(() => deleteTaskAction(id));
   }
@@ -518,10 +531,11 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
           onAdded={message => { setNotice(message); window.setTimeout(() => setNotice(null), 8000); router.refresh(); }}
           onOpenTask={setDetailId}
           onAssign={(id, name) => save(id, { assignee: name })}
+          onSetDue={(id, due) => save(id, { due })}
         />
       )}
 
-      <Modal open={Boolean(detail)} onClose={() => setDetailId(null)} labelledBy="detail-title" className="tk-modal-wide">
+      <Modal open={Boolean(detail)} onClose={closeDetail} labelledBy="detail-title" className="tk-modal-wide">
         {detail && project && (
           <TaskDetail
             key={detail.id}
@@ -533,7 +547,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
             onMove={columnId => move(detail.id, columnId, 0)}
             onDelete={() => remove(detail.id)}
             onCounts={counts => patch(detail.id, counts)}
-            onClose={() => setDetailId(null)}
+            onClose={closeDetail}
           />
         )}
       </Modal>

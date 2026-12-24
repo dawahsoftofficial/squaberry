@@ -15,7 +15,9 @@ import {
   deleteTaskColumn,
   deleteTaskComment,
   deleteTaskProject,
+  getTaskProjectId,
   listTaskAttachments,
+  listTaskColumns,
   listTaskComments,
   moveTask,
   renameTaskProject,
@@ -134,6 +136,16 @@ export async function createTaskAction(input: NewTask): Promise<number | null> {
   });
   refresh();
   return id;
+}
+
+/** Moves a task to its project's first column that counts as done. */
+export async function finishTaskAction(id: number): Promise<void> {
+  await requireAdmin('tasks');
+  const projectId = isId(id) ? await getTaskProjectId(id) : null;
+  const done = projectId ? (await listTaskColumns(projectId)).find(column => column.is_done) : null;
+  if (!done) throw new Error('This project has no column for finished work.');
+  await moveTask(id, done.id, 0);
+  refresh();
 }
 
 export async function updateTaskAction(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; due?: string | null }): Promise<void> {

@@ -6,8 +6,9 @@ import '../admin.css';
 import '../onboarding.css';
 import '../tasks.css';
 import { AdminHeader, AdminSidebar } from './AdminNavigation';
+import TaskNudge from './TaskNudge';
 import { ADMIN_NAV_COOKIE } from '@/lib/admin-prefs';
-import { getAdminAccess, openSections } from '@/lib/auth';
+import { actorName, getAdminAccess, openSections } from '@/lib/auth';
 import { countEnquiries } from '@/lib/data';
 import { countClients } from '@/lib/onboarding';
 import { products } from '@/lib/products';
@@ -38,6 +39,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminHeader newEnquiries={sections.includes('enquiries') ? counts?.new ?? null : null} who={who} />
       <AdminSidebar clientProducts={clientProducts} sections={sections} collapsed={collapsed} />
       <main id="main" className="admin-main">{children}</main>
+      {sections.includes('tasks') && <TaskNudge me={await actorName(access)} />}
     </div>
   );
 }

@@ -12,7 +12,7 @@ const MODEL = 'claude-opus-5-6';
 /** A drafted task. `suggested` is who the manager would give it to; `pictures` are places in the list of pictures sent. */
 export type SuggestedTask = { title: string; notes: string; projectId: number; assignee: string; due: string; suggested: string; pictures: number[] };
 /** A task already on a board that's worth doing next, and who could take it if nobody has. */
-export type NextTask = { id: number; title: string; projectId: number; project: string; assignee: string; due: string; why: string; suggested: string };
+export type NextTask = { id: number; title: string; projectId: number; project: string; assignee: string; due: string; why: string; suggested: string; suggestedDue: string };
 export type ManagerReply = { reply: string; next: NextTask[]; tasks: SuggestedTask[] };
 export type ManagerTurn = { role: 'user' | 'assistant'; text: string };
 export type ManagerPicture = { type: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif'; data: string };
@@ -38,8 +38,9 @@ const format = betaJSONSchemaOutputFormat({
           task_id: { type: 'integer', description: 'The id of a task from open_tasks' },
           why: { type: 'string', description: 'Why this one, in up to 10 words' },
           suggested_assignee: { type: 'string', description: person },
+          suggested_due_date: { type: 'string', description: 'YYYY-MM-DD, or an empty string' },
         },
-        required: ['task_id', 'why', 'suggested_assignee'],
+        required: ['task_id', 'why', 'suggested_assignee', 'suggested_due_date'],
         additionalProperties: false,
       },
     },
@@ -76,6 +77,14 @@ What to work on (start_with)
 - If that person has nothing assigned, say so and pick tasks nobody has yet, first from the projects they usually work on. "Admin" is a shared login, so when Admin has nothing assigned, also ask whose tasks to look at.
 - For any other question about the board, answer it in the reply from the facts and list the tasks it is about.
 - suggested_assignee: who should take the task when they ask to assign it, or when nobody has it and usually_works_on shows a clear person for its project. Otherwise empty. You can't assign it yourself: they press a button under your reply, so ask, e.g. "Should I assign this to Hassan?"
+- suggested_due_date: a realistic date for the task, only when they ask you to suggest or set dates, or to review the board, and it has no date or is overdue. Otherwise empty. They press a button to set it.
+
+Suggesting due dates
+- When they ask for due dates, put up to 15 tasks with no date in start_with, most important first, each with a suggested_due_date. Judge the size from its title and details, put work already started first, use weekdays only, and spread one person's tasks out instead of stacking them on a day. "why" gives the reason for the date.
+
+Reviewing the board
+- When they ask you to review or check the board, look through every open task so they don't have to, and put up to 8 that need a decision in start_with, most pressing first: overdue, stuck (started, with no change for 5 days or more), nobody on it, too vague to start, or the same work twice. "why" says what is wrong and the next step.
+- In the reply, say how the board stands and the one or two things to settle first.
 
 New work (new_tasks)
 - Make one task for each separate piece of work. Keep steps of the same job together in one task's description.
@@ -161,7 +170,7 @@ export async function askManager(said: string, pictures: ManagerPicture[], histo
     })),
     people: context.people,
     other_names: context.names,
-    open_tasks: context.open.map(task => ({ id: task.id, project_id: task.project_id, title: task.title, details: task.notes ?? '', column: task.column_name, assignee: task.assignee ?? '', due: task.due_date ?? '', added: task.created_at })),
+    open_tasks: context.open.map(task => ({ id: task.id, project_id: task.project_id, title: task.title, details: task.notes ?? '', column: task.column_name, assignee: task.assignee ?? '', due: task.due_date ?? '', added: task.created_at, started: task.started, days_since_change: task.idle_days })),
   };
 
   let reply;
@@ -208,13 +217,14 @@ export async function askManager(said: string, pictures: ManagerPicture[], histo
   const projects = new Map(context.projects.map(project => [project.id, project.name]));
   const open = new Map(context.open.map(task => [task.id, task]));
   const known = (name: string) => (context.people.includes(name) ? name : '');
-  const next = [...new Map(answer.start_with.map(item => [item.task_id, item])).values()].slice(0, 8).flatMap(item => {
+  const next = [...new Map(answer.start_with.map(item => [item.task_id, item])).values()].slice(0, 15).flatMap(item => {
     const task = open.get(item.task_id);
     if (!task) return [];
     const suggested = known(item.suggested_assignee);
     return [{
       id: task.id, title: task.title, projectId: task.project_id, project: projects.get(task.project_id) ?? '', assignee: task.assignee ?? '', due: task.due_date ?? '',
       why: item.why.trim().slice(0, 160), suggested: suggested === task.assignee ? '' : suggested,
+      suggestedDue: /^\d{4}-\d{2}-\d{2}$/.test(item.suggested_due_date) && item.suggested_due_date >= iso && item.suggested_due_date !== task.due_date ? item.suggested_due_date : '',
     }];
   });
   const tasks = answer.new_tasks
