@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { actorName, requireAdmin } from '@/lib/auth';
 import { deletePrivateObject } from '@/lib/spaces';
-import { projectColours } from '@/lib/task-meta';
+import { projectColours, shareModes, type ShareMode } from '@/lib/task-meta';
+import { newLinkToken } from '@/lib/task-links';
 import {
   addTaskComment,
   createTask,
@@ -20,9 +21,12 @@ import {
   listTaskColumns,
   listTaskComments,
   moveTask,
+  moveTaskToProject,
   renameTaskProject,
   reorderTaskColumns,
   reorderTaskProjects,
+  replaceProjectToken,
+  setProjectShare,
   updateTask,
   updateTaskColumn,
   type TaskAttachment,
@@ -82,6 +86,25 @@ export async function reorderProjectsAction(ids: number[]): Promise<void> {
   if (!Array.isArray(ids) || !ids.every(isId) || ids.length > 500) return;
   await reorderTaskProjects(ids);
   refresh();
+}
+
+/** Sets who can open the project's client link, and returns the link's token. */
+export async function setProjectShareAction(id: number, mode: ShareMode): Promise<string | null> {
+  await requireAdmin('tasks');
+  if (!isId(id) || !shareModes.includes(mode)) return null;
+  const token = await setProjectShare(id, mode, newLinkToken());
+  refresh();
+  return token;
+}
+
+/** Replaces the client link, so the old one stops working. */
+export async function replaceProjectLinkAction(id: number): Promise<string | null> {
+  await requireAdmin('tasks');
+  if (!isId(id)) return null;
+  const token = newLinkToken();
+  await replaceProjectToken(id, token);
+  refresh();
+  return token;
 }
 
 // --- Columns -------------------------------------------------------------------------------------
@@ -168,6 +191,14 @@ export async function moveTaskAction(id: number, columnId: number, index: number
   refresh();
 }
 
+export async function moveTaskToProjectAction(id: number, projectId: number): Promise<boolean> {
+  await requireAdmin('tasks');
+  if (!isId(id) || !isId(projectId)) return false;
+  const moved = await moveTaskToProject(id, projectId);
+  refresh();
+  return moved;
+}
+
 export async function deleteTaskAction(id: number): Promise<void> {
   await requireAdmin('tasks');
   if (!isId(id)) return;
@@ -184,11 +215,11 @@ export async function getTaskDetailAction(id: number): Promise<{ comments: TaskC
   return { comments, attachments };
 }
 
-export async function addCommentAction(taskId: number, body: string): Promise<TaskComment | null> {
+export async function addCommentAction(taskId: number, body: string, forClient = false): Promise<TaskComment | null> {
   const access = await requireAdmin('tasks');
   const clean = longText(body, 4000);
   if (!isId(taskId) || !clean) return null;
-  const comment = await addTaskComment(taskId, await actorName(access), clean);
+  const comment = await addTaskComment(taskId, await actorName(access), clean, forClient === true);
   refresh();
   return comment;
 }

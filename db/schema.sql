@@ -299,11 +299,16 @@ CREATE TABLE IF NOT EXISTS activity_log (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Task manager (/admin/tasks): projects, each a board of To do / In progress / Done cards.
+-- share_mode and share_token run the client link (/project/<token>): private, view or edit. The one
+-- is_inbox project ("No project") holds tasks that don't belong to a project yet.
 CREATE TABLE IF NOT EXISTS task_projects (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(80) NOT NULL,
   colour CHAR(7) NOT NULL DEFAULT '#b3a8ff',
   sort_order INT NOT NULL DEFAULT 0,
+  is_inbox TINYINT(1) NOT NULL DEFAULT 0,
+  share_mode ENUM('private', 'view', 'edit') NOT NULL DEFAULT 'private',
+  share_token VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -343,9 +348,20 @@ CREATE TABLE IF NOT EXISTS task_comments (
   task_id INT UNSIGNED NOT NULL,
   author VARCHAR(80) NOT NULL,
   body TEXT NOT NULL,
+  for_client TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_task_comments_task (task_id, created_at),
   CONSTRAINT fk_task_comments_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Personal "speak a task" links (/speak/<token>), one per team login (user_id 0 is the site admin).
+-- A link can only add tasks; it stops working when the login is switched off or the link is replaced.
+CREATE TABLE IF NOT EXISTS task_speak_links (
+  user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  token VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at TIMESTAMP NULL,
+  UNIQUE KEY uniq_task_speak_token (token)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Voice notes on the Tasks page: the text of what was said, kept so it can be turned into tasks.

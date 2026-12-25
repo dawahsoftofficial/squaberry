@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import AdminIcon from '../AdminIcon';
 import CopyPrompt from './CopyPrompt';
 import { AutoTextarea, dueLabel, initials, Linkify, useFileDrag, useMenu } from './task-ui';
+import { isClientName } from '@/lib/task-meta';
 import type { Task } from '@/lib/tasks';
 
 // One card. Click the title or description to edit it right there; click anywhere else on the card
@@ -166,6 +167,7 @@ export default function TaskCard(props: Props) {
 
       <div className="tk-card-foot">
         {due && <span className={`tk-due ${done ? '' : due.tone}`}>{due.text}</span>}
+        {isClientName(task.created_by) && <span className="tk-client-tag" title={`Added by ${task.created_by}`}>From client</span>}
         {task.comment_count > 0 && <span className="tk-count-chip" title={`${task.comment_count} comments`}><AdminIcon name="comment" />{task.comment_count}</span>}
         {task.attachment_count > 0 && <span className="tk-count-chip" title={`${task.attachment_count} attachments`}><AdminIcon name="paperclip" />{task.attachment_count}</span>}
         {!task.notes && !saving && editing !== 'notes' && <button type="button" className="tk-add-notes" onClick={() => start('notes')}>+ Description</button>}

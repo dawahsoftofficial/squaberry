@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SpeakLink } from './LinkTools';
 import TasksApp from './TasksApp';
 import { actorName, requireAdmin } from '@/lib/auth';
 import { listTeamUsers } from '@/lib/data';
@@ -43,6 +44,7 @@ export default async function TasksPage({ searchParams }: Props) {
           <p className="mono">Daily work, by project</p>
           <h1>Tasks</h1>
         </div>
+        <SpeakLink />
       </div>
       {failed && <p className="admin-flash is-error" role="alert">The database couldn’t be reached. Check the DB_* settings and try again.</p>}
       {params.done === 'project_deleted' && <p className="admin-flash" role="status">Project deleted, with its tasks and their files.</p>}

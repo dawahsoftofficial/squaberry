@@ -8,7 +8,7 @@ import { onQuestion, takeQuestion } from './ask-manager';
 import { pictureAccept, shrinkPictures, sortPictures, type Picture } from './pictures';
 import { AutoTextarea, dueLabel, Modal, uploadTaskFile, useFileDrag } from './task-ui';
 import { useDictation } from './useDictation';
-import { useRecorder } from './useRecorder';
+import { sendForText, useRecorder } from './useRecorder';
 import { MAX_MANAGER_PICTURES, MAX_NOTE_LENGTH } from '@/lib/task-meta';
 import type { ManagerReply, ManagerTurn, NextTask, SuggestedTask } from '@/lib/task-ai';
 import type { TaskProject } from '@/lib/tasks';
@@ -72,7 +72,7 @@ export default function AiManager({ projects, project, people, me, aiReady, voic
   };
   // A proper transcription model when it's set up, otherwise the browser's own recogniser.
   const dictation = useDictation(hear);
-  const recorder = useRecorder(project.id, (words, checked) => { hear(words); if (checked) take.current = null; });
+  const recorder = useRecorder(sendForText(project.id, (words, checked) => { hear(words); if (checked) take.current = null; }));
   const speech = voiceReady
     ? { ...recorder, interim: '' }
     : { ...dictation, transcribing: false, canRetry: false, retry: () => undefined, level: undefined };

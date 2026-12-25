@@ -55,6 +55,14 @@ const addedColumns = {
   tasks: [
     ['column_id', 'INT UNSIGNED NULL AFTER status'],
   ],
+  task_projects: [
+    ['is_inbox', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER sort_order'],
+    ['share_mode', "ENUM('private', 'view', 'edit') NOT NULL DEFAULT 'private' AFTER is_inbox"],
+    ['share_token', 'VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL AFTER share_mode'],
+  ],
+  task_comments: [
+    ['for_client', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER body'],
+  ],
   portfolio_items: [
     ['slug', 'VARCHAR(140) NULL AFTER image_url'],
     ['intro', 'VARCHAR(600) NULL AFTER slug'],
@@ -104,6 +112,14 @@ if (!stageIndex.length) {
   await connection.query('ALTER TABLE enquiries ADD KEY idx_enquiries_stage (stage, created_at)');
   console.log('Added index on enquiries.stage');
 }
+
+// Client links are looked up by their token, and tasks without a project live on one "No project" board.
+const [shareIndex] = await connection.query("SHOW INDEX FROM task_projects WHERE Key_name = 'uniq_task_projects_share'");
+if (!shareIndex.length) await connection.query('ALTER TABLE task_projects ADD UNIQUE KEY uniq_task_projects_share (share_token)');
+const [inbox] = await connection.query(
+  "INSERT INTO task_projects (name, colour, sort_order, is_inbox) SELECT 'No project', '#ffd28a', 0, 1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM task_projects WHERE is_inbox = 1)",
+);
+if (inbox.affectedRows) console.log('Added the "No project" board');
 
 // Task boards: every project gets the three default columns once, and tasks from before columns
 // existed (or made by older code) are placed in the column matching their status.

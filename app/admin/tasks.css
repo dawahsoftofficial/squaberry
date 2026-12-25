@@ -420,3 +420,35 @@
 .tk-notes-view{min-height:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
 .tk-notes-view.is-empty{color:var(--a-muted)}
 .tk-notes-view:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
+
+/* Links that work without signing in: Share (a project's client link) and Speak a task (your own) */
+.tk-tool{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px 0 10px;border:1px solid var(--a-border-2);border-radius:11px;background:none;color:var(--fg-2);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;transition:border-color .15s,color .15s}
+.tk-tool:hover,.tk-tool[aria-expanded=true]{border-color:var(--lav);color:var(--fg)}
+.tk-tool.is-on{border-color:rgba(143,227,181,.5);color:#8fe3b5}
+.tk-tool .admin-icon{width:16px;height:16px}
+.tk-page-head{align-items:center}
+.tk-speak-link .tk-tool{min-height:42px}
+.tk-pop-text{display:grid;gap:6px}
+.tk-pop-text h2{font-size:20px}
+.tk-share{width:min(360px,calc(100vw - 32px))}
+.tk-share fieldset{display:grid;gap:4px;min-width:0;margin:0;padding:0;border:0}
+.tk-share legend{margin-bottom:8px;padding:0;color:var(--fg);font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.tk-share label{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:10px;padding:9px 10px;border:1px solid transparent;border-radius:12px;cursor:pointer}
+.tk-share label:hover{background:rgba(255,255,255,.05)}
+.tk-share label:has(:checked){border-color:var(--lav);background:#26223a}
+.tk-share label:has(:focus-visible){outline:2px solid var(--lav);outline-offset:2px}
+.tk-share input[type=radio]{width:16px;height:16px;margin:0;accent-color:var(--lav)}
+.tk-share label .admin-icon{width:17px;height:17px;color:var(--lav)}
+.tk-share label span{display:grid;gap:1px}
+.tk-share b{font-size:14.5px;font-weight:600;line-height:1.35}
+.tk-share small{color:var(--a-muted);font-size:13px;line-height:1.35}
+.tk-link{display:grid;justify-items:start;gap:8px}
+.tk-link input{width:100%;min-height:42px;padding:0 12px;border:1px solid var(--a-border-2);border-radius:11px;background:var(--a-field);color:var(--fg-2);font:inherit;font-size:13.5px;text-overflow:ellipsis}
+.tk-link-actions{display:flex;flex-wrap:wrap;gap:8px}
+.tk-link-action{display:inline-flex;align-items:center;min-height:38px;padding:0 13px;border:1px solid var(--a-border-2);border-radius:11px;color:var(--fg-2);font-size:14px;font-weight:600}
+.tk-link-action:hover{border-color:var(--lav);color:var(--fg)}
+.tk-client-tag{padding:2px 8px;border-radius:999px;background:rgba(143,227,181,.14);color:#8fe3b5;font-size:12px;font-weight:600;white-space:nowrap}
+.tk-comment-options{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.tk-comment-options label{display:inline-flex;align-items:center;gap:8px;min-height:36px;color:var(--fg-2);font-size:14px;cursor:pointer}
+.tk-comment-options input{width:17px;height:17px;margin:0;accent-color:var(--lav)}
+@media(hover:none){.tk-tool,.tk-link-action,.tk-comment-options label{min-height:44px}}

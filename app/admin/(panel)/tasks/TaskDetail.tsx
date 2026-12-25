@@ -6,30 +6,34 @@ import AdminIcon from '../AdminIcon';
 import Attachments, { DropZone, UploadList, useUploads } from './Attachments';
 import CopyPrompt from './CopyPrompt';
 import { AutoTextarea, initials, Linkify, timeAgo, useFileDrag } from './task-ui';
-import type { Task, TaskAttachment, TaskColumn, TaskComment } from '@/lib/tasks';
+import { isClientName } from '@/lib/task-meta';
+import type { Task, TaskAttachment, TaskColumn, TaskComment, TaskProject } from '@/lib/tasks';
 
 // The task popup. Everything saves as you go (title and description when you leave the field, the
 // rest at once), so closing it by clicking outside never loses anything.
 
 type Props = {
   task: Task;
-  projectName: string;
+  project: TaskProject;
+  projects: TaskProject[];
   columns: TaskColumn[];
   people: string[];
   onSave: (fields: { title?: string; notes?: string | null; assignee?: string | null; due?: string | null }) => void;
   onMove: (columnId: number) => void;
+  onMoveProject: (project: TaskProject) => void;
   onDelete: () => void;
   onCounts: (counts: { comment_count?: number; attachment_count?: number }) => void;
   onClose: () => void;
 };
 
-export default function TaskDetail({ task, projectName, columns, people, onSave, onMove, onDelete, onCounts, onClose }: Props) {
+export default function TaskDetail({ task, project, projects, columns, people, onSave, onMove, onMoveProject, onDelete, onCounts, onClose }: Props) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
   const [editingNotes, setEditingNotes] = useState(false);
   const [comments, setComments] = useState<TaskComment[] | null>(null);
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [comment, setComment] = useState('');
+  const [forClient, setForClient] = useState(false);
   const [posting, setPosting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -52,6 +56,7 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
   }, [task.id]);
 
   const column = columns.find(item => item.id === task.column_id);
+  const shared = project.share_mode !== 'private';
 
   function saveTitle() {
     const clean = title.replace(/\s+/g, ' ').trim();
@@ -69,10 +74,11 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
     const body = comment.trim();
     if (!body || posting) return;
     setPosting(true);
-    const saved = await addCommentAction(task.id, body).catch(() => null);
+    const saved = await addCommentAction(task.id, body, shared && forClient).catch(() => null);
     setPosting(false);
     if (!saved) return;
     setComment('');
+    setForClient(false);
     setComments(current => [...(current ?? []), saved]);
   }
 
@@ -93,7 +99,7 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
       }}
     >
       <header className="tk-detail-head">
-        <p className="tk-crumb"><span>{projectName}</span><AdminIcon name="right" /><span>{column?.name ?? 'Task'}</span></p>
+        <p className="tk-crumb"><span>{project.name}</span><AdminIcon name="right" /><span>{column?.name ?? 'Task'}</span></p>
         <button type="button" className="tk-icon-button" aria-label="Close" onClick={onClose}><AdminIcon name="close" /></button>
       </header>
 
@@ -159,7 +165,7 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
                   <li key={item.id}>
                     <span className="tk-avatar" aria-hidden="true">{initials(item.author)}</span>
                     <div>
-                      <p className="tk-comment-meta"><b>{item.author}</b> <time dateTime={item.created_at}>{timeAgo(item.created_at)}</time></p>
+                      <p className="tk-comment-meta"><b>{item.author}</b> <time dateTime={item.created_at}>{timeAgo(item.created_at)}</time>{shared && item.for_client && !isClientName(item.author) ? ' · Client can see this' : ''}</p>
                       <p className="tk-comment-body"><Linkify text={item.body} /></p>
                     </div>
                     <button type="button" className="tk-icon-button tk-comment-delete" aria-label="Delete comment" onClick={() => removeComment(item.id)}><AdminIcon name="trash" /></button>
@@ -178,12 +184,21 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
                 onChange={event => setComment(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void postComment(); } }}
               />
-              <button type="submit" className="button is-small" disabled={!comment.trim() || posting}>{posting ? 'Posting…' : 'Comment'}</button>
+              <div className="tk-comment-options">
+                <button type="submit" className="button is-small" disabled={!comment.trim() || posting}>{posting ? 'Posting…' : 'Comment'}</button>
+                {shared && <label><input type="checkbox" checked={forClient} onChange={event => setForClient(event.target.checked)} /> Client can see this</label>}
+              </div>
             </form>
           </section>
         </div>
 
         <aside className="tk-detail-side" aria-label="Task details">
+          <div className="field">
+            <label htmlFor="detail-project">Project</label>
+            <select id="detail-project" value={project.id} onChange={event => { const target = projects.find(item => item.id === Number(event.target.value)); if (target) onMoveProject(target); }}>
+              {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </div>
           <div className="field">
             <label htmlFor="detail-column">Column</label>
             <select id="detail-column" value={task.column_id} onChange={event => onMove(Number(event.target.value))}>
@@ -202,7 +217,7 @@ export default function TaskDetail({ task, projectName, columns, people, onSave,
             <input id="detail-due" type="date" value={task.due_date ?? ''} onChange={event => onSave({ due: event.target.value || null })} />
           </div>
           {task.created_by && <p className="tk-quiet">Added by {task.created_by}{task.created_at ? `, ${timeAgo(task.created_at)}` : ''}</p>}
-          <CopyPrompt task={task} projectName={projectName} labelled />
+          <CopyPrompt task={task} projectName={project.name} labelled />
           <button
             type="button"
             className={`admin-button is-small is-danger tk-delete${confirmDelete ? ' is-confirm' : ''}`}

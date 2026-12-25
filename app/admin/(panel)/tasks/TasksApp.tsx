@@ -10,6 +10,7 @@ import {
   deleteProjectAction,
   deleteTaskAction,
   moveTaskAction,
+  moveTaskToProjectAction,
   saveProjectAction,
   updateColumnAction,
   updateTaskAction,
@@ -17,6 +18,7 @@ import {
 import AdminIcon from '../AdminIcon';
 import AiManager from './AiManager';
 import { onOpenTask } from './ask-manager';
+import { ShareProject } from './LinkTools';
 import AddTask, { type TaskDraft } from './AddTask';
 import ProjectSidebar, { ColourPicker } from './ProjectSidebar';
 import TaskCard from './TaskCard';
@@ -223,6 +225,17 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
     run(() => deleteTaskAction(id));
   }
 
+  function moveToProject(id: number, target: TaskProject) {
+    closeDetail();
+    setTasks(current => current.filter(task => task.id !== id));
+    run(async () => {
+      const done = await moveTaskToProjectAction(id, target.id).catch(() => false);
+      setNotice(done ? `Moved to ${target.name}.` : 'That task couldn’t be moved. Try again.');
+      window.setTimeout(() => setNotice(null), 5000);
+      router.refresh();
+    });
+  }
+
   async function attach(taskId: number, files: File[]) {
     const problems: string[] = [];
     let added = 0;
@@ -394,7 +407,8 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
               </div>
               <div className="tk-board-actions">
                 <button type="button" className="tk-new-task" onClick={() => openAdd(columns[0]?.id ?? 0)} disabled={!columns.length}><AdminIcon name="plus" /> New task</button>
-                <ProjectSettings project={project} taskCount={tasks.length} />
+                {!project.is_inbox && <ShareProject key={project.id} project={project} onChanged={() => router.refresh()} />}
+                {!project.is_inbox && <ProjectSettings project={project} taskCount={tasks.length} />}
               </div>
             </header>
             {notice && <p className="tk-notice" role="status">{notice}</p>}
@@ -540,11 +554,13 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
           <TaskDetail
             key={detail.id}
             task={detail}
-            projectName={project.name}
+            project={project}
+            projects={projects}
             columns={columns.filter(column => column.id > 0)}
             people={people}
             onSave={fields => save(detail.id, fields)}
             onMove={columnId => move(detail.id, columnId, 0)}
+            onMoveProject={target => moveToProject(detail.id, target)}
             onDelete={() => remove(detail.id)}
             onCounts={counts => patch(detail.id, counts)}
             onClose={closeDetail}

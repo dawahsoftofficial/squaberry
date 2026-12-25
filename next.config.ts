@@ -64,8 +64,11 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
-      // The admin may use the microphone (voice notes on the Tasks page); the public site may not.
+      // The admin and the speak page may use the microphone (voice notes for tasks); the public site may not.
       { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
+      // Links that work without signing in: a client's project board, and the team's "speak a task" page.
+      { source: '/project/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      { source: '/speak/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
       // Media normally comes from Spaces; these cover the local copies and the icons the site serves itself.
       ...['/assets/:path*', '/og/:path*', '/icon-:size.png'].map(source => ({
         source,
