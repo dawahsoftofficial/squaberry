@@ -63,7 +63,7 @@ export function AutoTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaEle
   return <textarea {...props} ref={ref} onInput={event => { resize(); props.onInput?.(event); }} />;
 }
 
-export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
+export const initials = (name: string) => name.replace(/ \(client\)$/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');
 
 function todayIso() {
   const now = new Date();

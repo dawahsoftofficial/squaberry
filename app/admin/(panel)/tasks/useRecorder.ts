@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// Records a voice note and turns it into text through /admin/tasks/transcribe. If that fails, the
-// recording is held (in memory only) so it can be tried again without repeating it all.
+// Records a voice note and hands it to `deliver`: the AI manager turns it into text (sendForText), and the
+// speak page (/speak) turns it into tasks. If that fails, the recording is held (in memory only) so it can
+// be tried again without repeating it all.
 
 const MAX_SECONDS = 10 * 60;
 const formats = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
@@ -16,8 +17,23 @@ function micProblem(error: unknown): string {
   return 'The microphone couldn’t be started. Try again, or type the note.';
 }
 
-/** `onText` gets the words, and whether Claude has already corrected them. */
-export function useRecorder(projectId: number, onText: (text: string, checked: boolean) => void) {
+/** Sends a recording on. Returns something to tell the person, or null; throws if it should be tried again. */
+type Deliver = (audio: Blob) => Promise<string | null>;
+
+/** Turns recordings into text. `onText` gets the words, and whether Claude has already corrected them. */
+export const sendForText = (projectId: number, onText: (text: string, checked: boolean) => void): Deliver => async audio => {
+  const body = new FormData();
+  body.set('project', String(projectId));
+  body.set('audio', audio, 'note');
+  const response = await fetch('/admin/tasks/transcribe', { method: 'POST', body });
+  const reply = (await response.json().catch(() => ({}))) as { text?: string; checked?: boolean; error?: string };
+  if (!response.ok || reply.text === undefined) throw new Error(reply.error || (response.status === 413 ? 'That recording is too long for the server.' : 'The recording couldn’t be sent.'));
+  if (!reply.text) return 'No words were heard. Move closer to the microphone and try again.';
+  onText(reply.text, Boolean(reply.checked));
+  return null;
+};
+
+export function useRecorder(onAudio: Deliver) {
   const [supported, setSupported] = useState(true);
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -28,8 +44,8 @@ export function useRecorder(projectId: number, onText: (text: string, checked: b
   const unsent = useRef<Blob | null>(null);
   const level = useRef<HTMLElement | null>(null);
   const alive = useRef(true);
-  const deliver = useRef(onText);
-  useEffect(() => { deliver.current = onText; });
+  const deliver = useRef(onAudio);
+  useEffect(() => { deliver.current = onAudio; });
 
   useEffect(() => {
     alive.current = true;
@@ -43,21 +59,14 @@ export function useRecorder(projectId: number, onText: (text: string, checked: b
     setError(null);
     setTranscribing(true);
     try {
-      const body = new FormData();
-      body.set('project', String(projectId));
-      body.set('audio', audio, 'note');
-      const response = await fetch('/admin/tasks/transcribe', { method: 'POST', body });
-      const reply = (await response.json().catch(() => ({}))) as { text?: string; checked?: boolean; error?: string };
-      if (!response.ok || reply.text === undefined) throw new Error(reply.error || (response.status === 413 ? 'That recording is too long for the server.' : 'The recording couldn’t be sent.'));
+      setError(await deliver.current(audio));
       unsent.current = null;
-      if (reply.text) deliver.current(reply.text, Boolean(reply.checked));
-      else setError('No words were heard. Move closer to the microphone and try again.');
     } catch (problem) {
       setError(`${problem instanceof Error && !(problem instanceof TypeError) ? problem.message : 'The recording couldn’t be sent. Check your connection.'} Your recording is still here.`);
       setCanRetry(true);
     }
     setTranscribing(false);
-  }, [projectId]);
+  }, []);
 
   const start = useCallback(async () => {
     if (starting.current || recorder.current) return;

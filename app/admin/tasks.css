@@ -70,7 +70,7 @@
 /* The bin takes the count's place while a project is hovered; it stays visible on touch screens. */
 .tk-project-delete{position:absolute;top:5px;right:7px;opacity:0}
 .tk-project-list li:hover .tk-project-delete,.tk-project-delete:focus-visible,.tk-project-delete[aria-expanded=true]{opacity:1}
-.tk-project-list li:hover a b,.tk-project-list li:has(.tk-project-delete:focus-visible) a b,.tk-project-list li:has(.tk-project-delete[aria-expanded=true]) a b{visibility:hidden}
+.tk-project-list li:has(.tk-project-delete):hover a b,.tk-project-list li:has(.tk-project-delete:focus-visible) a b,.tk-project-list li:has(.tk-project-delete[aria-expanded=true]) a b{visibility:hidden}
 .tk-project-list.is-dragging .tk-project-delete{opacity:0!important}
 .tk-project-delete:hover,.tk-project-delete[aria-expanded=true]{color:var(--a-danger)}
 @media(hover:none){.tk-project-delete{opacity:.7}.tk-project-list a{padding-right:42px}.tk-project-list li a b{visibility:visible!important}}
@@ -121,12 +121,13 @@
 .tk-person.is-on select{border-color:var(--lav);background-color:#26223a;color:var(--fg)}
 .tk-person.is-on > .admin-icon{color:var(--lav)}
 
-/* Voice notes: the round button, and its popup */
+/* AI manager: the star button, and its popup */
 .tk-app{padding-bottom:84px}
 .tk-voice-button{position:fixed;z-index:20;right:24px;bottom:24px;display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;border-radius:18px;background:var(--grad) border-box;color:#fff;cursor:pointer;box-shadow:0 14px 34px rgba(0,0,0,.5);transition:background .2s,transform .25s var(--ease-soft)}
 .tk-voice-button .admin-icon{width:24px;height:24px}
 .tk-voice-button:hover{background:var(--grad-hover) border-box;transform:translateY(-2px)}
-.tk-voice{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.tk-voice-button.is-over{background:var(--grad-hover) border-box;box-shadow:0 0 0 4px var(--lav),0 14px 34px rgba(0,0,0,.5)}
+.tk-voice{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .tk-voice h2:focus{outline:none}
 .tk-voice p{margin:0}
 .tk-recorder{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:16px;border:1px solid var(--admin-border);border-radius:18px;background:rgba(0,0,0,.18);transition:border-color .2s,background .2s}
@@ -150,17 +151,42 @@
 .tk-clock{color:var(--lav);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
 .tk-language select{min-height:40px;padding:0 10px;border:1px solid var(--a-border-2);border-radius:11px;background:var(--a-field);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
 .tk-language option{background:var(--surface);color:var(--fg)}
-.admin .tk-voice .button.tk-make{display:inline-flex;align-items:center;gap:8px}
+.admin .tk-voice :is(.button,.admin-button).tk-make{display:inline-flex;align-items:center;gap:8px}
 .tk-make .admin-icon{width:17px;height:17px}
 .admin .tk-voice textarea{resize:none}
 .admin .tk-voice .admin-button{width:auto}
-.tk-notes{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.tk-notes li{display:grid;gap:6px;padding:12px 10px 8px 14px;border:1px solid var(--admin-border);border-radius:13px;background:var(--surface-2)}
-.tk-notes p{display:-webkit-box;overflow:hidden;color:var(--fg-2);font-size:14.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-line-clamp:3;-webkit-box-orient:vertical}
-.tk-notes div{display:flex;align-items:center;gap:12px;min-height:30px}
-.tk-notes small{flex:1;color:var(--a-muted);font-size:12.5px}
-.tk-notes .tk-link-button{font-size:13.5px}
-.tk-link-button.is-danger{color:var(--a-danger)}
+.tk-manager-tools{display:flex;align-items:center;gap:8px}
+.tk-chat{display:grid;gap:12px;max-height:min(44vh,440px);margin:0;padding:2px;overflow-y:auto;overscroll-behavior:contain;list-style:none;scrollbar-width:thin;scrollbar-color:var(--a-border-2) transparent}
+.tk-chat:focus-visible{outline:2px solid var(--lav);outline-offset:4px;border-radius:12px}
+.tk-chat > li{display:grid;justify-items:start;gap:8px;min-width:0}
+.tk-chat > li > p{max-width:88%;padding:10px 14px;border-radius:4px 16px 16px 16px;background:var(--surface-2);color:var(--fg);font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.tk-chat > li.is-me{justify-items:end}
+.tk-chat > li.is-me > p{border-radius:16px 4px 16px 16px;background:#2f2a4a}
+.tk-chat > li.is-thinking > p{color:var(--a-muted)}
+.tk-next{display:grid;gap:6px;width:100%;margin:0;padding:0;list-style:none}
+.tk-next li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px;border:1px solid var(--admin-border);border-left:3px solid var(--lav);border-radius:12px;background:var(--surface-2)}
+.tk-next-open{display:grid;flex:1 1 220px;gap:2px;min-width:0;padding:6px 8px;border:0;border-radius:8px;background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.tk-next-open:hover{background:rgba(255,255,255,.05)}
+.tk-next-open strong{font-size:14.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.tk-next-open span{color:var(--a-muted);font-size:13px;line-height:1.4}
+.tk-next-assign,.tk-starters button,.tk-who button{min-height:36px;padding:0 12px;border:1px solid var(--a-border-2);border-radius:10px;background:none;color:var(--fg-2);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.tk-next-assign{margin-right:4px;border-color:var(--lav);color:var(--lav)}
+:is(.tk-next-assign,.tk-starters button,.tk-who button):hover{border-color:var(--lav);background:rgba(179,168,255,.08);color:var(--fg)}
+.tk-starters button:disabled{opacity:.5;cursor:default}
+.tk-starters{display:grid;gap:10px}
+.tk-starters > div,.tk-who{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tk-who{padding:2px 8px}
+.tk-who span{color:var(--fg-2);font-size:14px;font-weight:600}
+.tk-who button.is-pick{border-color:transparent;background:var(--grad) border-box;color:#fff}
+.tk-who button.is-pick:hover{background:var(--grad-hover) border-box}
+.tk-waiting{justify-self:start;min-height:32px;font-size:14px}
+.tk-composer{display:grid;gap:10px}
+.tk-pictures{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.tk-suggestions li .tk-pictures{padding:0 8px}
+.admin .tk-voice .tk-pictures li{position:relative;display:block;width:84px;height:64px;padding:0;overflow:hidden;border:1px solid var(--a-border-2);border-radius:10px;background:var(--a-card)}
+.tk-pictures img{display:block;width:100%;height:100%;object-fit:cover}
+.tk-pictures button{position:absolute;top:3px;right:3px;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:8px;background:rgba(20,20,24,.82);color:#fff;cursor:pointer}
+.tk-pictures button .admin-icon{width:14px;height:14px}
 .tk-suggestions{display:grid;gap:12px;margin:0;padding:0;list-style:none}
 .tk-suggestions li{display:grid;gap:8px;padding:14px;border:1px solid var(--admin-border);border-left:3px solid var(--lav);border-radius:16px;background:var(--surface-2)}
 .tk-suggestion-head{display:flex;align-items:flex-start;gap:8px}
@@ -170,6 +196,28 @@
 .tk-suggestion-title:focus,.tk-suggestion-notes:focus{outline:none;border-color:var(--lav);background:var(--a-field)}
 .admin .tk-suggestions .field label{font-size:13px}
 .admin .tk-suggestions .field :is(select,input){min-height:42px;padding-block:8px;font-size:14px}
+
+/* Reminders: the AI manager popping up on any admin page (above its own button on Tasks) */
+.tk-nudge{position:fixed;z-index:19;right:24px;bottom:24px;display:grid;gap:12px;width:min(360px,calc(100vw - 32px));max-height:min(70vh,560px);overflow-y:auto;padding:16px;border:1px solid var(--a-border-2);border-radius:20px;background:var(--surface-2);box-shadow:0 24px 60px rgba(0,0,0,.55);scrollbar-width:thin;animation:tk-nudge-in .35s var(--ease-soft)}
+.admin:has(.tk-voice-button) .tk-nudge{bottom:94px}
+@keyframes tk-nudge-in{from{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){.tk-nudge{animation:none}}
+.tk-nudge header{display:flex;align-items:center;gap:10px}
+.tk-nudge header > .admin-icon{flex:none;width:20px;height:20px;color:var(--lav)}
+.tk-nudge h2{flex:1;font-family:var(--font-body);font-size:15px;font-weight:600;letter-spacing:0;line-height:1.35}
+.tk-nudge ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.tk-nudge li{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--admin-border);border-radius:13px;background:var(--a-card)}
+.tk-nudge li a{color:var(--fg);font-size:14.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.tk-nudge li a:hover{color:var(--spark)}
+.tk-nudge p{margin:0;color:var(--a-muted);font-size:13px;line-height:1.4}
+.tk-nudge p b{color:var(--fg-2);font-weight:600}
+.tk-nudge p b.is-overdue{color:var(--a-danger)}
+.tk-nudge li div{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.tk-nudge li button{min-height:32px;padding:0 11px;border:1px solid var(--a-border-2);border-radius:9px;background:none;color:var(--fg-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.tk-nudge li button:hover{border-color:var(--lav);color:var(--fg)}
+.tk-nudge li button:disabled{opacity:.5;cursor:default}
+.tk-nudge footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+@media (hover:none){.tk-nudge li button,.tk-nudge .tk-next-assign{min-height:44px}}
 
 /* Board and columns */
 .tk-board{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:10px;scrollbar-width:thin;scrollbar-color:var(--a-border-2) transparent}
@@ -221,12 +269,6 @@
 .tk-read-more{padding:0;border:0;background:none;color:var(--lav);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .tk-read-more:hover{text-decoration:underline;text-underline-offset:3px}
 .tk-inline-notes{font-size:13.5px}
-/* Delete, assign and open sit close together at the end of a card; roomier for fingers. */
-.tk-card-tools{display:flex;flex:none;align-items:center;gap:0;margin-right:-3px}
-.tk-card-tools :is(.tk-icon-button,.tk-avatar-button){width:26px;height:26px}
-.tk-card-tools .tk-avatar{width:22px;height:22px;font-size:9.5px}
-.tk-card-tools .tk-card-delete.is-confirm{width:auto}
-@media(hover:none){.tk-card-tools :is(.tk-icon-button,.tk-avatar-button){width:34px;height:34px}}
 /* The bin on a card; the first click swaps it for "Delete?" */
 .tk-card-delete:hover{color:var(--a-danger)}
 .tk-card-delete.is-confirm{width:auto;padding:0 9px;font:inherit;font-size:12.5px;font-weight:600}
@@ -235,17 +277,24 @@
 .tk-add-notes{flex:none;max-width:0;margin-left:-6px;padding:0;overflow:hidden;border:0;background:none;color:var(--a-muted);font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:text;opacity:0;transition:opacity .15s}
 .tk-card-foot > .tk-add-notes:first-child{margin-left:0}
 .tk-card:hover .tk-add-notes,.tk-add-notes:focus-visible{max-width:120px;margin-left:0;opacity:1}
-.tk-card-foot{display:flex;align-items:center;gap:6px;min-height:26px}
-.tk-due,.tk-count-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--fg-2);font-size:12px;font-weight:600}
+/* No room for it beside a date or counts: open the card to add one. */
+.tk-card-foot:has(.tk-due,.tk-count-chip) .tk-add-notes{display:none}
+.tk-card-foot{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-height:30px}
+.tk-copy-prompt + .tk-assign,.tk-assign + .tk-icon-button{margin-left:-4px}
+.tk-card-delete + .tk-copy-prompt{margin-left:-4px}
+.tk-due,.tk-count-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--fg-2);font-size:12px;font-weight:600;white-space:nowrap}
 .tk-count-chip{padding:2px 6px;background:none;color:var(--a-muted)}
 .tk-count-chip .admin-icon{width:14px;height:14px}
 .tk-due.is-today{background:rgba(255,210,138,.14);color:#ffd28a}
 .tk-due.is-overdue{background:rgba(255,180,171,.14);color:var(--a-danger)}
-.tk-foot-space{flex:1;align-self:stretch;min-height:26px}
+.tk-foot-space{flex:1;align-self:stretch;min-height:28px}
 .tk-assign{position:relative}
 .tk-avatar-button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
 .tk-avatar-button:hover .tk-avatar{box-shadow:0 0 0 2px var(--lav)}
 .tk-assign-empty{opacity:.7}
+.tk-copy-prompt.is-copied{color:#8fe3b5}
+.admin .admin-button.tk-copy-prompt{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.admin-button.tk-copy-prompt .admin-icon{width:16px;height:16px}
 .tk-card:hover .tk-assign-empty{opacity:1}
 .tk-card-move{display:none;justify-content:flex-end;gap:6px}
 .tk-card:has(:focus-visible) .tk-card-move{display:flex}
@@ -256,6 +305,8 @@
 .tk-card-drop{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:inherit;background:rgba(38,34,58,.94);color:var(--lav);font-size:14px;font-weight:600;pointer-events:none}
 .tk-card-drop .admin-icon{width:18px;height:18px}
 @media (hover:none){
+  .tk-next-assign,.tk-starters button,.tk-who button{min-height:44px}
+  .tk-pictures button{width:32px;height:32px}
   .tk-card-move{display:flex}
   .tk-add-notes,.tk-assign-empty{opacity:1}
   .tk-add-notes{max-width:120px;margin-left:0}
@@ -374,6 +425,8 @@
   .tk-modal-panel{max-height:calc(100dvh - 18px);padding:16px}
   .tk-detail-title{font-size:22px}
   .tk-voice-button{right:16px;bottom:16px}
+  .tk-nudge{right:16px;bottom:16px}
+  .admin:has(.tk-voice-button) .tk-nudge{bottom:84px}
   .tk-recorder{grid-template-columns:auto minmax(0,1fr);gap:12px}
   .tk-language{grid-column:1/-1}
   .tk-language select{width:100%}
@@ -386,3 +439,35 @@
 .tk-notes-view{min-height:auto;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
 .tk-notes-view.is-empty{color:var(--a-muted)}
 .tk-notes-view:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
+
+/* Links that work without signing in: Share (a project's client link) and Speak a task (your own) */
+.tk-tool{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px 0 10px;border:1px solid var(--a-border-2);border-radius:11px;background:none;color:var(--fg-2);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;transition:border-color .15s,color .15s}
+.tk-tool:hover,.tk-tool[aria-expanded=true]{border-color:var(--lav);color:var(--fg)}
+.tk-tool.is-on{border-color:rgba(143,227,181,.5);color:#8fe3b5}
+.tk-tool .admin-icon{width:16px;height:16px}
+.tk-page-head{align-items:center}
+.tk-speak-link .tk-tool{min-height:42px}
+.tk-pop-text{display:grid;gap:6px}
+.tk-pop-text h2{font-size:20px}
+.tk-share{width:min(360px,calc(100vw - 32px))}
+.tk-share fieldset{display:grid;gap:4px;min-width:0;margin:0;padding:0;border:0}
+.tk-share legend{margin-bottom:8px;padding:0;color:var(--fg);font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.tk-share label{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:10px;padding:9px 10px;border:1px solid transparent;border-radius:12px;cursor:pointer}
+.tk-share label:hover{background:rgba(255,255,255,.05)}
+.tk-share label:has(:checked){border-color:var(--lav);background:#26223a}
+.tk-share label:has(:focus-visible){outline:2px solid var(--lav);outline-offset:2px}
+.tk-share input[type=radio]{width:16px;height:16px;margin:0;accent-color:var(--lav)}
+.tk-share label .admin-icon{width:17px;height:17px;color:var(--lav)}
+.tk-share label span{display:grid;gap:1px}
+.tk-share b{font-size:14.5px;font-weight:600;line-height:1.35}
+.tk-share small{color:var(--a-muted);font-size:13px;line-height:1.35}
+.tk-link{display:grid;justify-items:start;gap:8px}
+.tk-link input{width:100%;min-height:42px;padding:0 12px;border:1px solid var(--a-border-2);border-radius:11px;background:var(--a-field);color:var(--fg-2);font:inherit;font-size:13.5px;text-overflow:ellipsis}
+.tk-link-actions{display:flex;flex-wrap:wrap;gap:8px}
+.tk-link-action{display:inline-flex;align-items:center;min-height:38px;padding:0 13px;border:1px solid var(--a-border-2);border-radius:11px;color:var(--fg-2);font-size:14px;font-weight:600}
+.tk-link-action:hover{border-color:var(--lav);color:var(--fg)}
+.tk-client-tag{padding:2px 8px;border-radius:999px;background:rgba(143,227,181,.14);color:#8fe3b5;font-size:12px;font-weight:600;white-space:nowrap}
+.tk-comment-options{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.tk-comment-options label{display:inline-flex;align-items:center;gap:8px;min-height:36px;color:var(--fg-2);font-size:14px;cursor:pointer}
+.tk-comment-options input{width:17px;height:17px;margin:0;accent-color:var(--lav)}
+@media(hover:none){.tk-tool,.tk-link-action,.tk-comment-options label{min-height:44px}}

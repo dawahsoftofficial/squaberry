@@ -236,7 +236,7 @@ export default function ProjectSidebar({ projects, currentId }: { projects: Task
                 }}
               ><AdminIcon name="grip" /></button>
             )}
-            {!collapsed && (
+            {!collapsed && !project.is_inbox && (
               <button
                 type="button"
                 className="tk-icon-button tk-project-delete"

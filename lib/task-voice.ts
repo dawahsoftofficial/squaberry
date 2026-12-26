@@ -26,8 +26,8 @@ export function overLimit(who: string): boolean {
 }
 
 /** Names people are likely to say, so they're recognised and spelt right. */
-export async function vocabulary(projectId: number) {
-  const [projects, users, portfolio, tasks] = await Promise.all([listTaskProjects(), listTeamUsers(), safeAllProjects(), listTasks(projectId)]);
+export async function vocabulary(projectId?: number) {
+  const [projects, users, portfolio, tasks] = await Promise.all([listTaskProjects(), listTeamUsers(), safeAllProjects(), projectId ? listTasks(projectId) : []]);
   return {
     projects,
     people: [...new Set(['Admin', ...users.filter(user => user.active).map(user => user.name)])],

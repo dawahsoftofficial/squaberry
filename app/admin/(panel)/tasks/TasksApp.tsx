@@ -10,16 +10,19 @@ import {
   deleteProjectAction,
   deleteTaskAction,
   moveTaskAction,
+  moveTaskToProjectAction,
   saveProjectAction,
   updateColumnAction,
   updateTaskAction,
 } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
+import AiManager from './AiManager';
+import { onOpenTask } from './ask-manager';
+import { ShareProject } from './LinkTools';
 import AddTask, { type TaskDraft } from './AddTask';
 import ProjectSidebar, { ColourPicker } from './ProjectSidebar';
 import TaskCard from './TaskCard';
 import TaskDetail from './TaskDetail';
-import VoiceNotes from './VoiceNotes';
 import { Modal, uploadTaskFile, useMenu, fileProblem, namedFile, usePreventFileNavigation } from './task-ui';
 import type { Task, TaskColumn, TaskProject } from '@/lib/tasks';
 
@@ -27,7 +30,7 @@ import type { Task, TaskColumn, TaskProject } from '@/lib/tasks';
 // keeps its own copy of columns and cards so every change shows at once; the server's copy replaces it
 // whenever the page data refreshes and nothing is still saving.
 
-type Props = { projects: TaskProject[]; project: TaskProject | null; initialColumns: TaskColumn[]; initialTasks: Task[]; people: string[]; aiReady: boolean; voiceReady: boolean };
+type Props = { projects: TaskProject[]; project: TaskProject | null; initialColumns: TaskColumn[]; initialTasks: Task[]; people: string[]; me: string; openTaskId: number | null; aiReady: boolean; voiceReady: boolean };
 // The person filter lasts while the tab is open, so it carries over from project to project.
 const PERSON_KEY = 'sq-tasks-person';
 const NOBODY = '';
@@ -122,7 +125,7 @@ function ColumnMenu({ column, columns, onRename, onToggleDone, onDelete, onMove 
   );
 }
 
-export default function TasksApp({ projects, project, initialColumns, initialTasks, people, aiReady, voiceReady }: Props) {
+export default function TasksApp({ projects, project, initialColumns, initialTasks, people, me, openTaskId, aiReady, voiceReady }: Props) {
   const router = useRouter();
   usePreventFileNavigation();
   const [columns, setColumns] = useState(initialColumns);
@@ -130,7 +133,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   const [saving, startTransition] = useTransition();
   const [dragging, setDragging] = useState<number | null>(null);
   const [spot, setSpot] = useState<DropSpot>(null);
-  const [detailId, setDetailId] = useState<number | null>(null);
+  const [detailId, setDetailId] = useState<number | null>(openTaskId);
   const [addOpen, setAddOpen] = useState(false);
   const [draft, setDraft] = useState<TaskDraft>({ columnId: initialColumns[0]?.id ?? 0, title: '', notes: '', assignee: '', due: '', files: [] });
   const [person, setPerson] = useState<string | null>(null);
@@ -178,6 +181,18 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
     setColumns(initialColumns);
   }, [initialTasks, initialColumns, saving]);
 
+  // A reminder about a card on this board opens it here; from anywhere else, the link's ?task= does.
+  useEffect(() => onOpenTask(id => {
+    if (!tasks.some(task => task.id === id)) return false;
+    setDetailId(id);
+    return true;
+  }), [tasks]);
+  // Closing the card tidies the address, so a refresh doesn't open it again.
+  function closeDetail() {
+    setDetailId(null);
+    if (project && new URLSearchParams(window.location.search).has('task')) window.history.replaceState(null, '', `/admin/tasks?project=${project.id}`);
+  }
+
   const run = (work: () => Promise<unknown>) => startTransition(async () => { await work(); });
   const detail = tasks.find(task => task.id === detailId) ?? null;
   const doneIds = new Set(columns.filter(column => column.is_done).map(column => column.id));
@@ -205,9 +220,20 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   }
 
   function remove(id: number) {
-    setDetailId(null);
+    closeDetail();
     setTasks(current => current.filter(task => task.id !== id));
     run(() => deleteTaskAction(id));
+  }
+
+  function moveToProject(id: number, target: TaskProject) {
+    closeDetail();
+    setTasks(current => current.filter(task => task.id !== id));
+    run(async () => {
+      const done = await moveTaskToProjectAction(id, target.id).catch(() => false);
+      setNotice(done ? `Moved to ${target.name}.` : 'That task couldn’t be moved. Try again.');
+      window.setTimeout(() => setNotice(null), 5000);
+      router.refresh();
+    });
   }
 
   async function attach(taskId: number, files: File[]) {
@@ -381,7 +407,8 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
               </div>
               <div className="tk-board-actions">
                 <button type="button" className="tk-new-task" onClick={() => openAdd(columns[0]?.id ?? 0)} disabled={!columns.length}><AdminIcon name="plus" /> New task</button>
-                <ProjectSettings project={project} taskCount={tasks.length} />
+                {!project.is_inbox && <ShareProject key={project.id} project={project} onChanged={() => router.refresh()} />}
+                {!project.is_inbox && <ProjectSettings project={project} taskCount={tasks.length} />}
               </div>
             </header>
             {notice && <p className="tk-notice" role="status">{notice}</p>}
@@ -447,6 +474,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                         <TaskCard
                           key={task.id}
                           task={task}
+                          projectName={project.name}
                           done={Boolean(column.is_done)}
                           people={people}
                           dragging={task.id === dragging}
@@ -508,29 +536,35 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
       </section>
 
       {project && (
-        <VoiceNotes
+        <AiManager
           projects={projects}
           project={project}
           people={people}
+          me={me}
           aiReady={aiReady}
           voiceReady={voiceReady}
-          onAdded={message => { setNotice(message); window.setTimeout(() => setNotice(null), 6000); router.refresh(); }}
+          onAdded={message => { setNotice(message); window.setTimeout(() => setNotice(null), 8000); router.refresh(); }}
+          onOpenTask={setDetailId}
+          onAssign={(id, name) => save(id, { assignee: name })}
+          onSetDue={(id, due) => save(id, { due })}
         />
       )}
 
-      <Modal open={Boolean(detail)} onClose={() => setDetailId(null)} labelledBy="detail-title" className="tk-modal-wide">
+      <Modal open={Boolean(detail)} onClose={closeDetail} labelledBy="detail-title" className="tk-modal-wide">
         {detail && project && (
           <TaskDetail
             key={detail.id}
             task={detail}
-            projectName={project.name}
+            project={project}
+            projects={projects}
             columns={columns.filter(column => column.id > 0)}
             people={people}
             onSave={fields => save(detail.id, fields)}
             onMove={columnId => move(detail.id, columnId, 0)}
+            onMoveProject={target => moveToProject(detail.id, target)}
             onDelete={() => remove(detail.id)}
             onCounts={counts => patch(detail.id, counts)}
-            onClose={() => setDetailId(null)}
+            onClose={closeDetail}
           />
         )}
       </Modal>

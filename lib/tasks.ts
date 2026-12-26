@@ -1,6 +1,7 @@
 import 'server-only';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { db } from './db';
+import type { ShareMode } from './task-meta';
 
 // Task manager SQL: projects, their board columns, the cards (ordered by `position` within a column),
 // comments and attachments. tasks.status is kept in step with the three default columns so older
@@ -9,7 +10,7 @@ import { db } from './db';
 type Row<T> = T & RowDataPacket;
 export type LegacyStatus = 'todo' | 'doing' | 'done';
 
-export type TaskProject = { id: number; name: string; colour: string; open_tasks: number; total_tasks: number };
+export type TaskProject = { id: number; name: string; colour: string; is_inbox: number; share_mode: ShareMode; share_token: string | null; open_tasks: number; total_tasks: number };
 export type TaskColumn = { id: number; project_id: number; name: string; is_done: number; legacy_status: LegacyStatus | null };
 export type Task = {
   id: number;
@@ -25,17 +26,17 @@ export type Task = {
   comment_count: number;
   attachment_count: number;
 };
-export type TaskComment = { id: number; task_id: number; author: string; body: string; created_at: string };
+export type TaskComment = { id: number; task_id: number; author: string; body: string; for_client: number; created_at: string };
 export type TaskAttachment = { id: number; task_id: number; name: string; mime: string; size: number; uploaded_by: string; created_at: string };
 
 // --- Projects ------------------------------------------------------------------------------------
 
 export async function listTaskProjects(): Promise<TaskProject[]> {
   const [rows] = await db().query<Row<TaskProject>[]>(
-    `SELECT p.id, p.name, p.colour,
+    `SELECT p.id, p.name, p.colour, p.is_inbox, p.share_mode, p.share_token,
        (SELECT COUNT(*) FROM tasks t JOIN task_columns c ON c.id = t.column_id WHERE t.project_id = p.id AND c.is_done = 0) AS open_tasks,
        (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id) AS total_tasks
-     FROM task_projects p ORDER BY p.sort_order, p.id`,
+     FROM task_projects p ORDER BY p.is_inbox, p.sort_order, p.id`,
   );
   return rows.map(row => ({ ...row, open_tasks: Number(row.open_tasks), total_tasks: Number(row.total_tasks) }));
 }
@@ -50,21 +51,68 @@ export async function createTaskProject(name: string, colour: string): Promise<n
 }
 
 export async function renameTaskProject(id: number, name: string, colour: string): Promise<void> {
-  await db().execute('UPDATE task_projects SET name = ?, colour = ? WHERE id = ?', [name, colour, id]);
+  await db().execute('UPDATE task_projects SET name = ?, colour = ? WHERE id = ? AND is_inbox = 0', [name, colour, id]);
 }
 
 export async function reorderTaskProjects(ids: number[]): Promise<void> {
-  for (const [index, id] of ids.entries()) await db().execute('UPDATE task_projects SET sort_order = ? WHERE id = ?', [index + 1, id]);
+  // One statement, so the new order is saved before anyone can reload the page.
+  if (ids.length) await db().query('UPDATE task_projects SET sort_order = FIELD(id, ?) WHERE id IN (?)', [ids, ids]);
 }
 
 /** Deletes a project (columns, tasks, comments and attachment rows cascade). Returns the attachments' object keys. */
 export async function deleteTaskProject(id: number): Promise<string[]> {
   const [files] = await db().execute<Row<{ object_key: string }>[]>(
-    'SELECT a.object_key FROM task_attachments a JOIN tasks t ON t.id = a.task_id WHERE t.project_id = ?',
+    'SELECT a.object_key FROM task_attachments a JOIN tasks t ON t.id = a.task_id JOIN task_projects p ON p.id = t.project_id WHERE p.id = ? AND p.is_inbox = 0',
     [id],
   );
-  await db().execute('DELETE FROM task_projects WHERE id = ?', [id]);
+  await db().execute('DELETE FROM task_projects WHERE id = ? AND is_inbox = 0', [id]);
   return files.map(file => file.object_key);
+}
+
+/** The "No project" board, for tasks that don't belong anywhere yet (it can't be renamed, shared or deleted). */
+export async function inboxProjectId(): Promise<number> {
+  const find = async () => (await db().query<Row<{ id: number }>[]>('SELECT id FROM task_projects WHERE is_inbox = 1 ORDER BY id LIMIT 1'))[0][0]?.id;
+  const existing = await find();
+  if (existing) return existing;
+  await db().query("INSERT INTO task_projects (name, colour, is_inbox) SELECT 'No project', '#ffd28a', 1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM task_projects WHERE is_inbox = 1)");
+  const id = await find();
+  if (!id) throw new Error('The "No project" board could not be made.');
+  return id;
+}
+
+// --- Client links (/project/<token>) -------------------------------------------------------------
+
+/** Sets who can open the client link. The link stays the same when a project is made private and shared again. */
+export async function setProjectShare(id: number, mode: ShareMode, spareToken: string): Promise<string | null> {
+  await db().execute(
+    'UPDATE task_projects SET share_token = COALESCE(share_token, ?), share_mode = ? WHERE id = ? AND is_inbox = 0',
+    [mode === 'private' ? null : spareToken, mode, id],
+  );
+  const [rows] = await db().execute<Row<{ share_token: string | null }>[]>('SELECT share_token FROM task_projects WHERE id = ?', [id]);
+  return rows[0]?.share_token ?? null;
+}
+
+/** Gives the project a new link, so the old one stops working. */
+export async function replaceProjectToken(id: number, token: string): Promise<void> {
+  await db().execute('UPDATE task_projects SET share_token = ? WHERE id = ? AND is_inbox = 0', [token, id]);
+}
+
+/** The project behind a client link, unless it's private. */
+export async function getSharedProject(token: string): Promise<{ id: number; name: string; colour: string; share_mode: 'view' | 'edit' } | null> {
+  const [rows] = await db().execute<Row<{ id: number; name: string; colour: string; share_mode: 'view' | 'edit' }>[]>(
+    "SELECT id, name, colour, share_mode FROM task_projects WHERE share_token = ? AND share_mode <> 'private' AND is_inbox = 0",
+    [token],
+  );
+  return rows[0] ?? null;
+}
+
+/** How many comments the client can see on each of a project's tasks. */
+export async function countClientComments(projectId: number): Promise<Map<number, number>> {
+  const [rows] = await db().execute<Row<{ task_id: number; n: number }>[]>(
+    'SELECT m.task_id, COUNT(*) AS n FROM task_comments m JOIN tasks t ON t.id = m.task_id WHERE t.project_id = ? AND m.for_client = 1 GROUP BY m.task_id',
+    [projectId],
+  );
+  return new Map(rows.map(row => [row.task_id, Number(row.n)]));
 }
 
 // --- Columns -------------------------------------------------------------------------------------
@@ -161,6 +209,32 @@ export async function listTasks(projectId: number): Promise<Task[]> {
   return rows.map(row => ({ ...row, comment_count: Number(row.comment_count), attachment_count: Number(row.attachment_count) }));
 }
 
+export type OpenTask = { id: number; project_id: number; title: string; notes: string | null; column_name: string; assignee: string | null; due_date: string | null; created_at: string; started: boolean; idle_days: number };
+
+/** Every unfinished task on every board, soonest due first (the AI manager's view of the work). */
+export async function listOpenTasks(limit = 300): Promise<OpenTask[]> {
+  const [rows] = await db().query<Row<OpenTask>[]>(
+    `SELECT t.id, t.project_id, t.title, LEFT(t.notes, 240) AS notes, c.name AS column_name, t.assignee,
+       DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date, DATE_FORMAT(t.created_at, '%Y-%m-%d') AS created_at,
+       c.sort_order > (SELECT MIN(f.sort_order) FROM task_columns f WHERE f.project_id = t.project_id) AS started,
+       DATEDIFF(CURRENT_TIMESTAMP, t.updated_at) AS idle_days
+     FROM tasks t JOIN task_columns c ON c.id = t.column_id
+     WHERE c.is_done = 0 ORDER BY t.due_date IS NULL, t.due_date, t.id LIMIT ?`,
+    [limit],
+  );
+  return rows.map(row => ({ ...row, started: Boolean(Number(row.started)), idle_days: Number(row.idle_days) }));
+}
+
+export type Workload = { project_id: number; assignee: string; tasks: number };
+
+/** How many tasks each person has had on each project, finished ones included: who usually works on what. */
+export async function listWorkload(): Promise<Workload[]> {
+  const [rows] = await db().query<Row<Workload>[]>(
+    'SELECT project_id, assignee, COUNT(*) AS tasks FROM tasks WHERE assignee IS NOT NULL GROUP BY project_id, assignee ORDER BY project_id, tasks DESC, assignee',
+  );
+  return rows.map(row => ({ ...row, tasks: Number(row.tasks) }));
+}
+
 export async function getTaskProjectId(taskId: number): Promise<number | null> {
   const [rows] = await db().execute<Row<{ project_id: number }>[]>('SELECT project_id FROM tasks WHERE id = ?', [taskId]);
   return rows[0]?.project_id ?? null;
@@ -225,16 +299,32 @@ export async function moveTask(id: number, columnId: number, index: number): Pro
   }
 }
 
+/** Moves a task to the top of another project: its first open column, or its done one if the task is finished. */
+export async function moveTaskToProject(id: number, projectId: number): Promise<boolean> {
+  await ensureColumns(projectId);
+  const [rows] = await db().execute<Row<{ project_id: number; is_done: number | null }>[]>(
+    'SELECT t.project_id, c.is_done FROM tasks t LEFT JOIN task_columns c ON c.id = t.column_id WHERE t.id = ?',
+    [id],
+  );
+  const columns = await listTaskColumns(projectId);
+  const column = columns.find(item => Boolean(item.is_done) === Boolean(rows[0]?.is_done)) ?? columns[0];
+  if (!rows[0] || !column) return false;
+  if (rows[0].project_id === projectId) return true;
+  await db().execute('UPDATE tasks SET position = position + 1 WHERE column_id = ?', [column.id]);
+  await db().execute('UPDATE tasks SET project_id = ?, column_id = ?, status = ?, position = 0 WHERE id = ?', [projectId, column.id, statusFor(column), id]);
+  return true;
+}
+
 // --- Comments and attachments ----------------------------------------------------------------------
 
 export async function listTaskComments(taskId: number): Promise<TaskComment[]> {
-  const [rows] = await db().execute<Row<TaskComment>[]>('SELECT id, task_id, author, body, created_at FROM task_comments WHERE task_id = ? ORDER BY created_at, id', [taskId]);
+  const [rows] = await db().execute<Row<TaskComment>[]>('SELECT id, task_id, author, body, for_client, created_at FROM task_comments WHERE task_id = ? ORDER BY created_at, id', [taskId]);
   return rows;
 }
 
-export async function addTaskComment(taskId: number, author: string, body: string): Promise<TaskComment> {
-  const [result] = await db().execute<ResultSetHeader>('INSERT INTO task_comments (task_id, author, body) VALUES (?, ?, ?)', [taskId, author, body]);
-  return { id: result.insertId, task_id: taskId, author, body, created_at: new Date().toISOString() };
+export async function addTaskComment(taskId: number, author: string, body: string, forClient = false): Promise<TaskComment> {
+  const [result] = await db().execute<ResultSetHeader>('INSERT INTO task_comments (task_id, author, body, for_client) VALUES (?, ?, ?, ?)', [taskId, author, body, forClient ? 1 : 0]);
+  return { id: result.insertId, task_id: taskId, author, body, for_client: forClient ? 1 : 0, created_at: new Date().toISOString() };
 }
 
 export async function deleteTaskComment(id: number): Promise<void> {
