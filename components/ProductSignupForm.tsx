@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Icon from './Icon';
 import { getFormToken } from '@/app/actions/form-token';
-import { submitProductSignup, type ProductSignupState } from '@/app/actions/product';
+import { submitProductSignup } from '@/app/actions/product';
+import type { ProductSignupState } from '@/lib/product-signup';
 
 const initialState: ProductSignupState = { status: 'idle', message: '', errors: {} };
 type Values = { name: string; email: string; company: string; phone: string; message: string };

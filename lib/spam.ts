@@ -164,8 +164,12 @@ export function acceptanceLimit(email: string, message: string): 'email' | 'site
 export function screenSubmission(token: string, fields: SpamFields): 'spam' | 'duplicate' | 'ok' {
   const check = checkFormToken(token);
   if (check === 'invalid' || check === 'too-fast' || check === 'used') return 'spam';
-  const score = spamScore(fields);
-  if (score >= (check === 'ok' ? 3 : 2)) return 'spam';
+  return screenContent(fields, check === 'ok');
+}
+
+/** What it says, and whether we've had it before. `checked`: a person is known to have filled in the form. */
+export function screenContent(fields: SpamFields, checked: boolean): 'spam' | 'duplicate' | 'ok' {
+  if (spamScore(fields) >= (checked ? 3 : 2)) return 'spam';
   if (isDuplicate(fields.email, fields.message)) return 'duplicate';
   return 'ok';
 }

@@ -56,10 +56,12 @@ type Row<T> = T & RowDataPacket;
 
 // --- Enquiries ------------------------------------------------------------------------------
 
+/** A product enquiry starts as Unread in Queries (lib/onboarding.ts), which only lists rows with a stage. */
 export async function createEnquiry(input: Omit<Enquiry, 'id' | 'status' | 'created_at'>): Promise<number> {
   const [result] = await db().execute<ResultSetHeader>(
-    'INSERT INTO enquiries (name, email, company, topic, message, source_page, product, phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [input.name, input.email, input.company, input.topic, input.message, input.source_page, input.product, input.phone],
+    `INSERT INTO enquiries (name, email, company, topic, message, source_page, product, phone, stage, stage_changed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, IF(? IS NULL, NULL, UTC_TIMESTAMP()))`,
+    [input.name, input.email, input.company, input.topic, input.message, input.source_page, input.product, input.phone, input.product ? 'unread' : null, input.product],
   );
   return result.insertId;
 }
