@@ -6,6 +6,7 @@ import { after, el, narrow } from './dom.js';
 import { createLive } from './live.js';
 import { createScreen } from './screen.js';
 import { play, sound } from './sound.js';
+import { createVoice } from './voice.js';
 
 const FLAGS = { sit: 1, crown: 2, mug: 4, arm: 8 };
 const GAMES = [
@@ -44,7 +45,12 @@ export async function startOffice({ root, state, url, save, tick }) {
   const left = (room) => { const { tasks, next } = dayOf(room), open = tasks.filter((t) => !t.done).length; return !tasks.length ? 'Nothing due today' : next ? 'Nothing due today. Next up:' : open ? `${open} left today` : 'All done today'; };
 
   // ---------- The live service ----------
-  const live = createLive({ url, state, onState: apply, onStatus: setLink, onMessage: (m) => handlers[m.t]?.(m) });
+  const live = createLive({ url, state, onState: apply, onStatus: setLink, onMessage: (m) => handlers[m.t]?.(m), onBytes: (bytes) => voice.receive(bytes) });
+  const namedAll = (ids) => listed(ids.map((id) => short(nameOf(id))));
+  const voice = createVoice({
+    root, live, me: () => S.me.id, named: namedAll, say: (text) => say(text), inArena: () => S.mode === 'arena', near: () => S.mode !== 'arena' && (S.here === 'hall' || S.here === 'outside'), loud: () => sound.on,
+    onTalk: (id, on) => (id === S.me.id ? O.me : S.others.get(id))?.tag?.node.classList.toggle('is-talking', on),
+  });
   function setLink(link) {
     S.link = link; const box = $('link'); box.hidden = link === 'on' || link === 'idle';
     box.replaceChildren(...({
@@ -52,7 +58,7 @@ export async function startOffice({ root, state, url, save, tick }) {
       elsewhere: ['The office is open in another window. ', el('button', { type: 'button', onclick: () => live.connect() }, 'Use it here')],
       signin: ['You’ve been signed out. ', el('a', { href: '/admin/login' }, 'Sign in')],
     }[link] ?? []));
-    if ((link === 'elsewhere' || link === 'signin') && S.mode === 'arena') closeArena();
+    if (link === 'elsewhere' || link === 'signin') { voice.quiet(); if (S.mode === 'arena') closeArena(); }
     emit();
   }
   function apply(next) {
@@ -68,7 +74,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   }
   const lookOf = (p) => ({ id: p.id, name: p.name, room: p.room, look: p.look, x: p.x, z: p.z, rot: p.r, speed: p.s, flags: p.k, space: spaceAt(p.x, p.z) });
   function addPerson(p) { const n = lookOf(p); S.others.set(n.id, n); O.dressPerson?.(n); return n; }
-  function dropPerson(id) { const n = S.others.get(id); if (!n) return; O.undressPerson?.(n); S.others.delete(id); S.asks = S.asks.filter((a) => a.from !== id); if (n.room && S.doors[n.room]) S.doors[n.room] = null; }
+  function dropPerson(id) { const n = S.others.get(id); if (!n) return; O.undressPerson?.(n); voice.forget(id); S.others.delete(id); S.asks = S.asks.filter((a) => a.from !== id); if (n.room && S.doors[n.room]) S.doors[n.room] = null; }
   const nameOf = (id) => (id === S.me.id ? S.me.name : S.others.get(id)?.name ?? 'Someone');
 
   const handlers = {
@@ -78,9 +84,10 @@ export async function startOffice({ root, state, url, save, tick }) {
       // After a page reload you carry on where you were; after a dropped connection, where you are now.
       if (!S.welcomed && Math.hypot(m.x - START.x, m.z - START.z) > 0.5) putMe(m.x, m.z, S.spot.r);
       if (!S.welcomed && S.here === 'outside' && !S.list) say(narrow() ? 'Tap the ground to walk there' : 'Walk up the path to the front door');
-      S.welcomed = true; pulse(true); emit();
+      S.welcomed = true; pulse(true); voice.tell(); voice.draw(); emit();
     },
-    gone() { for (const id of [...S.others.keys()]) dropPerson(id); S.asks = []; for (const room of Object.keys(S.doors)) if (S.doors[room] !== 'open') S.doors[room] = null; if (S.mode === 'game') { stopGame(false); say('The connection dropped, so the game stopped.'); } setGames({ laser: nobody('laser'), arena: nobody('arena') }); arena?.gone(); emit(); },
+    gone() { for (const id of [...S.others.keys()]) dropPerson(id); S.asks = []; for (const room of Object.keys(S.doors)) if (S.doors[room] !== 'open') S.doors[room] = null; if (S.mode === 'game') { stopGame(false); say('The connection dropped, so the game stopped.'); } setGames({ laser: nobody('laser'), arena: nobody('arena') }); arena?.gone(); voice.gone(); emit(); },
+    heard(m) { voice.heard(m.ids); },
     person(m) {
       const old = S.others.get(m.p.id);
       if (old) { Object.assign(old, { name: m.p.name, room: m.p.room, look: m.p.look }); O.dressPerson?.(old); } else addPerson(m.p);
@@ -290,13 +297,13 @@ export async function startOffice({ root, state, url, save, tick }) {
   async function openArena() {
     if (S.mode !== 'office' || !O.W) return; S.mode = 'arena'; clearTimeout(arenaIdle); O.keys.clear(); O.halt?.(); O.me.path = null; looseMouse(); screen.settle(); if ($('games').open) $('games').close(); root.inert = true; buildPanel(); refreshPrompt();
     try {
-      if (!arena) { const { createArena } = await import('./arena/main.js'); if (signal.aborted || S.mode !== 'arena') return; arena = createArena({ send: (m) => live.send(m), clog: () => live.clog, me: () => S.me.id, short, named: (ids) => listed(ids.map((id) => short(nameOf(id)))), leave: closeArena, quiet: !sound.on }); arena.status({ ...S.games.arena, left: S.games.arena.left - (Date.now() - S.games.arena.at) / 1000 }); }
-      arena.open(); await arena.ready;
+      if (!arena) { const { createArena } = await import('./arena/main.js'); if (signal.aborted || S.mode !== 'arena') return; arena = createArena({ send: (m) => live.send(m), clog: () => live.clog, me: () => S.me.id, short, named: namedAll, mic: () => voice.toggle(), leave: closeArena, quiet: !sound.on }); arena.status({ ...S.games.arena, left: S.games.arena.left - (Date.now() - S.games.arena.at) / 1000 }); }
+      arena.open(); voice.place(arena.host); await arena.ready;
     } catch (error) { if (signal.aborted) return; console.warn('Office Arena could not load:', error); arena?.stop(); arena = null; closeArena(); say('Office Arena couldn’t load. Try again in a moment.'); }
   }
   /** Back where you were standing. The Arena is kept for a few minutes, in case of another match. */
   function closeArena() {
-    if (S.mode !== 'arena') return; arena?.close(); S.mode = 'office'; root.inert = false; clearTimeout(arenaIdle); arenaIdle = setTimeout(() => { arena?.stop(); arena = null; }, 180_000);
+    if (S.mode !== 'arena') return; arena?.close(); S.mode = 'office'; root.inert = false; voice.place(root); clearTimeout(arenaIdle); arenaIdle = setTimeout(() => { arena?.stop(); arena = null; }, 180_000);
     O.snap(); setKeys(); buildPanel(); if (S.list) buildList(); pulse(true); emit();
   }
   /** Tells people in the office that a match is starting, at most every ten minutes. */
@@ -385,14 +392,14 @@ export async function startOffice({ root, state, url, save, tick }) {
     refreshPrompt(); $('panel').hidden = true; sheet(); if (O.me) O.me.path = null; $('intro').querySelector('input:checked')?.focus();
   }
   for (const b of root.querySelectorAll('[data-act]')) listen(b, 'click', () => {
-    const { act } = b.dataset; if (act === 'sound') { sound.on = !sound.on; b.setAttribute('aria-pressed', sound.on); play.tick(); } if (act === 'look') openIntro(); if (act === 'view') O.setView(!S.fp);
+    const { act } = b.dataset; if (act === 'sound') { sound.on = !sound.on; b.setAttribute('aria-pressed', sound.on); play.tick(); voice.tell(); } if (act === 'mic') { if (entered) voice.toggle(); } if (act === 'look') openIntro(); if (act === 'view') O.setView(!S.fp);
     if (act === 'list') { if (S.mode === 'intro') void begin(true); else if (O.W) setList(!S.list); }
   });
   function setKeys() {
     const game = S.mode === 'game', esc = screen.on ? ', Esc to leave full screen' : '';
     $('keys').textContent = game && screen.shut ? 'Click to go back to full screen, Esc to leave the game'
-      : S.fp ? (game ? `Click to aim and fire, Shift to run, Space to jump${esc}` : `Click to look around, ${screen.on ? 'Esc to leave full screen' : 'Esc for the mouse'}, V for top view`)
-        : game ? `WASD to move, click or F to fire, Shift to run, Space to jump${esc}` : 'WASD to walk, Shift to run, Space to jump, V for first person';
+      : S.fp ? (game ? `Click to aim and fire, Shift to run, Space to jump${esc}` : `Click to look around, ${screen.on ? 'Esc to leave full screen' : 'Esc for the mouse'}, C for top view`)
+        : game ? `WASD to move, click or F to fire, Shift to run, Space to jump${esc}` : 'WASD to walk, Shift to run, Space to jump, V to talk, C for first person';
   }
 
   // ---------- Keyboard ----------
@@ -407,10 +414,16 @@ export async function startOffice({ root, state, url, save, tick }) {
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { O.keys.add(k); e.preventDefault(); } if (k === 'shift' || k === 'f') O.keys.add(k);
     if (k === ' ' && (loose || !e.target.closest('button,input,a,[tabindex]'))) { e.preventDefault(); if (!e.repeat) O.jump(); }
     if (held) return;
-    if (k === 'v' && !e.repeat) O.setView(!S.fp); if (k === 'q' && !e.repeat && S.mode === 'office') promptActs[1]?.[1]();
+    if (k === 'c' && !e.repeat) O.setView(!S.fp); if (k === 'q' && !e.repeat && S.mode === 'office') promptActs[1]?.[1]();
     if (k === 'enter' && loose && S.mode === 'office' && !$('panel').hidden) { const input = $('panel').querySelector('.chat:not([hidden]) input'); if (input) { e.preventDefault(); looseMouse(); setPanel(true); input.focus(); return; } }
     if ((k === 'e' || (k === 'enter' && loose)) && !e.repeat && S.mode === 'office') promptActs[0]?.[1]();
   });
+  // V to talk, anywhere but in a text box. By its place on the keyboard, so it works in any language
+  listen(window, 'keydown', (e) => {
+    if (e.code !== 'KeyV' || e.repeat || !entered || e.target.matches?.('input:not([type=checkbox],[type=radio],[type=range]),textarea')) return;
+    if ((e.ctrlKey || e.metaKey || e.altKey) && S.mode !== 'arena' && !playing()) return; voice.press();
+  });
+  listen(window, 'keyup', (e) => { if (e.code === 'KeyV') voice.release(); }); listen(window, 'blur', () => voice.letGo());
   // A click on the game goes full screen, and back to it after Esc. The mouse is asked for again, in case opening it let go
   listen(window, 'pointerdown', (e) => { if (e.pointerType === 'mouse' && e.target.id === 'view' && playing()) void screen.open(() => { if (S.fp && !document.pointerLockElement) Promise.resolve(e.target.requestPointerLock?.()).catch(() => {}); }); });
   // After a mouse click, let go of the button, so Space jumps rather than pressing it again
@@ -426,5 +439,5 @@ export async function startOffice({ root, state, url, save, tick }) {
     $('enter').textContent = O.W ? 'Walk to the office' : 'Open the office'; $('enter').disabled = false; cls.add('is-ready');
     if (process.env.NODE_ENV !== 'production') window.office = Object.assign(O, { live });
   }
-  return () => { screen.close(); looseMouse(); stopping.abort(); clearInterval(pulsing); clearInterval(counting); clearTimeout(arenaIdle); arena?.stop(); live.stop(); stopScene?.(); document.title = S.pageTitle; };
+  return () => { screen.close(); looseMouse(); stopping.abort(); clearInterval(pulsing); clearInterval(counting); clearTimeout(arenaIdle); arena?.stop(); voice.stop(); live.stop(); stopScene?.(); document.title = S.pageTitle; };
 }

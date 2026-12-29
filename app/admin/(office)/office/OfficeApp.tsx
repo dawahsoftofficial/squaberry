@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronsUp, Crosshair, Eye, List, Send, UserRound, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, ChevronsUp, Crosshair, Eye, List, Mic, MicOff, Send, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { memo, useEffect, useRef, type CSSProperties } from 'react';
 import { saveOfficeAction, tickOfficeTaskAction } from '../../office-actions';
 import Logo from '@/components/Logo';
@@ -20,6 +20,7 @@ const Shell = memo(function Shell({ name }: { name: string }) {
         <p className="where" id="where" />
         <p className="berries" id="berries" hidden><i /><span /></p>
         <nav className="tools" aria-label="Office tools">
+          <button type="button" data-act="mic" aria-pressed="false" title="Hold V to talk, or tap V to leave your mic on"><i className="on"><Mic /></i><i className="off"><MicOff /></i><span>Talk</span></button>
           <button type="button" id="view-button" data-act="view" aria-pressed="false"><Eye /><span id="view-label">First person</span></button>
           <button type="button" data-act="look"><UserRound /><span>Avatar</span></button>
           <button type="button" data-act="list" aria-pressed="false"><List /><span id="list-label">List view</span></button>

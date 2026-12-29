@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ChevronsUp, Crosshair, Heart, Maximize, Menu, RotateCw, Scan, Volume2, VolumeX, Zap } from 'lucide-react';
+import { ArrowDownToLine, ChevronsUp, Crosshair, Heart, Maximize, Menu, Mic, MicOff, RotateCw, Scan, Volume2, VolumeX, Zap } from 'lucide-react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import Logo from '@/components/Logo';
@@ -14,6 +14,7 @@ function ArenaShell() {
         <div className="ar-brand"><span className="mark"><Logo variant="mark" local alt="" /></span><b>Office Arena</b></div>
         <p id="a-link" role="status" hidden />
         <div className="tools" role="group" aria-label="Game tools">
+          <button type="button" data-act="mic" aria-pressed="false" aria-label="Talk"><i className="on"><Mic /></i><i className="off"><MicOff /></i></button>
           <button type="button" data-act="sound" aria-pressed="true" aria-label="Sound"><i className="on"><Volume2 /></i><i className="off"><VolumeX /></i></button>
           <button type="button" data-act="full" aria-label="Full screen"><Maximize /></button>
           <button type="button" data-act="menu" aria-label="Menu"><Menu /></button>

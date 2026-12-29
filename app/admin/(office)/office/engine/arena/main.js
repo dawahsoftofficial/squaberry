@@ -20,15 +20,15 @@ import { buildStreet, daylight, indoors, readKit, ScoreScreen, SUN } from './str
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const show = (el, on) => { if (el.hidden === on) el.hidden = !on; };
-const KEYS = [[['W', 'A', 'S', 'D'], 'Move'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Left click'], 'Fire'], [['Space'], 'Jump'], [['Right click'], 'Aim'], [['C', 'Ctrl'], 'Crouch'], [['R'], 'Reload'], [['E'], 'Pick up'], [['1–5', 'Wheel'], 'Change gun'], [['Tab'], 'Scores'], [['Esc'], 'Menu']];
+const KEYS = [[['W', 'A', 'S', 'D'], 'Move'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Left click'], 'Fire'], [['Space'], 'Jump'], [['Right click'], 'Aim'], [['C', 'Ctrl'], 'Crouch'], [['R'], 'Reload'], [['E'], 'Pick up'], [['1–5', 'Wheel'], 'Change gun'], [['V'], 'Talk, tap to stay on'], [['Tab'], 'Scores'], [['Esc'], 'Menu']];
 const THUMBS = [[['Left thumb'], 'Move (push far to run)'], [['Right thumb'], 'Look around'], [['Fire'], 'Hold and slide to aim'], [['Gun pictures'], 'Change gun']];
 const saved = { get(key) { try { return localStorage.getItem(key); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, value); } catch { /* storage can be off */ } } };
 
 /**
  * Opens straight away with a loading bar. `send(message)` and `clog()` reach the live service, `me()` is your id,
- * `short(name)` the name to show, `named(ids)` a list of people in words, `leave(why)` goes back to the office.
+ * `short(name)` the name to show, `named(ids)` a list of people in words, `mic()` turns your microphone on or off, `leave(why)` goes back to the office.
  */
-export function createArena({ send, clog, me: myId, short, named, leave: toOffice, quiet }) {
+export function createArena({ send, clog, me: myId, short, named, mic, leave: toOffice, quiet }) {
   const host = document.createElement('div'); host.className = 'arena is-intro'; document.body.append(host); const unmount = mountShell(host);
   const stopping = new AbortController(), { signal } = stopping, listen = (target, type, fn, options = {}) => target.addEventListener(type, fn, { signal, ...options });
   const $ = (id) => host.querySelector(`#a-${id}`), body = host, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -197,7 +197,7 @@ async function run() {
   listen($('intro'), 'submit', (e) => { e.preventDefault(); begin(); }); listen($('again'), 'click', begin); for (const id of ['quit', 'done']) listen($(id), 'click', quit);
   listen($('bots'), 'click', () => setBots(!botsOn));
   listen($('resume'), 'click', async () => { $('resume').disabled = true; await enter(); $('resume').disabled = false; if (!inMatch()) document.exitPointerLock?.(); else if (touch || document.hasFocus()) resume(); });
-  const actions = { sound(b) { wake(); sound.set(!sound.on); b.setAttribute('aria-pressed', sound.on); }, async full() { if (document.fullscreenElement) document.exitFullscreen(); else await goFull(); }, menu: openMenu };
+  const actions = { mic, sound(b) { wake(); sound.set(!sound.on); b.setAttribute('aria-pressed', sound.on); }, async full() { if (document.fullscreenElement) document.exitFullscreen(); else await goFull(); }, menu: openMenu };
   if (quiet) { sound.set(false); host.querySelector('[data-act=sound]').setAttribute('aria-pressed', false); }
   listen(host.querySelector('.tools'), 'click', (e) => { const b = e.target.closest('button'); if (b) { actions[b.dataset.act](b); if (b.dataset.act !== 'menu') b.blur(); } });
   listen(document, 'pointerlockchange', () => { if (!document.pointerLockElement && !free) letGo(); if (document.pointerLockElement) free = false; });
@@ -347,7 +347,7 @@ async function run() {
   const close = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); mode = 'closed'; api?.rest(); play.street(false); host.hidden = true; };
   listen($('back'), 'click', () => toOffice());
   return {
-    ready,
+    ready, host,
     /** Shows the start screen (loading first, the first time). */
     open() { host.hidden = false; mode = 'lobby'; if (api) { api.lobby(); api.go(); } drawStatus(); $('intro-title').focus(); },
     close,

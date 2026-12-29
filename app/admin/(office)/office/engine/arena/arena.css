@@ -23,7 +23,7 @@
 .arena .ar-brand{display:flex;align-items:center;gap:10px;padding:0 15px 0 12px}.arena .ar-brand b{font-size:20px;white-space:nowrap}.arena .mark svg{width:26px;height:31px}
 .arena #a-link{padding:7px 13px;border-radius:11px;background:var(--glass);color:var(--fg-2);font-size:14px;line-height:1.25}
 .arena .tools{display:flex;gap:2px;margin-left:auto;padding:2px}.arena .tools button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:13px;background:none}.arena .tools button:hover{background:rgba(255,255,255,.1)}
-.arena .tools .off,.arena [data-act=sound][aria-pressed=false] .on{display:none}.arena [data-act=sound][aria-pressed=false] .off{display:block}.arena.is-intro [data-act=menu],.arena.is-over [data-act=menu],.arena.no-full [data-act=full]{display:none}
+.arena .tools .off,.arena .tools [aria-pressed=false] .on{display:none}.arena .tools [aria-pressed=false] .off{display:block}.arena [data-act=mic][aria-pressed=true]{background:#fffffd;color:#1c1c1c}.arena.is-intro [data-act=menu],.arena.is-over [data-act=menu],.arena.no-full [data-act=full]{display:none}
 
 .arena #a-intro h2{font-size:30px}
 .arena #a-intro{position:fixed;z-index:20;top:50%;right:clamp(18px,6vw,96px);width:380px;max-height:calc(100dvh - 104px);overflow:auto;padding:24px;display:grid;gap:12px;transform:translateY(calc(-50% + 34px))}

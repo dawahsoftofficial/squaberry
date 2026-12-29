@@ -1,6 +1,6 @@
 // `npm run office`: the Squaberry Office's live service (WebSocket) on 127.0.0.1:${OFFICE_PORT:-4092}.
 // nginx passes /admin/office/live to it (deploy/nginx-ploi.conf). It relays who is where, knocks and chat,
-// and runs the games: laser tag and Office Arena. Everything is in memory: chat goes only to the people in the same room at that moment
+// passes voices on to the people who may hear them, and runs the games: laser tag and Office Arena. Everything is in memory: chat goes only to the people in the same room at that moment
 // and is never stored or logged. Who someone is comes from a ticket the site signs (lib/office-live/ticket.mjs).
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
@@ -8,6 +8,7 @@ import { ArenaMatch } from '../lib/office-live/arena/match.mjs';
 import { cleanLook, isRoom, spaceAt, START } from '../lib/office-live/layout.mjs';
 import { LaserGame } from '../lib/office-live/laser.mjs';
 import { readTicket } from '../lib/office-live/ticket.mjs';
+import { loudness } from '../lib/office-live/voice.mjs';
 
 const secret = process.env.ADMIN_SESSION_SECRET ?? '';
 if (secret.length < 32) { console.error('ADMIN_SESSION_SECRET must be set to at least 32 characters.'); process.exit(1); }
@@ -94,6 +95,21 @@ function move(p, m) {
   if (from !== to) changedSpace(p, from);
 }
 
+// --- Voice -------------------------------------------------------------------------------------------
+// Opus packets, passed on as they come and never kept. Each listener's copy says who is talking and how loud.
+const hearers = (p) => [...people.values()].filter((o) => o.ears && o.ws.readyState === 1).map((o) => [o, loudness(p, o)]).filter(([, loud]) => loud > 0);
+function speak(p, packet) {
+  const now = Date.now(); if (now - (p.spokeAt ?? 0) > 1000) { p.spokeAt = now; p.spoke = 0; }
+  if (!p.mic || ++p.spoke > 75 || packet.length < 2 || packet.length > 1200) return;
+  for (const [other, loud] of hearers(p)) {
+    if (other.ws.bufferedAmount > 24_000) continue; // a slow connection: skip rather than fall behind
+    const copy = Buffer.allocUnsafe(packet.length + 5); copy.writeInt32BE(p.id, 0); copy.writeUInt8(Math.round(loud * 255), 4); packet.copy(copy, 5); other.ws.send(copy);
+  }
+}
+/** Tells people with their mic on who can hear them. */
+function tellHeard(p, force) { const ids = p.mic ? hearers(p).map(([o]) => o.id).sort((a, b) => a - b) : [], key = ids.join(); if (!force && key === p.heard) return; p.heard = key; send(p, { t: 'heard', ids }); }
+setInterval(() => { for (const p of people.values()) if (p.mic) tellHeard(p); }, 250);
+
 // --- People ------------------------------------------------------------------------------------------
 function applyTicket(p, ticket) {
   const before = p.room;
@@ -142,6 +158,7 @@ const handlers = {
     for (const other of people.values()) if (other.space === p.space) send(other, { t: 'chat', from: p.id, space: p.space, text });
   },
   meeting(p) { if (p.space !== 'meeting' || Date.now() - (p.called ?? 0) < 10_000) return; p.called = Date.now(); all({ t: 'called', from: p.id }, p); },
+  voice(p, m) { p.ears = m.ears === true; p.inArena = m.arena === true; const was = p.mic; p.mic = m.mic === true; if (p.mic) tellHeard(p, !was); },
   todos: (p) => { if (Date.now() - (p.told ?? 0) > 500) { p.told = Date.now(); all({ t: 'todos' }, p); } },
   'laser-join': (p) => { arena.leave(p.id); if (!laser.join(p.id, p.name)) send(p, { t: 'full' }); },
   'laser-leave'(p) { if (!laser.has(p.id)) return; laser.leave(p.id); if (p.space === 'arena') Object.assign(p, { x: START.x, z: START.z, space: 'outside', dirty: true }); },
@@ -174,6 +191,7 @@ sockets.on('connection', (ws) => {
   const hello = setTimeout(() => ws.close(4003, 'No ticket'), 8000);
   ws.on('message', (data, binary) => {
     const now = Date.now(); if (now - since > 1000) { since = now; count = 0; }
+    if (binary && person) { if (people.get(person.id) === person) speak(person, data); return; }
     if (binary || ++count > MESSAGES_PER_SECOND * 2) return ws.close(1008, 'Too many messages');
     let m; try { m = JSON.parse(data.toString()); } catch { return; }
     if (!m || typeof m !== 'object') return;
