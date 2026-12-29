@@ -6,7 +6,7 @@
 // Accents: Lahori for most, Pashto for the tea stall and the naan wala, Sindhi for the maid and the scrap man, and the
 // beggar's own whine.
 /** Which recording of a cast is in use. A new one needs names of its own, because browsers keep the old clips for 30 days. */
-const TAKE = { chai: 2, naan: 2, raddi: 2, garam: 2, sabzi: 2, paan: 2, raksha: 2, abba: 2, dukan: 2, mistri: 2, chacha: 2, mamu: 2 };
+const TAKE = { chai: 2, naan: 2, raddi: 2, garam: 2, sabzi: 2, paan: 2, raksha: 2, abba: 2, dukan: 2, mistri: 2, chacha: 2, mamu: 2, halwai: 2 };
 const names = (cast, kind, n) => Array.from({ length: n }, (_, i) => `v${TAKE[cast] ?? ''}-${cast}-${kind}${i + 1}`);
 const COUNTS = { near: 4, talk: 3, bump: 1, hurt: 2, out: 2 };
 const CASTS = {

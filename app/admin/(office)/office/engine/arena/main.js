@@ -174,7 +174,7 @@ async function run() {
         const k = (calm ? 0.5 : 1) * (1 - 0.3 * p.aim) * (1 - 0.25 * p.crouch); push.up += g.kick * k; push.side += (Math.random() - 0.5) * 2 * g.side * k; kick = Math.min(0.09, kick + Math.min(0.05, g.kick) * (calm ? 0.35 : 1)); drawn = Math.max(drawn, 1); cycle = 0;
       } else a.shoot();
       if (gun === 'flame') { spraying.set(p, clock + 0.14); return; }
-      if (gun === 'knife') { const r = rays[0]; if (r && !r.sky) { if (r.who) fx.cloth(r.x, r.y, r.z, f); else fx.impact(r.x, r.y, r.z, r.normal, 0.5); const [w, q] = where(r); play.chip(w, q); } return; }
+      if (gun === 'knife') { const r = rays[0]; if (r && !r.sky) { if (r.who) fx.cloth(r.x, r.y, r.z, f); else fx.impact(r.x, r.y, r.z, r.normal, 0.5); const [w, q] = where(r); play.chip(w * 0.3, q); } return; }
       if (p.me) { const side = 0.13 * (1 - p.aim); m = { x: p.x + c * side + f.x * 0.9, y: p.y + eyes(p) - 0.1 + f.y * 0.9, z: p.z - sn * side + f.z * 0.9 }; fx.flash(m.x, m.y, m.z, 5 * big, 0.05); held[gun].updateWorldMatrix(true, false); if (me.aim < 0.8 || gun !== 'sniper') { const q = held[gun].localToWorld(v3.set(...HOLD[gun].muzzle)); handFx.muzzle(q.x, q.y, q.z, { x: 0, y: 0, z: -1 }, big * 0.55, true); } }
       else { const q = muzzleOf(a, gun); m = q ? { x: q.x, y: q.y, z: q.z } : { x: p.x, y: p.y + 1.4, z: p.z }; fx.muzzle(m.x, m.y, m.z, f, big); }
       if (gun === 'rocket') for (let i = 0; i < 9; i++) fx.puff(m.x - f.x * 1.6, m.y, m.z - f.z * 1.6, -f.x * (2 + i * 0.5), 0.4, -f.z * (2 + i * 0.5), { size: 0.2, grow: 1.2, life: 1 + i * 0.08, a: 0.4, r: 0.55, g: 0.53, b: 0.5, drag: 2.4 }); // the blast out of the back

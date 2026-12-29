@@ -46,7 +46,7 @@ export class Online {
     this.tvOff = new Set(m.tvs); game.doors = doors.map((d, n) => { const open = (m.open ?? []).includes(n); d.solid.off = open; return { ...d, n, open }; }); game.crowd.layOut(); for (const n of m.down ?? []) { const f = game.crowd.list[n]; if (f) { f.down = 1; game.crowd.solid(f, true); } } this.locals(m.folk, m.at);
     this.who(m.players, m.bots, m.level, true); this.start(m.yaw); readOwn(this.me, m.me); this.tell('all', {});
   }
-  /** The locals who walk about: number, place, way they face, speed, running (1), frozen (2) or not there (3). */
+  /** The locals who walk about: number, place, way they face, speed, running (1) or frozen (2). */
   locals(list, at) { for (const [n, x, y, z, yaw, speed, mode] of list ?? []) { const f = this.game.crowd.list[n]; if (f?.moves) (f.past ??= []).push({ at, x, y, z, yaw, speed, mode }); } }
   who(cards, bots, level, reset = false) {
     this.bots = bots; this.level = level; const { game } = this, was = game.players;
@@ -115,7 +115,7 @@ export class Online {
     let k = b ? clamp((at - a.at) / (b.at - a.at), 0, 1) : 0; const o = b ?? a, far = Math.hypot(o.x - a.x, o.z - a.z) > 3; if (far) k = 1; const on = b && at > b.at ? b : null, more = on ? Math.min(0.12, at - on.at) : 0;
     Object.assign(p, { x: mix(a.x, o.x, k) + (on ? on.vx * more : 0), y: mix(a.y, o.y, k), z: mix(a.z, o.z, k) + (on ? on.vz * more : 0), yaw: turn(a.yaw, o.yaw, k), pitch: mix(a.pitch, o.pitch, k), vx: mix(a.vx, o.vx, k), vz: mix(a.vz, o.vz, k), crouch: mix(a.crouch, o.crouch, k), aim: mix(a.aim, o.aim, k), gun: o.gun, load: o.load, air: o.bits & 1 ? 1 : 0, ground: !(o.bits & 1), running: Boolean(o.bits & 2), burn: o.bits & 4 ? 1 : 0, boots: Boolean(o.bits & 8) });
   }
-  wander(f) { const l = f.past, at = this.view; while (l.length > 2 && l[1].at <= at) l.shift(); const a = l[0], b = l[1] ?? a; if (!a) return; const k = b === a || Math.hypot(b.x - a.x, b.z - a.z) > 3 ? 1 : clamp((at - a.at) / (b.at - a.at), 0, 1); Object.assign(f, { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k), yaw: turn(a.yaw, b.yaw, k), speed: mix(a.speed, b.speed, k), mode: b.mode, gone: b.mode === 3 }); }
+  wander(f) { const l = f.past, at = this.view; while (l.length > 2 && l[1].at <= at) l.shift(); const a = l[0], b = l[1] ?? a; if (!a) return; const k = b === a || Math.hypot(b.x - a.x, b.z - a.z) > 3 ? 1 : clamp((at - a.at) / (b.at - a.at), 0, 1); Object.assign(f, { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k), yaw: turn(a.yaw, b.yaw, k), speed: mix(a.speed, b.speed, k), mode: b.mode }); }
   /** Where to draw yourself: between two steps, easing out any correction. */
   spot() { const { me, before: b, slip: s } = this, k = this.left / STEP; return { x: mix(b.x, me.x, k) + s.x, y: mix(b.y, me.y, k) + s.y, z: mix(b.z, me.z, k) + s.z }; }
   act(what) { if (this.on && this.me.alive && this.acts.length < 4) this.acts.push(what); }

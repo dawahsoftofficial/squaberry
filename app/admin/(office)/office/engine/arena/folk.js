@@ -1,4 +1,4 @@
-// The people of the bazaar: shopkeepers, a family, granny on her bed, a beggar who follows you, a little boy who sings. They are the same
+// The people of the bazaar: shopkeepers, a family, granny on her bed, a beggar who follows you, a little boy who stands singing. They are the same
 // bodies the players use, in shalwar kameez painted over their clothes. The live service moves the ones who walk and
 // says who has been hit (lib/office-live/arena/crowd.mjs); this file draws them. Loud noises make them duck. What they
 // say is in voices.js.
@@ -9,7 +9,7 @@ import { Person } from './people.js';
 import { folk } from '@/lib/office-live/arena/map.mjs';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), Q = Math.PI / 2, PI2 = Math.PI * 2;
-const goes = (f) => Boolean(f.walk || f.beg || f.follow);
+const goes = (f) => Boolean(f.walk || f.beg);
 /** body: whose body it is. vest: a waistcoat over the kameez. bald: no hair. beard: 1 moustache, 2 beard, 3 white beard. */
 const LOOK = {
   chai: { body: '07', kameez: '#e9e4d6', shalwar: '#e4dfd0', vest: '#5a4630', hat: 'pakol', hatColor: '#8d7450', beard: 2 },
@@ -120,7 +120,7 @@ const ACTS = {
   naan: (t) => { const k = Math.max(0, s(t * 1.3)); return [[-0.14, 1.02 - 0.12 * k, 0.4 + 0.16 * k], [0.14 + 0.05 * s(t * 5), 1.0 + 0.05 * Math.abs(s(t * 5)), 0.4]]; }, call: (t) => { const k = clamp(s(t * 0.9) * 2, 0, 1); return [[-0.3, 1.0 + 0.5 * k + 0.05 * s(t * 6) * k, 0.3], [0.2 - 0.1 * k, 0.96 + 0.42 * k, 0.24]]; },
   laugh: (t) => { const k = clamp(s(t * 0.7) * 2 - 0.4, 0, 1); return [[-0.16 + 0.1 * k * s(t * 9), 0.98 + 0.16 * k, 0.36], [0.16 - 0.1 * k * s(t * 9), 0.98 + 0.12 * k, 0.36]]; }, rest: (t) => [[-0.14, 0.99 + 0.012 * s(t * 1.2), 0.2], [0.14, 0.99 + 0.012 * s(t * 1.2), 0.2]],
   mop: (t) => [[-0.02 + 0.26 * s(t * 1.7), 0.3, 0.56 + 0.05 * c(t * 1.7)], [0.2, 0.62, 0.34]], beg: (t) => [[-0.12, 1.13 + 0.05 * s(t * 2.1), 0.46], [0.27, 0.98, 0.16]], carry: () => [[-0.27, 0.92, 0.2], [0.24, 1.18, 0.34]], sack: () => [null, [0.13, 1.42, 0.13]],
-  sing: (t) => [[-0.27 - 0.08 * s(t * 0.9), 1.16 + 0.16 * s(t * 1.35), 0.34 + 0.05 * c(t * 0.9)], [0.1, 1.17 + 0.012 * s(t * 1.8), 0.36]],
+  sing: (t) => [[-0.27 - 0.08 * s(t * 0.9), 1.16 + 0.16 * s(t * 1.35), 0.34 + 0.05 * c(t * 0.9)], [0.24 + 0.07 * s(t * 0.8 + 1), 1.1 + 0.12 * s(t * 1.35 + 2.2), 0.34]],
 };
 const TOOL = {
   mop: (m) => m.box(0.3, 0.03, 0.2, { mat: 'cloth', color: '#b9b2a4', at: [0, -0.06, 0.1] }), beg: (m) => { m.lathe([[0, 0], [0.05, 0], [0.085, 0.05], [0.08, 0.05], [0.045, 0.01], [0, 0.008]], { mat: 'metal', color: '#b9bec1', at: [0.02, 0.01, 0.07] }, 14); for (let i = 0; i < 4; i++) m.tube(0.012, 0.004, { mat: 'metal', color: i % 2 ? '#d9b24a' : '#cfd3d6', at: [0.02 + (i % 2) * 0.03, 0.026 + i * 0.003, 0.06 + i * 0.01] }, 0.012, 8); },
@@ -134,8 +134,6 @@ const LEFT = {
   carry: (m) => { const o = { mat: 'metal', color: '#9aa0a2' }; m.ring(0.13, 0.006, { ...o, at: [0, -0.14, 0.05], turn: [Q, 0, 0] }, 5, 18); for (const a of [0, 2.1, 4.2]) m.bar([Math.cos(a) * 0.13, -0.14, 0.05 + Math.sin(a) * 0.13], [0, 0.0, 0.03], 0.005, o, 5); for (let i = 0; i < 6; i++) m.tube(0.026, 0.075, { mat: 'gloss', color: i % 3 ? '#c98a4a' : '#dfe9e4', at: [Math.cos(i * 1.05) * 0.1, -0.14, 0.05 + Math.sin(i * 1.05) * 0.1] }, 0.03, 9); },
   sack: (m) => { const o = { mat: 'cloth', color: '#b79f78' }; m.bar([0, 0, 0.02], [0.04, 0.02, -0.16], 0.03, o, 8); m.ball(0.27, { ...o, at: [0.06, -0.26, -0.4], scale: [0.95, 1.2, 0.82] }, 14, 10); m.box(0.16, 0.12, 0.03, { mat: 'cloth', color: '#4f7a8a', at: [0.1, -0.2, -0.62], turn: [0.1, 0.1, 0.2] }); },
 };
-/** The little singer's phone, with the clip on it: where its screen is in his hand, and how big. */
-const PHONE = { y: 0.05, z: 0.062, w: 0.2, h: 0.1125 }; LEFT.sing = (m) => m.box(PHONE.w + 0.024, PHONE.h + 0.016, 0.014, { mat: 'gloss', color: '#15161a', at: [0, PHONE.y, PHONE.z - 0.009] });
 const SITS = /^(sit|laugh)$/;
 const A = new THREE.Vector3(), F = new THREE.Vector3(), T = new THREE.Vector3(), P = new THREE.Vector3(), X = new THREE.Vector3();
 class Local {
@@ -150,8 +148,6 @@ class Local {
   stand() { const { s: q, p } = this; p.root.position.set(q.x, (q.y ?? 0) + this.up, q.z); p.root.rotation.set(0, q.yaw ?? this.f.turn, 0); }
   fall() { this.out = true; this.duck = 0; if (this.f.act !== 'rest') this.p.fall(); this.show(false); }
   rise() { if (!this.out) return; this.out = false; this.p.stand(); this.low = 0; this.stand(); this.show(true); }
-  /** Where the screen in his hand is, and which way it faces. */
-  get screen() { const r = this.p.root; r.updateWorldMatrix(true, false); const at = r.localToWorld(new THREE.Vector3(this.left.position.x, this.left.position.y + PHONE.y, this.left.position.z + PHONE.z)); return { x: at.x, y: at.y, z: at.z, turn: r.rotation.y, w: PHONE.w * this.small, h: PHONE.h * this.small }; }
   show(on) { if (this.tool) this.tool.visible = on; if (this.left) this.left.visible = on; }
   reach(side, [x, y, z], over) { const p = this.p, e = side === 'R' ? 1 : -1, q = p.root.quaternion; p.root.localToWorld(A.set(x, y, z)); F.set(over ? e * 0.7 : e * 0.25, over ? 0.3 : -0.35, over ? -0.4 : 1).normalize().applyQuaternion(q); T.set(e, 0.5, 0).normalize().applyQuaternion(q); P.set(-e * 0.8, over ? 0.1 : -1, over ? 0.5 : -0.3).applyQuaternion(q); p.arm(side, A, F, T, P); }
   /** Both feet flat and side by side: the animation's own resting pose is a fighter's, one leg back. `k`: how much of it. */
@@ -203,7 +199,7 @@ export function bazaarFolk(group, { calm, small, ...tools }) {
       turn++; if (camera) view.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       all.forEach((l, i) => {
         const q = l.s, d = camera ? Math.hypot(q.x - camera.position.x, q.z - camera.position.z) : 0; l.speed += ((goes(l.f) ? q.speed ?? 0 : 0) - l.speed) * Math.min(1, dt * 9); l.mode = q.mode === 1 ? 1 : 0; if (q.mode === 2) l.duck = Math.max(l.duck, 0.2);
-        ball.center.set(q.x, (q.y ?? 0) + 0.9, q.z); const seen = !q.gone && d < FAR && (d < 5 || view.intersectsSphere(ball)); l.p.root.visible = seen; for (const o of l.shadow) o.castShadow = d < 10;
+        ball.center.set(q.x, (q.y ?? 0) + 0.9, q.z); const seen = d < FAR && (d < 5 || view.intersectsSphere(ball)); l.p.root.visible = seen; for (const o of l.shadow) o.castShadow = d < 10;
         l.owed += dt; if (!seen || (calm && !l.out && !goes(l.f) && !l.duck && l.low < 0.01 && l.t > 1) || (d > 13 && (turn + i) % (d > 20 ? 4 : 3))) { if (!seen) { l.duck = Math.max(0, l.duck - dt); l.owed = Math.min(l.owed, 0.1); } return; } l.update(Math.min(l.owed, 0.1), d < 6 ? camera?.position : null); l.owed = 0;
       });
     },

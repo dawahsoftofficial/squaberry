@@ -1,7 +1,7 @@
 // The screens in the bazaar: the televisions in the tea place and in the family's sitting room, and the little one on the back of a raksha that plays
 // its song. Both use YouTube's own player, in a frame that lies under the game's picture: the screen in the 3D world is
 // a hole you see it through, so people and walls in front still hide it. A player is only fetched when somebody comes
-// near, and stops when they leave. So does the clip on the little singer's phone. The security policy (next.config.ts) allows frames from this one address for it.
+// near, and stops when they leave. So does the little singer's clip, of which you only hear the sound. The security policy (next.config.ts) allows frames from this one address for it.
 import * as THREE from 'three';
 import { place, props } from '@/lib/office-live/arena/map.mjs';
 import { sound } from './sound.js';
@@ -15,8 +15,8 @@ const SONGS = [['fFM7gq5IAiM', 45], ['ItGJWOz29jk', 30], ['x4S1MSVgESI', 30], ['
 /** What the little singer sings: from and to in seconds, and how long he rests before he sings it again. */
 const SUNG = { clip: 'XhOkCVrc2aY', from: 37, till: 75, rest: 15 };
 
-/** One player. `till`: it stops there, rests, and starts again. `spot`: where its screen is, { x, y, z, turn, w, h, clip, from }, or nothing when it should be off. */
-function player(stage, scene, { title, W, H, list, loud, reach, till = 0, rest = 0 }) {
+/** One player. `till`: it stops there, rests, and starts again. `unseen`: only its sound. `spot`: where its screen is, { x, y, z, turn, w, h, clip, from }, or nothing when it should be off. */
+function player(stage, scene, { title, W, H, list, loud, reach, till = 0, rest = 0, unseen = false }) {
   const hole = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0, opacity: 0, transparent: true, blending: THREE.NoBlending, fog: false, toneMapped: false })); hole.visible = false; scene.add(hole);
   const screen = new THREE.Matrix4(), page = new THREE.Matrix4(), m = new THREE.Matrix4(), v = new THREE.Vector3(), out = new THREE.Vector3(); let box = null, frame = null, on = false, level = 0, beat = 0, again = 0, up = false, clip = '', at = null, time = 0, wait = 0, deaf = 0;
   const tell = (func, args = []) => frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), FROM);
@@ -36,7 +36,7 @@ function player(stage, scene, { title, W, H, list, loud, reach, till = 0, rest =
       if (till && up) { deaf -= dt; if (on) time += dt; if (wait > 0) { if ((wait -= dt) <= 0) { time = spot?.from ?? 0; deaf = 1.5; tell('seekTo', [time, true]); } } else if (time >= till) wait = rest; if (wait > 0) play = false; }
       at = spot ?? at; if (!at || !sound.voices) { if (box) stop(); return; } if (spot && box && spot.clip !== clip) stop(); if (!box) { if (!spot || !play) return; start(spot); }
       if (Boolean(play) !== on) { on = Boolean(play); tell(on ? 'playVideo' : 'pauseVideo'); }
-      hole.position.set(at.x, at.y, at.z); hole.rotation.y = at.turn; hole.scale.set(at.w, at.h, 1); hole.updateMatrixWorld(); hole.visible = up && on; out.set(Math.sin(at.turn), 0, Math.cos(at.turn)); v.copy(camera.position).sub(hole.position); const front = v.dot(out) > 0.05, d = v.length(); v.copy(hole.position).applyMatrix4(camera.matrixWorldInverse);
+      hole.position.set(at.x, at.y, at.z); hole.rotation.y = at.turn; hole.scale.set(at.w, at.h, 1); hole.updateMatrixWorld(); hole.visible = up && on && !unseen; out.set(Math.sin(at.turn), 0, Math.cos(at.turn)); v.copy(camera.position).sub(hole.position); const front = v.dot(out) > 0.05, d = v.length(); v.copy(hole.position).applyMatrix4(camera.matrixWorldInverse);
       if (hole.visible && front && v.z < 0.6) { // Page pixels to the screen's corners, the way the camera sees them.
         page.set(1 / W, 0, 0, -0.5, 0, -1 / H, 0, 0.5, 0, 0, 0, 0, 0, 0, 0, 1); screen.set(w / 2, 0, 0, w / 2, 0, -h / 2, 0, h / 2, 0, 0, 0, 0, 0, 0, 0, 1); m.copy(screen).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(hole.matrixWorld).multiply(page); const e = m.elements; e[2] = e[6] = e[14] = 0; e[10] = 1; const k = 1 / (Math.abs(e[15]) > 1e-6 ? e[15] : 1e-6); box.style.transform = `matrix3d(${e.map((n) => +(n * k).toPrecision(9)).join(',')})`;
         box.style.visibility = e[15] > 0 ? 'visible' : 'hidden';
@@ -82,9 +82,8 @@ export function createTvs(stage, scene) {
 
 /** The song on the rakshas: only the nearest one plays, softly, and E by it stops it (or starts it again). The same goes for the little singer. Your own switch: others keep theirs. */
 export function createRides(stage, scene) {
-  const p = player(stage, scene, { title: 'Song on the raksha', W: 640, H: 360, loud: 42, reach: 8.5 }), voice = player(stage, scene, { title: 'The little singer', W: 640, H: 360, loud: 82, reach: 10, till: SUNG.till, rest: SUNG.rest }); let rides = [], now = null, off = new Set(), boy = null;
-  /** He is about, on his feet, and not by a television. */
-  const sings = () => boy && !boy.s.gone && !boy.duck && !off.has(boy) && !place.tvs?.some((t, n) => Math.hypot(boy.s.x - t.x, boy.s.z - t.z) < (n ? 6 : 9));
+  const p = player(stage, scene, { title: 'Song on the raksha', W: 640, H: 360, loud: 42, reach: 8.5 }), voice = player(stage, scene, { title: 'The little singer', W: 640, H: 360, loud: 57, reach: 10, till: SUNG.till, rest: SUNG.rest, unseen: true }); let rides = [], now = null, off = new Set(), boy = null;
+  const sings = () => boy && !boy.duck && !off.has(boy);
   const far = (r, q) => Math.hypot(r.x - q.x, r.z - q.z) + Math.abs((q.y ?? 0) - r.y) * 0.5;
   return {
     stop() { p.stop(); voice.stop(); }, close() { p.close(); voice.close(); }, get song() { return voice.playing ? voice.time : 0; }, get playing() { return p.playing ? now : null; }, get clip() { return p.clip; },
@@ -95,10 +94,10 @@ export function createRides(stage, scene) {
       const home = place.tvs?.[1]; if (home) for (const r of rides) if (Math.hypot(r.x - home.x, r.z - home.z) < 11) off.add(r); // those by the family's house wait for E, so the television can be heard
     },
     /** The raksha, or the boy, right in front of you. */
-    facing(me, yaw) { if (boy && !boy.s.gone) { const dx = boy.s.x - me.x, dz = boy.s.z - me.z, d = Math.hypot(dx, dz); if (d < 2.6 && Math.abs(me.y - boy.y) < 1.2 && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (d || 1) > 0.82) return boy; } return rides.find((r) => { const dx = r.x - me.x, dz = r.z - me.z, s = Math.sin(r.ahead), c = Math.cos(r.ahead), side = Math.max(0, Math.abs(c * dx - s * dz) - 0.7), long = Math.max(0, Math.abs(s * dx + c * dz) - 1.35); return Math.hypot(side, long) < 1.3 && Math.abs(me.y - r.y) < 1.2 && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1) > 0.45; }) ?? null; },
+    facing(me, yaw) { if (boy) { const dx = boy.s.x - me.x, dz = boy.s.z - me.z, d = Math.hypot(dx, dz); if (d < 2.6 && Math.abs(me.y - boy.y) < 1.2 && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (d || 1) > 0.82) return boy; } return rides.find((r) => { const dx = r.x - me.x, dz = r.z - me.z, s = Math.sin(r.ahead), c = Math.cos(r.ahead), side = Math.max(0, Math.abs(c * dx - s * dz) - 0.7), long = Math.max(0, Math.abs(s * dx + c * dz) - 1.35); return Math.hypot(side, long) < 1.3 && Math.abs(me.y - r.y) < 1.2 && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1) > 0.45; }) ?? null; },
     plays: (r) => !off.has(r), toggle(r) { if (!off.delete(r)) off.add(r); },
     update(dt, camera, w, h, near, soft) {
-      if (!near || !boy || boy.s.gone) voice.stop(); else { const d = Math.hypot(boy.x - camera.position.x, boy.z - camera.position.z); voice.update(dt, camera, w, h, d < 14 ? { ...boy.screen, clip: SUNG.clip, from: SUNG.from } : null, d < 11 && sings(), soft); if (voice.playing && d < 9) soft = true; }
+      if (!near || !boy) voice.stop(); else { const d = Math.hypot(boy.x - camera.position.x, boy.z - camera.position.z); voice.update(dt, camera, w, h, d < 14 ? { x: boy.x, y: boy.y + 1.05, z: boy.z, turn: 0, w: 0.1, h: 0.1, clip: SUNG.clip, from: SUNG.from } : null, d < 11 && sings(), soft); if (voice.playing && d < 9) soft = true; }
       if (!near || !rides.length) { p.stop(); now = null; return; } const q = { x: camera.position.x, y: camera.position.y - 1.6, z: camera.position.z }; let best = null, d = 9.5; for (const r of rides) { const k = far(r, q); if (!off.has(r) && k < d) { d = k; best = r; } }
       if (best && best !== now && (!now || off.has(now) || far(now, q) > d + 1.5)) now = best; if (!now) return; if (far(now, q) > 24) { p.stop(); now = null; return; }
       p.update(dt, camera, w, h, { x: now.x + Math.sin(now.turn) * 1.294, y: now.y + 1.455, z: now.z + Math.cos(now.turn) * 1.294, turn: now.turn, w: 0.56, h: 0.315, clip: now.clip, from: now.from }, !off.has(now) && far(now, q) < 11, soft);
