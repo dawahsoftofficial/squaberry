@@ -1,9 +1,10 @@
 // `npm run office`: the Squaberry Office's live service (WebSocket) on 127.0.0.1:${OFFICE_PORT:-4092}.
 // nginx passes /admin/office/live to it (deploy/nginx-ploi.conf). It relays who is where, knocks and chat,
-// and runs laser tag. Everything is in memory: chat goes only to the people in the same room at that moment
+// and runs the games: laser tag and Office Arena. Everything is in memory: chat goes only to the people in the same room at that moment
 // and is never stored or logged. Who someone is comes from a ticket the site signs (lib/office-live/ticket.mjs).
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
+import { ArenaMatch } from '../lib/office-live/arena/match.mjs';
 import { cleanLook, isRoom, spaceAt, START } from '../lib/office-live/layout.mjs';
 import { LaserGame } from '../lib/office-live/laser.mjs';
 import { readTicket } from '../lib/office-live/ticket.mjs';
@@ -26,15 +27,18 @@ const card = (p) => ({ id: p.id, name: p.name, room: p.room, look: p.look, x: p.
 const ownerOf = (room) => [...people.values()].find((p) => p.room === room);
 const round = (n) => Math.round(n * 100) / 100;
 
-// --- Laser tag ---------------------------------------------------------------------------------------
+// --- Games -------------------------------------------------------------------------------------------
+const games = () => ({ laser: laser.status(), arena: arena.status() }), tellGames = () => all({ t: 'games', ...games() });
 const laser = new LaserGame(
   (message) => { for (const f of laser.people) send(people.get(f.id), message); },
-  () => all({ t: 'games', laser: laser.status() }),
+  tellGames,
 );
+const arena = new ArenaMatch((id, message) => send(people.get(id), message), tellGames); // Office Arena; `space: 'arena'` below is the Laser Yard
+arena.build();
 let last = performance.now();
 setInterval(() => {
-  const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
-  laser.tick(dt);
+  const now = performance.now(), real = (now - last) / 1000, dt = Math.min(0.1, real); last = now;
+  arena.tick(real); laser.tick(dt);
   if (laser.running) for (const f of laser.people) { const p = people.get(f.id); if (p) Object.assign(p, { x: round(f.x), z: round(f.z), r: round(f.r), s: 0, space: 'arena', dirty: true }); }
 }, 1000 / 30);
 
@@ -106,7 +110,7 @@ function arrive(ws, ticket) {
   left.delete(p.id); applyTicket(p, ticket);
   if (isRoom(p.space) && !mayEnter(p, p.space)) Object.assign(p, { x: START.x, z: START.z, space: 'outside' });
   people.set(p.id, p);
-  send(p, { t: 'welcome', x: p.x, z: p.z, people: [...people.values()].filter((o) => o !== p).map(card), laser: laser.status() });
+  send(p, { t: 'welcome', x: p.x, z: p.z, people: [...people.values()].filter((o) => o !== p).map(card), ...games() });
   all({ t: 'person', p: card(p), arrived: true }, p);
   return p;
 }
@@ -114,7 +118,7 @@ function depart(p) {
   if (people.get(p.id) !== p) return;
   const inGame = p.space === 'arena';
   left.set(p.id, { x: inGame ? START.x : p.x, z: inGame ? START.z : p.z, space: inGame ? 'outside' : p.space, grants: [...grants].filter(([, ids]) => ids.has(p.id)).map(([room]) => room), until: Date.now() + RESUME_MS });
-  people.delete(p.id); laser.leave(p.id);
+  people.delete(p.id); laser.leave(p.id); arena.leave(p.id);
   for (const ids of grants.values()) ids.delete(p.id);
   for (const ids of atDoor.values()) ids.delete(p.id);
   for (const room of knocks.keys()) if (dropKnock(room, p.id)) send(ownerOf(room), { t: 'knock-off', from: p.id });
@@ -139,11 +143,14 @@ const handlers = {
   },
   meeting(p) { if (p.space !== 'meeting' || Date.now() - (p.called ?? 0) < 10_000) return; p.called = Date.now(); all({ t: 'called', from: p.id }, p); },
   todos: (p) => { if (Date.now() - (p.told ?? 0) > 500) { p.told = Date.now(); all({ t: 'todos' }, p); } },
-  'laser-join': (p) => { if (!laser.join(p.id, p.name)) send(p, { t: 'full' }); },
+  'laser-join': (p) => { arena.leave(p.id); if (!laser.join(p.id, p.name)) send(p, { t: 'full' }); },
   'laser-leave'(p) { if (!laser.has(p.id)) return; laser.leave(p.id); if (p.space === 'arena') Object.assign(p, { x: START.x, z: START.z, space: 'outside', dirty: true }); },
   'laser-again': (p) => { if (laser.has(p.id)) laser.again(); },
   gm: (p, m) => laser.move(p.id, m.x, m.z, m.r, m.l, Date.now()),
   gf: (p, m) => laser.fire(p.id, m.dx, m.dz),
+  'arena-join'(p, m) { handlers['laser-leave'](p); if (!arena.join(p.id, p.name, m.look)) send(p, { t: 'arena-full' }); },
+  'arena-leave': (p) => arena.leave(p.id),
+  ai: (p, m) => arena.input(p.id, m),
 };
 
 // --- Connections -------------------------------------------------------------------------------------

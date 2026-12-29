@@ -142,7 +142,7 @@ export async function startScene(O, pick) {
   // ---------- Every frame ----------
   let last = performance.now(), slow = 0, frames = 0, spent = 0, promptIn = 0, handle = 0; const v3 = new THREE.Vector3();
   function frame() {
-    handle = requestAnimationFrame(frame); const now = performance.now(), real = (now - last) / 1000; last = now; if (document.hidden || lost) return; const dt = Math.min(real, 0.1); for (let r = dt; r > 1e-5; r -= 1 / 30) step(Math.min(r, 1 / 30)); if (S.list) return;
+    handle = requestAnimationFrame(frame); const now = performance.now(), real = (now - last) / 1000; last = now; if (document.hidden || lost || S.mode === 'arena') return; const dt = Math.min(real, 0.1); for (let r = dt; r > 1e-5; r -= 1 / 30) step(Math.min(r, 1 / 30)); if (S.list) return;
     const p = me.av.pos, tall = innerWidth < innerHeight, inG = inGame(), inB = p.x > -14 && p.x < 14 && p.z > -8.5 && p.z < 8.6, intro = S.mode === 'intro', meeting = S.sitting && S.here === 'meeting';
     const want = intro ? { pitch: 0.13, dist: tall ? 13 : 9.6, y: tall ? 1.5 : 1.75, x: p.x, z: p.z }
       : inG ? { pitch: 0.95, dist: tall ? 22 : 23, y: 0.4, x: tall ? p.x + (side ? -5 : 5) : ARENA.cx + (p.x - ARENA.cx) * 0.12, z: tall ? p.z * 0.75 : p.z * 0.2 }

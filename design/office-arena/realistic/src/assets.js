@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import table from '../assets/materials.json';
+import table from './materials.json';
 
 const FILES = window.FILES;
 /** One packed file as bytes. Each is unpacked once, then its text is dropped. */

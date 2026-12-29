@@ -46,6 +46,8 @@ export function createLive({ url, state, onState, onMessage, onStatus }) {
   return {
     send, take, refresh, later,
     get on() { return socket?.readyState === 1 && tries === 0; },
+    /** Bytes still waiting to go out: a slow connection. */
+    get clog() { return socket?.bufferedAmount ?? 0; },
     connect() { wanted = true; tries = 0; void open(); },
     stop() { wanted = false; clearInterval(minute); clearTimeout(retry); clearTimeout(soon); const ws = socket; socket = null; ws?.close(); },
   };

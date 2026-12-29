@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
-const src = fileURLToPath(new URL('../src/', import.meta.url)), out = fileURLToPath(new URL('../assets/', import.meta.url)), need = createRequire(src), get = async (n) => import(pathToFileURL(need.resolve(n)).href);
+const src = fileURLToPath(new URL('../src/', import.meta.url)), out = fileURLToPath(new URL('../../../../public/office-arena/', import.meta.url)), need = createRequire(src), get = async (n) => import(pathToFileURL(need.resolve(n)).href);
 const [down, raw, cut] = process.argv.slice(2).map((p) => path.resolve(p));
 const { NodeIO } = await get('@gltf-transform/core'), { EXTMeshoptCompression, KHRMeshQuantization } = await get('@gltf-transform/extensions'), { dedup, meshopt, prune, resample, weld } = await get('@gltf-transform/functions'), { MeshoptEncoder } = await get('meshoptimizer'), sharp = (await get('sharp')).default;
-await MeshoptEncoder.ready; await rm(out, { recursive: true, force: true }); for (const d of ['models', 'tex', 'sound']) await mkdir(out + d, { recursive: true });
+await MeshoptEncoder.ready; for (const d of ['models', 'tex', 'sound']) { await rm(out + d, { recursive: true, force: true }); await mkdir(out + d, { recursive: true }); }
 
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const steps = Object.fromEntries((await readFile(`${raw}/steps.txt`, 'utf8')).trim().split('\n').map((l) => l.trim().split(' ')));
@@ -52,5 +52,5 @@ await Promise.all(jobs.map(async ([name, file, size, q, o]) => {
 }));
 await sharp(`${raw}/sky.png`).resize(4096, 2048).webp({ quality: 80, effort: 6 }).toFile(`${out}tex/sky.webp`);
 for (const f of await readdir(cut)) if (f.endsWith('.mp3')) await copyFile(`${cut}/${f}`, `${out}sound/${f}`);
-await writeFile(`${out}materials.json`, JSON.stringify(tex, null, 1));
+await writeFile(`${src}materials.json`, JSON.stringify(tex, null, 1));
 for (const d of ['models', 'tex', 'sound']) { const l = await Promise.all((await readdir(out + d)).map(async (f) => [(await stat(`${out}${d}/${f}`)).size, f])); console.log(d, l.length, 'files', (l.reduce((a, b) => a + b[0], 0) / 1048576).toFixed(2), 'MB', l.sort((a, b) => b[0] - a[0]).slice(0, 14).map(([s, f]) => `${f} ${(s / 1024) | 0}`).join(', ')); }

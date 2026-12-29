@@ -9,16 +9,18 @@ import { play, sound } from './sound.js';
 
 const FLAGS = { sit: 1, crown: 2, mug: 4, arm: 8 };
 const GAMES = [
-  { id: 'laser', name: 'Laser Yard', line: 'Laser tag, two against two. One minute. Bots fill any empty places.', c: ['#3d72f5', '#7c55f7'] },
-  { id: 'arena', name: 'Office Arena', line: 'Everyone for themselves. Five guns, health and stamina.', c: ['#d4479c', '#f58a3d'], soon: 'Coming soon' },
+  { id: 'laser', name: 'Laser Yard', line: 'Laser tag, two against two. One minute. Bots fill any empty places.', max: 4, c: ['#3d72f5', '#7c55f7'] },
+  { id: 'arena', name: 'Office Arena', line: 'Everyone for themselves, with five guns. Five minutes. Bots fill the empty places.', max: 8, c: ['#d4479c', '#f58a3d'] },
 ];
+
+const nobody = (id) => ({ phase: 'idle', left: 0, ids: [], max: GAMES.find((g) => g.id === id).max, at: 0 });
 
 export async function startOffice({ root, state, url, save, tick }) {
   const stopping = new AbortController(), { signal } = stopping, $ = (id) => root.querySelector(`#${id}`), cls = root.classList;
   const listen = (target, type, fn, options = {}) => target.addEventListener(type, fn, { signal, ...options });
   const S = {
     mode: 'intro', state, me: state.me, here: 'outside', spot: { ...START, r: 0 }, others: new Map(), doors: {}, asks: [], chat: [], stay: 0,
-    sitting: null, list: false, fp: false, laser: { phase: 'idle', left: 0, ids: [], max: 4 }, laserAt: 0, link: 'idle', welcomed: false, cameFrom: {}, pageTitle: document.title,
+    sitting: null, list: false, fp: false, games: { laser: nobody('laser'), arena: nobody('arena') }, link: 'idle', welcomed: false, cameFrom: {}, pageTitle: document.title,
   };
   /** Shared with scene.js, which adds W (the building), me (your avatar) and the camera controls. */
   const O = { S, $, cls, listen, signal, W: null, me: null };
@@ -50,6 +52,7 @@ export async function startOffice({ root, state, url, save, tick }) {
       elsewhere: ['The office is open in another window. ', el('button', { type: 'button', onclick: () => live.connect() }, 'Use it here')],
       signin: ['You’ve been signed out. ', el('a', { href: '/admin/login' }, 'Sign in')],
     }[link] ?? []));
+    if ((link === 'elsewhere' || link === 'signin') && S.mode === 'arena') closeArena();
     emit();
   }
   function apply(next) {
@@ -71,13 +74,13 @@ export async function startOffice({ root, state, url, save, tick }) {
   const handlers = {
     welcome(m) {
       for (const id of [...S.others.keys()]) dropPerson(id);
-      m.people.forEach(addPerson); setLaser(m.laser);
+      m.people.forEach(addPerson); setGames(m); arena?.back();
       // After a page reload you carry on where you were; after a dropped connection, where you are now.
       if (!S.welcomed && Math.hypot(m.x - START.x, m.z - START.z) > 0.5) putMe(m.x, m.z, S.spot.r);
       if (!S.welcomed && S.here === 'outside' && !S.list) say(narrow() ? 'Tap the ground to walk there' : 'Walk up the path to the front door');
       S.welcomed = true; pulse(true); emit();
     },
-    gone() { for (const id of [...S.others.keys()]) dropPerson(id); S.asks = []; for (const room of Object.keys(S.doors)) if (S.doors[room] !== 'open') S.doors[room] = null; if (S.mode === 'game') { stopGame(false); say('The connection dropped, so the game stopped.'); } setLaser({ phase: 'idle', left: 0, ids: [], max: 4 }); emit(); },
+    gone() { for (const id of [...S.others.keys()]) dropPerson(id); S.asks = []; for (const room of Object.keys(S.doors)) if (S.doors[room] !== 'open') S.doors[room] = null; if (S.mode === 'game') { stopGame(false); say('The connection dropped, so the game stopped.'); } setGames({ laser: nobody('laser'), arena: nobody('arena') }); arena?.gone(); emit(); },
     person(m) {
       const old = S.others.get(m.p.id);
       if (old) { Object.assign(old, { name: m.p.name, room: m.p.room, look: m.p.look }); O.dressPerson?.(old); } else addPerson(m.p);
@@ -105,16 +108,17 @@ export async function startOffice({ root, state, url, save, tick }) {
     knock(m) { ask('knock', m.from); play.knock(); const d = O.W?.doors[S.me.room]; if (d) d.shake = 1; O.bubble?.(S.others.get(m.from), 'Knock, knock'); },
     'knock-off'(m) { S.asks = S.asks.filter((a) => a.kind !== 'knock' || a.from !== m.from); emit(); },
     wanted(m) { ask('wanted', m.from); play.knock(); },
-    called(m) { if (S.here === 'meeting' || S.mode === 'game') return; const a = ask('called', m.from); play.pop(); after(60_000, () => dropAsk(a)); },
+    called(m) { if (S.here === 'meeting' || S.mode === 'game' || S.mode === 'arena') return; const a = ask('called', m.from); play.pop(); after(60_000, () => dropAsk(a)); },
     chat(m) { if (m.space !== S.here) return; S.chat.push({ from: m.from, name: short(nameOf(m.from)), text: m.text }); if (m.from !== S.me.id) play.pop(); O.bubble?.(m.from === S.me.id ? O.me : S.others.get(m.from), m.text); emit(); },
     slow() { say('That’s a lot of messages. Wait a few seconds.'); },
     todos() { live.later(); },
-    games(m) { setLaser(m.laser); },
+    games(m) { const was = S.games.arena; setGames(m); invite(was); },
     full() { say('That game is full.'); },
     'laser-team'(m) { onTeam(m); },
     laser(m) { if (S.mode === 'game') O.game.snapshot(m); },
     bolt(m) { if (S.mode === 'game') O.game.bolt(m); },
     hit(m) { if (S.mode === 'game') O.game.hit(m); },
+    ...Object.fromEntries(['arena', 'arena-who', 'arena-now', 'arena-did', 'arena-over', 'arena-out', 'arena-full'].map((t) => [t, (m) => { if (arena) arena.message(m); else if (t === 'arena') live.send({ t: 'arena-leave' }); }])),
     'laser-over'() { if (S.mode === 'game') stopGame(false); },
   };
 
@@ -166,6 +170,7 @@ export async function startOffice({ root, state, url, save, tick }) {
     if (door === 'wait') return { key: 'wait', title: name, text: 'Knock, knock…', acts: [] };
     if (door === 'later') return { key: 'later', title: name, text: `${who} can’t talk right now.`, acts: [] };
     if (door === 'quiet') return { key: 'quiet', title: name, text: 'No answer.', acts: [['Knock again', () => knock(room)]] };
+    if (S.games.arena.ids.includes(owner.id)) return { key: 'arena', title: name, text: `${who} is playing Office Arena.`, acts: [] };
     if (n.space === room) return { key: 'in', title: name, text: `${who} is in.`, acts: [['Knock', () => knock(room)]] };
     if (door === 'coming') return { key: 'coming', title: name, text: `${who} is on the way.`, acts: [] };
     if (door === 'asked') return { key: 'asked', title: name, text: `${who} knows you’re here.`, acts: [] };
@@ -249,7 +254,7 @@ export async function startOffice({ root, state, url, save, tick }) {
     if (S.sitting) return { key: 'sit', title: S.here === 'meeting' ? 'In the meeting' : 'At your desk', text: '', acts: [...(S.here === 'meeting' ? [['Call everyone in', callMeeting]] : []), ['Stand up', stand]] };
     if (S.here === 'hall') {
       const door = Object.entries(W.doors).filter(([, d]) => near(d, 1.9)).sort((a, b) => away(a[1]) - away(b[1]))[0]; if (door && door[0] !== S.me.room) return doorView(door[0]);
-      if (near(W.gamesDoor, 1.7)) return { key: 'g', title: 'Games', text: S.laser.ids.length ? `${S.laser.ids.length} in the Laser Yard.` : 'Laser tag for up to four.', acts: [['Pick a game', openGames]] };
+      if (near(W.gamesDoor, 1.7)) return { key: 'g', title: 'Games', text: gamesLine(), acts: [['Pick a game', openGames]] };
       if (near(W.coffee, 1.7) && !O.me.av.mug.visible) return { key: 'c', title: 'Coffee bar', text: 'Fresh pot.', acts: [['Take a cup', () => { O.me.av.mug.visible = true; play.tick(); say('Coffee in hand'); }]] };
     }
     if (S.here === S.me.room) { const { seat } = W.rooms[S.me.room]; if (near(seat, 2.1)) return { key: 'd', title: 'Your desk', text: left(S.me.room).replace(/ Next up:$/, ''), acts: [['Sit down', () => sit(seat)]] }; }
@@ -261,23 +266,47 @@ export async function startOffice({ root, state, url, save, tick }) {
   const refreshPrompt = () => showPrompt(currentPrompt()); subs.add(refreshPrompt);
 
   // ---------- Games ----------
-  function setLaser(laser) { S.laser = laser; S.laserAt = Date.now(); if ($('games').open) renderGames(); }
+  function setGames({ laser, arena: match }) { const at = Date.now(); S.games = { laser: { ...laser, at }, arena: { ...match, at } }; arena?.status(match); if ($('games').open) renderGames(); }
+  const gamesLine = () => GAMES.map((g) => [g, S.games[g.id].ids.length]).filter(([, n]) => n).map(([g, n]) => `${n} in ${g.id === 'laser' ? 'the Laser Yard' : g.name}.`).join(' ') || 'Laser tag, or a five-minute shootout.';
   function openGames() { O.keys?.clear(); looseMouse(); renderGames(); if (!$('games').open) $('games').showModal(); refreshPrompt(); }
+  function join(id) { play.tick(); if (id === 'laser') live.send({ t: 'laser-join' }); else void openArena(); }
   function renderGames() {
-    const { phase, ids, max } = S.laser, mine = ids.includes(S.me.id), wait = Math.max(0, Math.ceil(S.laser.left - (Date.now() - S.laserAt) / 1000)), names = ids.map((id) => short(nameOf(id)));
-    const status = phase === 'wait' ? `${ids.length} of ${max} joined. Starts in ${wait}.` : ids.length ? `${ids.length} of ${max} playing now` : `0 of ${max} joined`, focused = $('games-cards').contains(document.activeElement);
-    $('games-cards').replaceChildren(...GAMES.map((g) => el('section', { class: 'game', style: `--c1:${g.c[0]};--c2:${g.c[1]}` }, el('h3', {}, g.name), el('p', {}, g.line),
-      g.soon ? null : el('div', { class: 'who' }, ...names.map((name) => el('i', { style: '--c:#b3a8ff', title: name }, name[0].toUpperCase())), ...Array.from({ length: Math.max(0, max - ids.length) }, () => el('i', { class: 'free' })), el('span', {}, status)),
-      g.soon ? el('button', { type: 'button', class: 'of-btn', disabled: true }, g.soon)
-        : el('button', { type: 'button', class: 'of-btn', disabled: mine || S.link !== 'on' || ids.length >= max, onclick: () => { play.tick(); live.send({ t: 'laser-join' }); } }, S.link !== 'on' ? 'Not connected' : mine ? 'You’re in' : ids.length >= max ? 'Full' : phase === 'idle' || phase === 'wait' ? 'Join' : 'Join in'))));
+    const focused = $('games-cards').contains(document.activeElement);
+    $('games-cards').replaceChildren(...GAMES.map((g) => {
+      const { phase, ids, max, left: secs, at } = S.games[g.id], mine = ids.includes(S.me.id), full = ids.length >= max, wait = Math.max(0, Math.ceil(secs - (Date.now() - at) / 1000));
+      const status = phase === 'wait' ? `${ids.length} of ${max} joined. Starts in ${wait}.` : ids.length ? `${ids.length} of ${max} playing now` : `0 of ${max} joined`;
+      return el('section', { class: 'game', style: `--c1:${g.c[0]};--c2:${g.c[1]}` }, el('h3', {}, g.name), el('p', {}, g.line),
+        el('div', { class: 'who' }, ...ids.map((id) => short(nameOf(id))).map((name) => el('i', { style: '--c:#b3a8ff', title: name }, name[0].toUpperCase())), ...Array.from({ length: Math.max(0, max - ids.length) }, () => el('i', { class: 'free' })), el('span', {}, status)),
+        el('button', { type: 'button', class: 'of-btn', disabled: mine || S.link !== 'on' || full, onclick: () => join(g.id) }, S.link !== 'on' ? 'Not connected' : mine ? 'You’re in' : full ? 'Full' : phase === 'idle' || phase === 'wait' ? 'Join' : 'Join in'));
+    }));
     if (focused) ($('games-cards').querySelector('button:not([disabled])') ?? $('games-close')).focus();
   }
-  const counting = setInterval(() => { if ($('games').open && S.laser.phase === 'wait') renderGames(); }, 1000);
+  const counting = setInterval(() => { if ($('games').open && GAMES.some((g) => S.games[g.id].phase === 'wait')) renderGames(); }, 1000);
   listen($('games-close'), 'click', () => $('games').close());
-  listen($('games'), 'close', () => { if (S.mode !== 'game' && S.laser.ids.includes(S.me.id)) live.send({ t: 'laser-leave' }); refreshPrompt(); });
+  listen($('games'), 'close', () => { if (S.mode !== 'game' && S.games.laser.ids.includes(S.me.id)) live.send({ t: 'laser-leave' }); refreshPrompt(); });
+
+  // ---------- Office Arena: its own page over this one (engine/arena), fetched when someone first opens it ----------
+  let arena = null, arenaIdle = 0, invited = 0;
+  async function openArena() {
+    if (S.mode !== 'office' || !O.W) return; S.mode = 'arena'; clearTimeout(arenaIdle); O.keys.clear(); O.halt?.(); O.me.path = null; looseMouse(); screen.settle(); if ($('games').open) $('games').close(); root.inert = true; buildPanel(); refreshPrompt();
+    try {
+      if (!arena) { const { createArena } = await import('./arena/main.js'); if (signal.aborted || S.mode !== 'arena') return; arena = createArena({ send: (m) => live.send(m), clog: () => live.clog, me: () => S.me.id, short, named: (ids) => listed(ids.map((id) => short(nameOf(id)))), leave: closeArena, quiet: !sound.on }); arena.status({ ...S.games.arena, left: S.games.arena.left - (Date.now() - S.games.arena.at) / 1000 }); }
+      arena.open(); await arena.ready;
+    } catch (error) { if (signal.aborted) return; console.warn('Office Arena could not load:', error); arena?.stop(); arena = null; closeArena(); say('Office Arena couldn’t load. Try again in a moment.'); }
+  }
+  /** Back where you were standing. The Arena is kept for a few minutes, in case of another match. */
+  function closeArena() {
+    if (S.mode !== 'arena') return; arena?.close(); S.mode = 'office'; root.inert = false; clearTimeout(arenaIdle); arenaIdle = setTimeout(() => { arena?.stop(); arena = null; }, 180_000);
+    O.snap(); setKeys(); buildPanel(); if (S.list) buildList(); pulse(true); emit();
+  }
+  /** Tells people in the office that a match is starting, at most every ten minutes. */
+  function invite(was) {
+    const { phase, ids } = S.games.arena; if (was.ids.length || phase !== 'wait' || !ids.length || ids.includes(S.me.id) || S.mode !== 'office' || Date.now() - invited < 600_000) return;
+    invited = Date.now(); say(`${short(nameOf(ids[0]))} is in Office Arena. Join from the games door.`);
+  }
 
   function onTeam(m) {
-    if (!O.W) return live.send({ t: 'laser-leave' });
+    if (!O.W || S.mode === 'arena') return live.send({ t: 'laser-leave' });
     if (S.mode !== 'game') {
       if (S.mode === 'intro') closeIntro(); if (S.list) setList(false); stand(); document.activeElement?.blur(); S.saved = { pos: O.me.av.pos.clone(), rot: O.me.rot }; S.mode = 'game'; screen.shut = false; if (!cls.contains('is-touch')) void screen.open(); cls.add('is-game'); O.me.path = null; O.keys.clear();
       if ($('games').open) $('games').close(); $('hud').hidden = false; $('fire').hidden = !cls.contains('is-touch'); setKeys(); buildPanel(); refreshPrompt(); say(cls.contains('is-touch') ? 'Stay on your side. Hold Fire.' : 'Stay on your side. Click or F to fire, Space to jump.');
@@ -322,7 +351,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   function updateList() { if (!S.list) return; const names = [...S.others.values()].map((n) => short(n.name)); $('list-lead').textContent = `${O.W ? '' : 'This browser can’t show the 3D office, so here is the simple version. '}${names.length ? `In the office now: ${listed(['you', ...names])}.` : 'Nobody else is in the office right now.'}`; for (const card of cards) card(); }
   subs.add(updateList);
   function setList(on) {
-    if (S.mode === 'game') return; if (on) { pulse(); stand(); if (O.me) O.me.path = null; } looseMouse(); S.list = on; screen.settle(); cls.toggle('is-list', on); $('list').hidden = !on; for (const b of root.querySelectorAll('.tools [data-act=list]')) b.setAttribute('aria-pressed', on); $('list-label').textContent = on ? '3D view' : 'List view'; $('stage').style.visibility = on ? 'hidden' : '';
+    if (S.mode === 'game' || S.mode === 'arena') return; if (on) { pulse(); stand(); if (O.me) O.me.path = null; } looseMouse(); S.list = on; screen.settle(); cls.toggle('is-list', on); $('list').hidden = !on; for (const b of root.querySelectorAll('.tools [data-act=list]')) b.setAttribute('aria-pressed', on); $('list-label').textContent = on ? '3D view' : 'List view'; $('stage').style.visibility = on ? 'hidden' : '';
     if (on) { buildList(); $('list').scrollTop = 0; } else O.snap?.(); buildPanel(); promptKey = '-'; refreshPrompt();
   }
 
@@ -370,7 +399,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   Object.assign(O, { screen, say, arrived, ownerOf, short, roomName, dayOf, looseMouse, stand, refreshPrompt, setKeys, sheet, setList, stopGame, FLAGS, jumped: () => { play.jump(); live.send({ t: 'jump' }); }, send: (m) => live.send(m) });
   const typing = (target) => target.matches?.('input:not([type=checkbox]),textarea');
   listen(window, 'keydown', (e) => {
-    if (!O.W) return; if (e.key === 'Escape' && e.target.matches?.('#panel input')) return e.target.blur();
+    if (!O.W || S.mode === 'arena') return; if (e.key === 'Escape' && e.target.matches?.('#panel input')) return e.target.blur();
     if (e.key === 'Escape' && screen.on) return screen.close(); // Chrome closes it by itself; this is for browsers that pass Esc on
     if (e.key === 'Escape' && S.mode === 'game' && $('result').hidden) return stopGame(); if (typing(e.target) || S.list || S.mode === 'intro' || $('games').open) return;
     const k = e.key.toLowerCase(), loose = e.target === document.body, held = e.ctrlKey || e.metaKey || e.altKey;
@@ -385,7 +414,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   // A click on the game goes full screen, and back to it after Esc. The mouse is asked for again, in case opening it let go
   listen(window, 'pointerdown', (e) => { if (e.pointerType === 'mouse' && e.target.id === 'view' && playing()) void screen.open(() => { if (S.fp && !document.pointerLockElement) Promise.resolve(e.target.requestPointerLock?.()).catch(() => {}); }); });
   // After a mouse click, let go of the button, so Space jumps rather than pressing it again
-  listen(window, 'click', (e) => { const t = document.activeElement; if (e.detail && S.mode !== 'intro' && !S.list && !$('games').open && $('result').hidden && t?.matches('button,input[type=checkbox]')) t.blur(); });
+  listen(window, 'click', (e) => { const t = document.activeElement; if (e.detail && S.mode !== 'intro' && S.mode !== 'arena' && !S.list && !$('games').open && $('result').hidden && t?.matches('button,input[type=checkbox]')) t.blur(); });
   const touch = () => { if (cls.contains('is-touch')) return; cls.add('is-touch'); if (S.mode === 'game') $('fire').hidden = false; };
   if (matchMedia('(pointer: coarse)').matches) touch(); listen(window, 'pointerdown', (e) => { if (e.pointerType === 'touch') touch(); }, { capture: true });
 
@@ -397,5 +426,5 @@ export async function startOffice({ root, state, url, save, tick }) {
     $('enter').textContent = O.W ? 'Walk to the office' : 'Open the office'; $('enter').disabled = false; cls.add('is-ready');
     if (process.env.NODE_ENV !== 'production') window.office = Object.assign(O, { live });
   }
-  return () => { screen.close(); looseMouse(); stopping.abort(); clearInterval(pulsing); clearInterval(counting); live.stop(); stopScene?.(); document.title = S.pageTitle; };
+  return () => { screen.close(); looseMouse(); stopping.abort(); clearInterval(pulsing); clearInterval(counting); clearTimeout(arenaIdle); arena?.stop(); live.stop(); stopScene?.(); document.title = S.pageTitle; };
 }

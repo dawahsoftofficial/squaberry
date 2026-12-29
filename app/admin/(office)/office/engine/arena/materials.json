@@ -1,0 +1,415 @@
+{
+ "Barrel_01": {
+  "map": "barrel_01-c",
+  "nor": "barrel_01-n",
+  "arm": "barrel_01-r"
+ },
+ "Barrel_02": {
+  "map": "barrel_02-c",
+  "nor": "barrel_02-n",
+  "arm": "barrel_02-r"
+ },
+ "ammo_box": {
+  "map": "ammo_box-c",
+  "nor": "ammo_box-n",
+  "arm": "ammo_box-r"
+ },
+ "cardboard_box_01": {
+  "map": "cardboard_box_01-c",
+  "nor": "cardboard_box_01-n",
+  "arm": "cardboard_box_01-r",
+  "metal": 0
+ },
+ "concrete_road_barrier_02": {
+  "map": "concrete_road_barrier_02-c",
+  "nor": "concrete_road_barrier_02-n",
+  "arm": "concrete_road_barrier_02-r",
+  "metal": 0
+ },
+ "covered_car": {
+  "map": "covered_car-c",
+  "nor": "covered_car-n",
+  "arm": "covered_car-r"
+ },
+ "covered_car.001": {
+  "same": "covered_car"
+ },
+ "exterior_aircon_unit_01": {
+  "map": "aircon_unit_01-c",
+  "nor": "aircon_unit_01-n",
+  "arm": "aircon_unit_01-r"
+ },
+ "exterior_aircon_unit_02": {
+  "map": "aircon_unit_02-c",
+  "nor": "aircon_unit_02-n",
+  "arm": "aircon_unit_02-r"
+ },
+ "fire_hydrant_aged": {
+  "map": "fire_hydrant_aged-c",
+  "nor": "fire_hydrant_aged-n",
+  "arm": "fire_hydrant_aged-r"
+ },
+ "jacaranda_tree_branches": {
+  "map": "jacaranda_tree_branches-c",
+  "nor": "jacaranda_tree_branches-n",
+  "arm": "jacaranda_tree_branches-r",
+  "metal": 0
+ },
+ "jacaranda_tree_leaves": {
+  "map": "jacaranda_tree_leaves-c",
+  "nor": "jacaranda_tree_leaves-n",
+  "arm": "jacaranda_tree_leaves-r",
+  "cut": true,
+  "metal": 0
+ },
+ "jacaranda_tree_trunk": {
+  "map": "jacaranda_tree_trunk-c",
+  "nor": "jacaranda_tree_trunk-n",
+  "arm": "jacaranda_tree_trunk-r",
+  "metal": 0
+ },
+ "medical_box": {
+  "map": "medical_box-c",
+  "nor": "medical_box-n",
+  "arm": "medical_box-r"
+ },
+ "metal_trash_can": {
+  "map": "metal_trash_can-c",
+  "nor": "metal_trash_can-n",
+  "arm": "metal_trash_can-r"
+ },
+ "military_crate_m_01": {
+  "map": "military_crate_m_01-c",
+  "nor": "military_crate_m_01-n",
+  "arm": "military_crate_m_01-r"
+ },
+ "modular_chainlink_fence_posts": {
+  "map": "chainlink_fence_posts-c",
+  "nor": "chainlink_fence_posts-n",
+  "arm": "chainlink_fence_posts-r"
+ },
+ "modular_chainlink_fence_posts.001": {
+  "same": "modular_chainlink_fence_posts"
+ },
+ "modular_chainlink_fence_wire": {
+  "map": "chainlink_fence_wire-c",
+  "nor": "chainlink_fence_wire-n",
+  "arm": "chainlink_fence_wire-r",
+  "cut": true
+ },
+ "modular_factory_facade_brick": {
+  "map": "factory_brick-c",
+  "nor": "factory_brick-n",
+  "arm": "factory_brick-r",
+  "metal": 0
+ },
+ "modular_factory_facade_brick_doors": {
+  "map": "factory_brick_doors-c",
+  "nor": "factory_brick_doors-n",
+  "arm": "factory_brick_doors-r"
+ },
+ "modular_factory_facade_garage": {
+  "map": "factory_garage-c",
+  "nor": "factory_garage-n",
+  "arm": "factory_garage-r"
+ },
+ "modular_factory_facade_trim_01": {
+  "map": "factory_trim_01-c",
+  "nor": "factory_trim_01-n",
+  "arm": "factory_trim_01-r",
+  "metal": 0
+ },
+ "modular_factory_facade_windows": {
+  "map": "factory_windows-c",
+  "nor": "factory_windows-n",
+  "arm": "factory_windows-r",
+  "metal": 0
+ },
+ "modular_factory_facade_windows_glass": {
+  "same": "modular_factory_facade_windows",
+  "glass": true
+ },
+ "modular_fire_escape_01": {
+  "map": "fire_escape_01-c",
+  "nor": "fire_escape_01-n",
+  "arm": "fire_escape_01-r"
+ },
+ "modular_fire_escape_02": {
+  "map": "fire_escape_02-c",
+  "nor": "fire_escape_02-n",
+  "arm": "fire_escape_02-r"
+ },
+ "modular_urban_apartments_facade_glass": {
+  "same": "modular_urban_apartments_facade_objects",
+  "glass": true
+ },
+ "modular_urban_apartments_facade_objects": {
+  "map": "apartments_objects-c",
+  "nor": "apartments_objects-n",
+  "arm": "apartments_objects-r"
+ },
+ "modular_urban_apartments_facade_plaster": {
+  "map": "apartments_plaster-c",
+  "nor": "apartments_plaster-n",
+  "arm": "apartments_plaster-r",
+  "metal": 0
+ },
+ "modular_urban_apartments_facade_trim_01": {
+  "map": "apartments_trim_01-c",
+  "nor": "apartments_trim_01-n",
+  "arm": "apartments_trim_01-r",
+  "metal": 0
+ },
+ "modular_urban_apartments_facade_trim_02": {
+  "map": "apartments_trim_02-c",
+  "nor": "apartments_trim_02-n",
+  "arm": "apartments_trim_02-r",
+  "metal": 0
+ },
+ "old_tyre": {
+  "map": "old_tyre-c",
+  "nor": "old_tyre-n",
+  "arm": "old_tyre-r",
+  "metal": 0
+ },
+ "planter_box_02": {
+  "map": "planter_box_02-c",
+  "nor": "planter_box_02-n",
+  "arm": "planter_box_02-r"
+ },
+ "rollershutter_window_01": {
+  "map": "rollershutter_window_01-c",
+  "nor": "rollershutter_window_01-n",
+  "arm": "rollershutter_window_01-r"
+ },
+ "rollershutter_window_01_graffiti": {
+  "map": "rollershutter_window_01_graffiti-c",
+  "nor": "rollershutter_window_01_graffiti-n",
+  "arm": "rollershutter_window_01_graffiti-r"
+ },
+ "security_camera_01": {
+  "map": "security_camera_01-c",
+  "nor": "security_camera_01-n",
+  "arm": "security_camera_01-r"
+ },
+ "security_camera_01_glass": {
+  "same": "security_camera_01",
+  "glass": true
+ },
+ "shrub_03": {
+  "map": "shrub_03-c",
+  "nor": "shrub_03-n",
+  "arm": "shrub_03-r",
+  "cut": true,
+  "metal": 0
+ },
+ "street_lamp_01": {
+  "map": "street_lamp_01-c",
+  "nor": "street_lamp_01-n",
+  "arm": "street_lamp_01-r"
+ },
+ "street_lamp_01_bulb": {
+  "same": "street_lamp_01"
+ },
+ "street_lamp_01_glass": {
+  "same": "street_lamp_01",
+  "glass": true
+ },
+ "street_lamp_02": {
+  "map": "street_lamp_02-c",
+  "nor": "street_lamp_02-n",
+  "arm": "street_lamp_02-r"
+ },
+ "street_lamp_02_bulb": {
+  "same": "street_lamp_02"
+ },
+ "street_lamp_02_glass": {
+  "same": "street_lamp_02",
+  "glass": true
+ },
+ "trashbag": {
+  "map": "trashbag-c",
+  "nor": "trashbag-n",
+  "arm": "trashbag-r",
+  "metal": 0
+ },
+ "utility_box_01": {
+  "map": "utility_box_01-c",
+  "nor": "utility_box_01-n",
+  "arm": "utility_box_01-r"
+ },
+ "utility_box_02": {
+  "map": "utility_box_02-c",
+  "nor": "utility_box_02-n",
+  "arm": "utility_box_02-r"
+ },
+ "water_manhole_cover": {
+  "map": "water_manhole_cover-c",
+  "nor": "water_manhole_cover-n",
+  "arm": "water_manhole_cover-r"
+ },
+ "wooden_crate_01": {
+  "map": "wooden_crate_01-c",
+  "nor": "wooden_crate_01-n",
+  "arm": "wooden_crate_01-r"
+ },
+ "wooden_crate_02": {
+  "map": "wooden_crate_02-c",
+  "nor": "wooden_crate_02-n",
+  "arm": "wooden_crate_02-r"
+ },
+ "wooden_military_crate": {
+  "map": "wooden_military_crate-c",
+  "nor": "wooden_military_crate-n",
+  "arm": "wooden_military_crate-r"
+ },
+ "road": {
+  "map": "road-c",
+  "nor": "road-n",
+  "arm": "road-r",
+  "metal": 0
+ },
+ "paving": {
+  "map": "paving-c",
+  "nor": "paving-n",
+  "arm": "paving-r",
+  "metal": 0
+ },
+ "yard": {
+  "map": "yard-c",
+  "nor": "yard-n",
+  "arm": "yard-r",
+  "metal": 0
+ },
+ "roof": {
+  "map": "roof-c",
+  "nor": "roof-n",
+  "arm": "roof-r",
+  "metal": 0
+ },
+ "plaster": {
+  "map": "plaster-c",
+  "nor": "plaster-n",
+  "arm": "plaster-r",
+  "metal": 0
+ },
+ "plate": {
+  "map": "plate-c",
+  "nor": "plate-n",
+  "arm": "plate-r",
+  "metal": 1
+ },
+ "walnut": {
+  "map": "walnut-c",
+  "nor": "walnut-n",
+  "arm": "walnut-r",
+  "metal": 0
+ },
+ "pistol": {
+  "map": "pistol-c",
+  "nor": "pistol-n",
+  "arm": "pistol-r"
+ },
+ "rifle": {
+  "map": "rifle-c",
+  "nor": "rifle-n",
+  "arm": "rifle-r"
+ },
+ "rifle2": {
+  "map": "rifle2-c",
+  "nor": "rifle2-n",
+  "arm": "rifle2-r"
+ },
+ "smg": {
+  "map": "smg-c",
+  "nor": "smg-n",
+  "arm": "smg-r"
+ },
+ "rocket": {
+  "map": "rocket-c"
+ },
+ "10-body": {
+  "map": "10-body-c",
+  "nor": "10-body-n",
+  "skin": true,
+  "metal": 0
+ },
+ "10-head": {
+  "map": "10-head-c",
+  "nor": "10-head-n",
+  "skin": true,
+  "metal": 0
+ },
+ "10-hair": {
+  "map": "10-hair-c",
+  "cut": true,
+  "skin": true,
+  "metal": 0
+ },
+ "17-body": {
+  "map": "17-body-c",
+  "nor": "17-body-n",
+  "skin": true,
+  "metal": 0
+ },
+ "17-head": {
+  "map": "17-head-c",
+  "nor": "17-head-n",
+  "skin": true,
+  "metal": 0
+ },
+ "07-body": {
+  "map": "07-body-c",
+  "nor": "07-body-n",
+  "skin": true,
+  "metal": 0
+ },
+ "07-head": {
+  "map": "07-head-c",
+  "nor": "07-head-n",
+  "skin": true,
+  "metal": 0
+ },
+ "07-hair": {
+  "map": "07-hair-c",
+  "cut": true,
+  "skin": true,
+  "metal": 0
+ },
+ "08-body": {
+  "map": "08-body-c",
+  "nor": "08-body-n",
+  "skin": true,
+  "metal": 0
+ },
+ "08-head": {
+  "map": "08-head-c",
+  "nor": "08-head-n",
+  "skin": true,
+  "metal": 0
+ },
+ "08-hair": {
+  "map": "08-hair-c",
+  "cut": true,
+  "skin": true,
+  "metal": 0
+ },
+ "04-body": {
+  "map": "04-body-c",
+  "nor": "04-body-n",
+  "skin": true,
+  "metal": 0
+ },
+ "04-head": {
+  "map": "04-head-c",
+  "nor": "04-head-n",
+  "skin": true,
+  "metal": 0
+ },
+ "04-hair": {
+  "map": "04-hair-c",
+  "cut": true,
+  "skin": true,
+  "metal": 0
+ }
+}

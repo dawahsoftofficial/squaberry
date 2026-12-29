@@ -12,7 +12,7 @@ const css = await build({ entryPoints: [at('style.css')], minify: true, write: f
 const fonts = await font('Fraunces', '100 900', '../../../../app/fonts/fraunces-latin-soft-wonk.woff2') + await font('Figtree', '300 900', 'node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2');
 const mark = await readFile(at('../../../../public/assets/squaberry-mark-hand.svg'), 'utf8');
 
-const files = {}; for (const d of ['models', 'tex', 'sound']) for (const f of await readdir(at(`../assets/${d}`))) files[`${d}/${f}`] = await b64(`../assets/${d}/${f}`);
+const files = {}; for (const d of ['models', 'tex', 'sound']) for (const f of await readdir(at(`../../../../public/office-arena/${d}`))) files[`${d}/${f}`] = await b64(`../../../../public/office-arena/${d}/${f}`);
 
 const parts = {
   CSS: fonts + css.outputFiles[0].text,

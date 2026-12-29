@@ -70,7 +70,7 @@ const nextConfig: NextConfig = {
       { source: '/project/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       { source: '/speak/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
       // Media normally comes from Spaces; these cover the local copies and the icons the site serves itself.
-      ...['/assets/:path*', '/og/:path*', '/icon-:size.png'].map(source => ({
+      ...['/assets/:path*', '/office-arena/:path*', '/og/:path*', '/icon-:size.png'].map(source => ({
         source,
         headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }],
       })),
