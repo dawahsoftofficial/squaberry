@@ -121,7 +121,7 @@
 /* Rows in the menu and the sound box */
 .arena .ar-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0}.arena .ar-row input[type=checkbox]{width:26px;height:26px;margin:0;accent-color:#b3a8ff}
 .arena .ar-field{margin:0}.arena #a-sliders{display:grid;gap:8px}.arena #a-sliders label{margin-bottom:0}
-.arena #a-menu .acts .ar-btn{flex:1 1 210px}
+.arena #a-menu .acts .ar-btn{flex:1 1 210px}.arena .ar-revive{width:100%}
 .arena #a-best>.card{width:min(620px,100%)}.arena #a-best p:empty{display:none}
 .arena input[type=text]{width:100%;min-height:50px;padding:10px 14px;border:1px solid var(--border-2);border-radius:14px;background:#1c1c1c;font-size:17px;user-select:text;-webkit-user-select:text}
 .arena #a-invite-open{display:grid;gap:10px}.arena #a-invite-open dt{color:var(--fg-2);font-size:14px;font-weight:600}.arena #a-invite-open dd{overflow-wrap:anywhere;font-weight:600;user-select:text;-webkit-user-select:text}

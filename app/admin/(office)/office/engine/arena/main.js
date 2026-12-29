@@ -194,7 +194,7 @@ async function run() {
       drawBoard();
     },
     /** Somebody who lives there was hit, fell, got up again, or (the beggar) finds his leg cured. */
-    folk({ f, what, by }) { const crowd = world.extra?.people; if (!crowd) return; crowd.hit(f.n, what); if (what !== 'up') voices.react(crowd.all[f.n], what, camera); if (what === 'out' && by.me) say(`${f.name} is down. Shame on you!`); },
+    folk({ f, what, by }) { if (menuOpen()) drawDead(); const crowd = world.extra?.people; if (!crowd) return; crowd.hit(f.n, what); if (what !== 'up') voices.react(crowd.all[f.n], what, camera); if (what === 'out' && by.me) say(`${f.name} is down. Shame on you!`); },
     tv({ by }) { const t = place.tv; if (!t) return; const [v, s] = where(t); play.smash(v, s); fx.burn(t.x, t.y, t.z, { size: 0.2, time: 5, smoke: 0.8 }); voices.uproar(); say(by.me ? 'You broke the TV!' : `${by.name} broke the TV`); },
     door({ d }) { const [v, s] = where({ x: d.x, y: d.y + 1, z: d.z }); play.door(d.open, v, s); },
     drop({ i }) { addItem(i); }, gone({ i }) { dropItem(i); },
@@ -230,7 +230,10 @@ async function run() {
     for (const id of ['hud', 'touch', 'menu', 'board', 'link', 'best', 'invite', 'sounds']) show($(id), false); show($('intro'), true); show($('controls'), true); play.street(false); play.stop(); voices.use(null); tv.stop(); rides.stop(); world.extra?.people?.follow(null); showLook(); $('scope').style.visibility = 'hidden'; $('ouch').style.opacity = 0; note(text); drawStatus(); if (document.pointerLockElement) document.exitPointerLock();
   };
   const quit = () => { lobby(); toOffice(); };
-  const openMenu = () => { if (menu || !inMatch()) return; menu = true; show($('menu-share'), Boolean(team)); for (const k in keys) keys[k] = false; touchReset(); put($('lock-note'), ''); show($('menu'), true); if (document.pointerLockElement) document.exitPointerLock(); $('resume').focus(); };
+  /** The menu's button for the people of the bazaar who have been killed. */
+  const drawDead = () => { const n = game.crowd.list.filter((f) => f.down).length, b = $('revive'); if (!n && document.activeElement === b) $('resume').focus(); show(b, n > 0); put(b, n === 1 ? 'Bring back the person killed' : `Bring back the ${n} people killed`); };
+  listen($('revive'), 'click', () => send({ t: 'arena-revive' }));
+  const openMenu = () => { if (menu || !inMatch()) return; menu = true; show($('menu-share'), Boolean(team)); drawDead(); for (const k in keys) keys[k] = false; touchReset(); put($('lock-note'), ''); show($('menu'), true); if (document.pointerLockElement) document.exitPointerLock(); $('resume').focus(); };
   const closeMenu = () => { menu = false; show($('menu'), false); show($('sounds'), false); show($('invite'), false); };
   const setBots = (n) => send({ t: 'arena-bots', n: clamp(n, 0, MAX - 1) }), alone = () => game.state === 'wait' && !online.end; // `alone`: nobody to play against yet
   const resume = () => { wake(); closeMenu(); document.activeElement?.blur(); };

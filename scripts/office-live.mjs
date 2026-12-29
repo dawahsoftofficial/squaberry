@@ -218,11 +218,12 @@ const handlers = {
   gf: (p, m) => laser.fire(p.id, m.dx, m.dz),
   'arena-join'(p, m) { if (!p.guest) handlers['laser-leave'](p); if (!arena.join(p.id, p.name, m.look, { bots: m.bots, level: m.level, map: m.map, minutes: m.minutes, guest: p.guest })) send(p, { t: 'arena-full' }); },
   'arena-leave': (p) => arena.leave(p.id),
+  'arena-revive': (p) => arena.revive(p.id),
   'arena-bots': (p, m) => arena.setBots(p.id, m.n, m.level),
   ai: (p, m) => arena.input(p.id, m),
 };
 
-const GUEST_MAY = new Set(['voice', 'arena-join', 'arena-leave', 'arena-bots', 'ai']);
+const GUEST_MAY = new Set(['voice', 'arena-join', 'arena-leave', 'arena-bots', 'arena-revive', 'ai']);
 
 // --- Connections -------------------------------------------------------------------------------------
 const loopback = (host) => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host);

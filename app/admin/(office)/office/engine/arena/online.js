@@ -77,7 +77,7 @@ export class Online {
     else if (e.e === 'out' && q) { Object.assign(q, { alive: false, hp: 0, wait: RESPAWN, outs: e.outs, by, x: e.x, y: e.y, z: e.z }); if (by !== q) by.score = e.score; this.tell('out', { q, by, gun: e.gun, multi: e.multi, spree: e.spree, ended: e.ended }); }
     else if (e.e === 'lit' || e.e === 'burst') { const b = game.barrels[e.n]; if (!b) return; if (e.e === 'lit') b.lit = true; else { b.gone = true; b.solid.off = true; } this.tell(e.e, { b }); }
     else if ((e.e === 'reload' || e.e === 'jump' || e.e === 'land') && p) this.tell(e.e, { p, gun: e.gun, hard: e.hard, twice: e.twice });
-    else if (e.e === 'folk') { const f = game.crowd.list[e.n]; if (!f) return; if (e.what === 'out') { f.down = 1; game.crowd.solid(f, true); } this.tell('folk', { f, what: e.what, by }); }
+    else if (e.e === 'folk') { const f = game.crowd.list[e.n]; if (!f) return; if (e.what === 'out') { f.down = 1; game.crowd.solid(f, true); } else if (e.what === 'up') game.crowd.back(f); this.tell('folk', { f, what: e.what, by }); }
     else if (e.e === 'tv') { this.tvOff = true; this.tell('tv', { by }); }
     else if (e.e === 'door') { const d = game.doors[e.n]; if (!d) return; d.open = d.solid.off = e.open; this.tell('door', { d }); }
     else if (e.e === 'drop') { game.items.push(e.i); this.tell('drop', { i: e.i }); }

@@ -158,7 +158,7 @@ export function bazaarFolk(group, { calm, small, ...tools }) {
     all,
     /** Takes everyone's places from the match (online.js), or puts them back when there is none. */
     follow(list) { for (const l of all) { l.s = list?.[l.n] ?? l.f; l.speed = 0; l.mode = 0; l.duck = 0; if (l.out && !l.s.down) l.rise(); else l.stand(); if (l.s.down && !l.out) { l.fall(); l.p.update(3); } } },
-    hit(n, what) { const l = all[n]; if (!l) return; if (what === 'out') { l.p.hurt(); l.fall(); } else if (what === 'hurt') { l.p.hurt(); if (!l.f.beg) l.duck = 3; } },
+    hit(n, what) { const l = all[n]; if (!l) return; if (what === 'out') { l.p.hurt(); l.fall(); } else if (what === 'hurt') { l.p.hurt(); if (!l.f.beg) l.duck = 3; } else if (what === 'up') l.rise(); },
     /** Somebody walked into them. */
     bump(l) { l.bumped = 1.6; },
     update(dt, _, camera) {

@@ -69,6 +69,7 @@ function ArenaShell() {
           <div className="ar-field"><label htmlFor="a-speed">Look speed</label><input id="a-speed" type="range" min="0.3" max="2.5" step="0.1" defaultValue="1" /></div>
           <div className="ar-row"><b>Bots</b><div className="step" id="a-menu-bots"><button type="button" data-by="-" aria-label="One bot fewer"><Minus /></button><output>No bots</output><button type="button" data-by="+" aria-label="One more bot"><Plus /></button></div></div>
           <fieldset className="ar-level"><legend>How good the bots are</legend><div className="chips levels" id="a-menu-level" /></fieldset>
+          <button type="button" className="ar-btn ghost ar-revive" id="a-revive" hidden>Bring back the killed</button>
           <div className="acts"><button type="button" className="ar-btn" id="a-resume">Carry on</button><button type="button" className="ar-btn ghost" id="a-open-sounds">Sounds</button><button type="button" className="ar-btn ghost" id="a-menu-share">Invite a guest</button><button type="button" className="ar-btn ghost" id="a-quit">Leave the match</button></div>
           <p className="ar-note" id="a-lock-note" role="status" />
           <dl className="keys" />
