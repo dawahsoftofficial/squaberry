@@ -1,0 +1,1 @@
+export function startGuest(options: { url: string; me: { id: number; name: string }; ticket: string; ask: () => Promise<Response>; leave: (why: string) => void }): { ready: Promise<void>; stop: () => void };

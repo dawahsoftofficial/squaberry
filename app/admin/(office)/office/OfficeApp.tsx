@@ -1,6 +1,6 @@
 'use client';
 
-import { ChartGantt, ChevronDown, ChevronLeft, ChevronsUp, Crosshair, Eye, Kanban, List, Mic, MicOff, Send, Square, UserRound, UsersRound, Volume2, VolumeX, X } from 'lucide-react';
+import { ChartGantt, ChevronDown, ChevronLeft, ChevronsUp, Crosshair, Eye, Kanban, List, Map as MapIcon, Mic, MicOff, Send, Square, UserRound, UsersRound, Volume2, VolumeX, X } from 'lucide-react';
 import { memo, useEffect, useRef, type CSSProperties } from 'react';
 import { saveOfficeAction, tickOfficeTaskAction } from '../../office-actions';
 import Logo from '@/components/Logo';
@@ -49,6 +49,11 @@ const Shell = memo(function Shell({ name, leads }: { name: string; leads: boolea
         <section id="list" hidden aria-labelledby="list-title">
           <div className="list-in"><h2 id="list-title">Rooms and to-dos</h2><p className="of-lead" id="list-lead" /><div id="cards" /></div>
         </section>
+
+        <aside id="map" className="card" aria-label="Who’s online and where">
+          <button type="button" id="map-toggle" aria-expanded="true" aria-controls="map-body"><MapIcon /><span id="map-count">Offline</span><i><ChevronDown /></i></button>
+          <div id="map-body"><div id="map-plan" /><ul id="map-list" /></div>
+        </aside>
 
         <aside id="panel" className="card" hidden aria-label="This room">
           <button type="button" className="panel-head" id="panel-toggle" aria-expanded="true"><span><b id="panel-title" /><small id="panel-sub" /></span><i><ChevronDown /></i></button>

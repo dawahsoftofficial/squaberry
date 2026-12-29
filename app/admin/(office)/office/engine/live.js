@@ -1,10 +1,10 @@
 // The connection to the live service (scripts/office-live.mjs): says who we are with a signed ticket, then
 // passes messages both ways. Tries again by itself when the connection drops.
 
-const STATE_URL = '/admin/office/state';
+const officeNow = () => fetch('/admin/office/state', { cache: 'no-store' });
 
-/** `onStatus`: 'connecting', 'on', 'off' (trying again), 'elsewhere' (open in another tab) or 'signin'. */
-export function createLive({ url, state, onState, onMessage, onBytes, onStatus }) {
+/** `onStatus`: 'connecting', 'on', 'off' (trying again), 'elsewhere' (open in another tab) or 'signin'. `ask` fetches a new state with its ticket. */
+export function createLive({ url, state, onState, onMessage, onBytes, onStatus, ask = officeNow }) {
   const address = /^wss?:/.test(url) ? url : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${url}`;
   let socket = null, wanted = false, tries = 0, retry = 0, ticketAt = Date.now(), ticket = state.ticket, loading = null, soon = 0;
 
@@ -12,8 +12,8 @@ export function createLive({ url, state, onState, onMessage, onBytes, onStatus }
   function refresh() {
     loading ??= (async () => {
       try {
-        const response = await fetch(STATE_URL, { cache: 'no-store' });
-        if (response.status === 401) { wanted = false; socket?.close(); onStatus('signin'); return false; }
+        const response = await ask();
+        if (response.status === 401 || response.status === 410) { wanted = false; socket?.close(); onStatus('signin'); return false; }
         if (!response.ok) return false;
         take(await response.json()); return true;
       } catch { return false; } finally { loading = null; }

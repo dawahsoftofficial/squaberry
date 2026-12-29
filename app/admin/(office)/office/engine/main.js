@@ -5,6 +5,7 @@ import { atDesk, DEFAULT_LOOK, DESK, HALL, HATS, isRoom, MEETING, ROOMS, SKINS, 
 import { createBoards } from './boards.js';
 import { after, el, narrow } from './dom.js';
 import { createLive } from './live.js';
+import { createMap } from './map.js';
 import { createPeople } from './people.js';
 import { createReception, NAME as RECEPTIONIST } from './reception.js';
 import { createScreen } from './screen.js';
@@ -14,7 +15,7 @@ import { createVoice } from './voice.js';
 const FLAGS = { sit: 1, crown: 2, mug: 4, arm: 8 };
 const GAMES = [
   { id: 'laser', name: 'Laser Yard', line: 'Laser tag, two against two. One minute. Bots fill any empty places.', max: 4, c: ['#3d72f5', '#7c55f7'] },
-  { id: 'arena', name: 'Office Arena', line: 'Everyone for themselves, with five guns. Five minutes. Add bots only if you want them.', max: 8, c: ['#d4479c', '#f58a3d'] },
+  { id: 'arena', name: 'Office Arena', line: 'Everyone for themselves, in one of three arenas. Pick the length and how many bots, and invite guests from outside.', max: 8, c: ['#d4479c', '#f58a3d'] },
 ];
 
 const nobody = (id) => ({ phase: 'idle', left: 0, ids: [], max: GAMES.find((g) => g.id === id).max, at: 0 });
@@ -37,7 +38,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   const screen = createScreen({ listen, playing, onChange: (on) => { if (!on) { O.halt?.(); looseMouse(); } setKeys(); } });
   const first = (name) => { const words = name.trim().split(/\s+/); return words.length > 1 && /^(mu|mo)hamm?[ae]d$|^md\.?$|^abdul$/i.test(words[0]) ? words[1] : words[0]; };
   /** First name, or the whole name when two people share it. */
-  function short(name) { const all = new Set([S.me.name, ...S.state.rooms.flatMap((r) => r.owner?.name ?? []), ...[...S.others.values()].map((n) => n.name)]); const mine = first(name); return [...all].some((other) => other !== name && first(other) === mine) ? name : mine; }
+  function short(name) { if (name.endsWith(' (guest)')) return name; const all = new Set([S.me.name, ...S.state.rooms.flatMap((r) => r.owner?.name ?? []), ...[...S.others.values()].map((n) => n.name)]); const mine = first(name); return [...all].some((other) => other !== name && first(other) === mine) ? name : mine; }
   const ownerOf = (room) => S.state.rooms.find((r) => r.id === room)?.owner ?? null;
   const roomName = (room) => { const owner = ownerOf(room); return owner ? short(owner.name) : ''; };
   const dayOf = (room) => { const owner = ownerOf(room); return (owner && S.state.days[owner.id]) || { tasks: [], next: false }; };
@@ -60,12 +61,16 @@ export async function startOffice({ root, state, url, save, tick }) {
     root, live, me: () => S.me.id, named: namedAll, say: (text) => say(text), inArena: () => S.mode === 'arena', near: () => S.mode !== 'arena' && (S.here === 'hall' || S.here === 'outside'), loud: () => sound.on,
     onTalk: (id, on) => (id === S.me.id ? O.me : S.others.get(id))?.tag?.node.classList.toggle('is-talking', on),
   });
+  /** Where someone is, in words. */
+  const where = (n) => { const at = S.games.arena.ids.includes(n.id) ? 'in Office Arena' : whereabouts(n.space); return at[0].toUpperCase() + at.slice(1); };
+  const color = (n) => ROOMS.find((r) => r.id === n.room)?.accent ?? '#b3a8ff';
   const people = createPeople({
-    $, S, live, listen, short, say: (text) => say(text), pop: () => play.pop(), online: () => [...S.others.values()], where: (n) => { const at = S.games.arena.ids.includes(n.id) ? 'in Office Arena' : whereabouts(n.space); return at[0].toUpperCase() + at.slice(1); },
-    color: (n) => ROOMS.find((r) => r.id === n.room)?.accent ?? '#b3a8ff',
+    $, S, live, listen, short, say: (text) => say(text), pop: () => play.pop(), online: () => [...S.others.values()], where,
+    color,
     desk: { name: RECEPTIONIST, go: () => { people.close(); goToDesk(); } },
     toggled(open) { if (open) { O.keys?.clear(); looseMouse(); if (O.me) O.me.path = null; } cls.toggle('has-people', open); sheet(); },
   });
+  const map = createMap({ $, S, root, listen, short, where, open: (id) => people.show(id) }); subs.add(map.draw);
   const boards = createBoards({
     $, listen, press: () => { if (entered) voice.press(); }, release: () => voice.release(),
     toggled(open) { cls.toggle('has-boards', open); if (open) { O.keys?.clear(); O.halt?.(); looseMouse(); screen.settle(); if (O.me) O.me.path = null; people.close(); } else { live.later(0); live.send({ t: 'todos' }); O.snap?.(); } refreshPrompt(); },
@@ -98,7 +103,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   const lookOf = (p) => ({ id: p.id, name: p.name, room: p.room, look: p.look, x: p.x, z: p.z, rot: p.r, speed: p.s, flags: p.k, space: spaceAt(p.x, p.z) });
   function addPerson(p) { const n = lookOf(p); S.others.set(n.id, n); O.dressPerson?.(n); return n; }
   function dropPerson(id) { const n = S.others.get(id); if (!n) return; O.undressPerson?.(n); voice.forget(id); S.others.delete(id); S.asks = S.asks.filter((a) => a.from !== id); if (n.room && S.doors[n.room]) S.doors[n.room] = null; }
-  const nameOf = (id) => (id === S.me.id ? S.me.name : S.others.get(id)?.name ?? 'Someone');
+  const nameOf = (id) => (id === S.me.id ? S.me.name : S.others.get(id)?.name ?? S.games.arena.names?.[S.games.arena.ids.indexOf(id)] ?? 'Someone');
 
   const handlers = {
     welcome(m) {
@@ -302,7 +307,7 @@ export async function startOffice({ root, state, url, save, tick }) {
 
   // ---------- Games ----------
   function setGames({ laser, arena: match }) { const at = Date.now(); S.games = { laser: { ...laser, at }, arena: { ...match, at } }; arena?.status(match); if ($('games').open) renderGames(); }
-  const gamesLine = () => GAMES.map((g) => [g, S.games[g.id].ids.length]).filter(([, n]) => n).map(([g, n]) => `${n} in ${g.id === 'laser' ? 'the Laser Yard' : g.name}.`).join(' ') || 'Laser tag, or a five-minute shootout.';
+  const gamesLine = () => GAMES.map((g) => [g, S.games[g.id].ids.length]).filter(([, n]) => n).map(([g, n]) => `${n} in ${g.id === 'laser' ? 'the Laser Yard' : g.name}.`).join(' ') || 'Laser tag, or a shootout.';
   function openGames() { boards.close(); O.keys?.clear(); looseMouse(); renderGames(); if (!$('games').open) $('games').showModal(); refreshPrompt(); }
   function join(id) { play.tick(); if (id === 'laser') live.send({ t: 'laser-join' }); else void openArena(); }
   function renderGames() {
@@ -325,7 +330,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   async function openArena() {
     if (S.mode !== 'office' || !O.W) return; boards.close(); S.mode = 'arena'; clearTimeout(arenaIdle); O.keys.clear(); O.halt?.(); O.me.path = null; looseMouse(); screen.settle(); if ($('games').open) $('games').close(); root.inert = true; buildPanel(); refreshPrompt();
     try {
-      if (!arena) { const { createArena } = await import('./arena/main.js'); if (signal.aborted || S.mode !== 'arena') return; arena = createArena({ send: (m) => live.send(m), clog: () => live.clog, me: () => S.me.id, short, named: namedAll, mic: () => voice.toggle(), leave: closeArena, quiet: !sound.on }); arena.status({ ...S.games.arena, left: S.games.arena.left - (Date.now() - S.games.arena.at) / 1000 }); }
+      if (!arena) { const { createArena } = await import('./arena/main.js'); if (signal.aborted || S.mode !== 'arena') return; arena = createArena({ send: (m) => live.send(m), clog: () => live.clog, me: () => S.me.id, short, named: namedAll, mic: () => voice.toggle(), leave: closeArena, quiet: !sound.on, team: true }); arena.status({ ...S.games.arena, left: S.games.arena.left - (Date.now() - S.games.arena.at) / 1000 }); }
       arena.open(); voice.place(arena.host); await arena.ready;
     } catch (error) { if (signal.aborted) return; console.warn('Office Arena could not load:', error); arena?.stop(); arena = null; closeArena(); say('Office Arena couldn’t load. Try again in a moment.'); }
   }
@@ -477,5 +482,5 @@ export async function startOffice({ root, state, url, save, tick }) {
     if (!state.me.isNew) enter(); // your avatar and room are saved: straight in. The Avatar button changes them
     if (process.env.NODE_ENV !== 'production') window.office = Object.assign(O, { live });
   }
-  return () => { screen.close(); looseMouse(); stopping.abort(); clearInterval(pulsing); clearInterval(counting); clearTimeout(arenaIdle); arena?.stop(); boards.stop(); reception.stop(); voice.stop(); live.stop(); stopScene?.(); document.title = S.pageTitle; };
+  return () => { screen.close(); looseMouse(); stopping.abort(); clearInterval(pulsing); clearInterval(counting); clearTimeout(arenaIdle); arena?.stop(); boards.stop(); map.stop(); reception.stop(); voice.stop(); live.stop(); stopScene?.(); document.title = S.pageTitle; };
 }

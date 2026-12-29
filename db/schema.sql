@@ -551,3 +551,32 @@ CREATE TABLE IF NOT EXISTS office_people (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uniq_office_room (room)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Office Arena: each person's all-time scores and who they look like in it. user_id 0 is the site admin; guests
+-- from a share link aren't counted. `was` holds the numbers from before the last reset, so it can be undone.
+CREATE TABLE IF NOT EXISTS arena_scores (
+  user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  look VARCHAR(20) NULL,
+  kills INT UNSIGNED NOT NULL DEFAULT 0,
+  deaths INT UNSIGNED NOT NULL DEFAULT 0,
+  wins INT UNSIGNED NOT NULL DEFAULT 0,
+  matches INT UNSIGNED NOT NULL DEFAULT 0,
+  best_spree SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  was VARCHAR(200) NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Matches already counted, so the same result sent twice counts once (kept for a week).
+CREATE TABLE IF NOT EXISTS arena_matches (
+  id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The one open link to Office Arena for people outside the team (/play/<token>). The password is encrypted
+-- (lib/secret-box.ts), so the Share box can show it again.
+CREATE TABLE IF NOT EXISTS arena_link (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  token CHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  password VARCHAR(255) NOT NULL,
+  expires_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

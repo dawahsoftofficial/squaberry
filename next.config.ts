@@ -71,6 +71,8 @@ const nextConfig: NextConfig = {
       { source: '/admin/:path*', headers: [{ key: 'Content-Security-Policy', value: adminSecurityPolicy }, { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
       // Links that work without signing in: a client's project board, and the team's "speak a task" page.
       { source: '/project/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      // A guest's way into Office Arena, which has voice too.
+      { source: '/play/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
       { source: '/speak/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
       // Media normally comes from Spaces; these cover the local copies and the icons the site serves itself.
       ...['/assets/:path*', '/office-arena/:path*', '/og/:path*', '/icon-:size.png'].map(source => ({

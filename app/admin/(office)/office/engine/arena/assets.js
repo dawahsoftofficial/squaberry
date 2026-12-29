@@ -14,6 +14,9 @@ export async function file(name) {
   for (let go = 0; ; go++) try { const r = await fetch(BASE + name + VERSION); if (!r.ok) throw new Error(`${name}: ${r.status}`); return await r.arrayBuffer(); } catch (error) { if (go) throw error; await new Promise((done) => setTimeout(done, 700)); }
 }
 
+/** Surfaces made in code rather than from a picture: { name: () => material }. Each arena adds its own. */
+const recipes = {};
+export const addMaterials = (more) => Object.assign(recipes, more);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), textures = {}, mats = {};
 export const model = (n) => file(`models/${n}.glb`).then((b) => loader.parseAsync(b, ''));
 const picture = async (n, w, h) => createImageBitmap(new Blob([await file(`tex/${n}.webp`)], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(w ? { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' } : {}) });
@@ -42,7 +45,7 @@ const TUNE = {
 // These arrive with an empty shading channel, which would leave them black in the shade.
 const UNSHADED = /^(metal_trash_can|modular_fire_escape_0\d|exterior_aircon_unit_02)$/;
 export function material(key) {
-  if (mats[key]) return mats[key]; const d = table[key];
+  if (mats[key]) return mats[key]; if (recipes[key]) { const m = recipes[key](); m.name = key; return (mats[key] = m); } const d = table[key];
   if (/glass$/.test(key) && key !== 'glass') return (mats[key] = material('glass'));
   if (d?.same && d.same !== key) return (mats[key] = material(d.same));
   if (key === 'glass') return (mats.glass = new THREE.MeshStandardMaterial({ name: 'glass', color: '#1d2429', roughness: 0.07, metalness: 0.35, envMapIntensity: 1.25, vertexColors: true }));
@@ -59,3 +62,15 @@ export function material(key) {
 export function forget() { for (const n in textures) { textures[n].dispose(); textures[n].image.close?.(); delete textures[n]; } for (const k in mats) { mats[k].dispose(); delete mats[k]; } }
 /** Sends every picture to the graphics card now, so nothing stutters the first time it is seen. */
 export const warm = (renderer) => { for (const t of Object.values(textures)) renderer.initTexture(t); };
+/** One picture from tex/ as a texture, for surfaces made in code. Call loadPicture first. */
+export const pictureOf = (name) => textures[name];
+export async function loadPicture(name) { if (textures[name]) return; const t = new THREE.Texture(await picture(name)); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; textures[name] = t; }
+// Plain painted, glossy, metal and cloth surfaces for things built in code; the colour is in the shape itself.
+const grain = () => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, 256, 256); let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 900; i++) { const v = 205 + rnd() * 50; x.fillStyle = `rgba(${v},${v},${v},${0.1 + rnd() * 0.3})`; const s = 1 + rnd() * 16, a = rnd() * 256, b = rnd() * 256; for (const dx of [0, -256]) for (const dy of [0, -256]) x.fillRect(a + dx, b + dy, s, s * (0.3 + rnd())); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+addMaterials({
+  paint: () => new THREE.MeshStandardMaterial({ map: grain(), roughness: 0.82, vertexColors: true }),
+  gloss: () => new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.08, vertexColors: true }),
+  metal: () => new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.85, vertexColors: true }),
+  cloth: () => new THREE.MeshStandardMaterial({ map: grain(), roughness: 1, vertexColors: true, side: THREE.DoubleSide }),
+  glow: () => new THREE.MeshBasicMaterial({ vertexColors: true }),
+});

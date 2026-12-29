@@ -44,6 +44,11 @@ Everything here may be copied and passed on. Each licence was read on the item's
 | Birds | [Park ambiences](https://opengameart.org/content/park-ambiences), Thimras | CC0 |
 | Distant traffic | [High traffic road sounds](https://opengameart.org/content/high-traffic-road-sounds), IgnasD | CC0 |
 
+## Made by us
+
+- The bazaar and the house: signs, patterns, vehicles, furniture and garden are our own, drawn in code (`made-bazaar.js`, `made-house.js`) and by `design/office-arena/realistic/tools/bazaar_signs.py`. The lettering painted in `tex/bazaar-signs.webp` uses [Noto Nastaliq Urdu](https://fonts.google.com/noto/specimen/Noto+Nastaliq+Urdu) (Google, SIL Open Font Licence 1.1); the font itself isn't shipped.
+- `sound/shotgun3.mp3` and `shotgun4.mp3`: our own mix (`tools/shotgun.py`) of the CC0 shots and bangs above.
+
 ## Code
 
 [three.js](https://github.com/mrdoob/three.js) and [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT), [Lucide](https://lucide.dev) icons (ISC), Figtree and Fraunces fonts (SIL Open Font Licence 1.1).

@@ -72,7 +72,7 @@ html:has(.office) { height: 100%; overflow: hidden; overscroll-behavior: none }
 .office .pick input:focus-visible+span { outline: 2px solid var(--spark); outline-offset: 4px }
 .office .of-note { color: var(--fg-3); font-size: 14px }
 .office .of-note:empty { display: none }
-.office #panel { position: fixed; z-index: 20; top: calc(var(--edge) + 66px); right: var(--edge); width: 360px; max-height: calc(100dvh - 160px); display: flex; flex-direction: column; overflow: hidden }
+.office #panel { position: fixed; z-index: 20; top: calc(var(--edge) + 66px + var(--under,0px)); right: var(--edge); width: 360px; max-height: calc(100dvh - 160px - var(--under,0px)); display: flex; flex-direction: column; overflow: hidden }
 .office .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; min-height: 64px; padding: 16px 20px 12px; border: 0; background: none; text-align: left }
 .office .panel-head b { display: block; font: 600 25px/1.1 var(--of-head); letter-spacing: -.015em }
 .office .panel-head small { color: var(--fg-3); font-size: 14px }
@@ -289,7 +289,7 @@ html:has(.office) { height: 100%; overflow: hidden; overscroll-behavior: none }
 .office.is-intro .online, .office.is-game .online, .office.is-intro #people, .office.is-game #people, .office.has-people #panel { display: none }
 .office .berries:not([disabled]):hover { border-color: var(--lav) }
 .office .berries[disabled] { cursor: default }
-.office #people { position: fixed; z-index: 24; top: calc(var(--edge) + 66px); right: var(--edge); width: 360px; max-height: calc(100dvh - 160px); display: flex; flex-direction: column; overflow: hidden }
+.office #people { position: fixed; z-index: 24; top: calc(var(--edge) + 66px + var(--under,0px)); right: var(--edge); width: 360px; max-height: calc(100dvh - 160px - var(--under,0px)); display: flex; flex-direction: column; overflow: hidden }
 .office .people-head { display: flex; align-items: center; gap: 8px; flex: none; padding: 14px 12px 12px 20px }
 .office .people-head:has(#people-back:not([hidden])) { padding-left: 10px }
 .office .people-head>span { flex: 1; min-width: 0 }
@@ -341,7 +341,7 @@ html:has(.office) { height: 100%; overflow: hidden; overscroll-behavior: none }
 @media (max-height:520px) { .office #people { max-height: calc(100dvh - 90px) } }
 
 /* The reception desk's conversation (engine/reception.js) */
-.office #desk { position: fixed; z-index: 24; top: calc(var(--edge) + 66px); right: var(--edge); width: 380px; max-height: calc(100dvh - 160px); display: flex; flex-direction: column; overflow: hidden }
+.office #desk { position: fixed; z-index: 24; top: calc(var(--edge) + 66px + var(--under,0px)); right: var(--edge); width: 380px; max-height: calc(100dvh - 160px - var(--under,0px)); display: flex; flex-direction: column; overflow: hidden }
 .office.is-intro #desk, .office.is-game #desk, .office.has-people #desk { display: none }
 .office #desk-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 0 20px 20px }
 .office #desk-log { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; overscroll-behavior: contain }
@@ -397,3 +397,46 @@ html:has(.office) { height: 100%; overflow: hidden; overscroll-behavior: none }
 }
 @media (max-width:350px) { .office #boards nav button svg { display: none } }
 @media (prefers-reduced-motion:reduce) { .office #boards-frame iframe { transition: none } }
+
+/* The map of who is where (engine/map.js), at the top right. The other boxes there sit under it (--under) */
+.office #map { position: fixed; z-index: 21; top: calc(var(--edge) + 66px); right: var(--edge); width: 300px; padding: 0; overflow: hidden }
+.office:is(.is-intro,.is-list,.is-game,.is-nogl) #map { display: none }
+.office #map-toggle { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border: 0; background: none; font-weight: 600; text-align: left }
+.office #map-toggle:hover { background: rgba(255,255,255,.07) }
+.office #map-toggle svg { width: 18px; height: 18px }
+.office #map-toggle span { flex: 1 }
+.office #map-toggle i { display: grid; transition: transform .2s }
+.office #map.is-shut { width: auto }
+.office #map.is-shut #map-body { display: none }
+.office #map:not(.is-shut) #map-toggle i { transform: rotate(180deg) }
+.office #map-plan { padding: 0 12px 10px }
+.office #map-plan svg { display: block; width: 100%; height: auto; overflow: visible }
+.office #map .floor rect { fill: #3a3552 }
+.office #map .room rect { fill: color-mix(in srgb,var(--c,#b3a8ff) 34%,#2b2740); stroke: #3a3552; stroke-width: .5 }
+.office #map .yard rect { fill: #24304a; stroke: #4b6291; stroke-width: .3 }
+.office #map .path { fill: none; stroke: #4a4560; stroke-width: 1.6; stroke-linejoin: round }
+.office #map svg text { fill: rgba(255,255,253,.82); font: 600 2.35px var(--of-body); text-anchor: middle }
+.office #map .dot { transition: transform .22s linear; cursor: pointer }
+.office #map .dot circle { fill: var(--c); stroke: #1c1c1c; stroke-width: .4 }
+.office #map svg .dot text { fill: #1c1c1c; font-weight: 700; font-size: 2.7px; pointer-events: none }
+.office #map .is-me { cursor: default }
+.office #map .is-me circle { r: 1.6px; stroke: #7c55f7; stroke-width: .7 }
+.office #map .nose { fill: #7c55f7 }
+.office #map-list { display: grid; gap: 1px; max-height: 30dvh; margin: 0; padding: 0 6px 8px; overflow: auto; list-style: none }
+.office #map-list :is(p,button) { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; margin: 0; padding: 3px 8px; border: 0; border-radius: 10px; background: none; font-size: 14px; text-align: left }
+.office #map-list button:hover { background: rgba(255,255,255,.08) }
+.office #map-list i { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 7px; background: var(--c); color: #1c1c1c; font-size: 12px; font-style: normal; font-weight: 700 }
+.office #map-list b { flex: none; max-width: 45%; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap }
+.office #map-list small { flex: 1; min-width: 0; overflow: hidden; color: var(--fg-3); font-size: 13px; text-align: right; text-overflow: ellipsis; white-space: nowrap }
+/* With another box open the list gives it the room: the people box has the same list */
+.office:is(.has-people,.has-desk) #map-list { display: none }
+.office:is(.has-boards) #map { display: none }
+@media (max-height:860px) { .office:has(#panel:not([hidden],.is-shut)) #map-list { display: none } }
+@media (max-height:640px) and (min-width:761px) { .office:is(.has-people,.has-desk) #map, .office:has(#panel:not([hidden],.is-shut)) #map { display: none } }
+@media (pointer:coarse) { .office #map-list button { min-height: 44px } }
+@media (max-width:760px) {
+  .office #map { top: 120px; right: 12px; width: min(250px,calc(100vw - 24px)) }
+  .office.has-sheet #map { display: none }
+}
+@media (max-height:520px) { .office #map { top: 66px } .office #map-list { display: none } }
+@media (prefers-reduced-motion:reduce) { .office #map .dot, .office #map-toggle i { transition: none } }
