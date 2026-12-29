@@ -154,7 +154,7 @@ async function run() {
     all() {
       if (mode === 'closed' || mode === 'lobby') { send({ t: 'arena-leave' }); online.stop(); return; }
       const called = mode === 'waiting'; mode = 'match'; winners = null; stand.visible = false; if (called) { show($('play'), true); play.street(true); play.count(true); } shown.root.removeFromParent(); body.classList.remove('is-intro', 'is-over'); for (const id of ['intro', 'controls', 'board', 'link', 'best', 'invite']) show($(id), false); show($('hud'), true); show($('touch'), touch);
-      for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); fx.wipe(); layDrums(); world.extra?.people?.follow(game.crowd.list); voices.use(world.extra?.people, online.tvOff.has(0)); rides.use(); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; ticked = 0; calls.length = 0; mine();
+      for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); fx.wipe(); layDrums(); world.extra?.people?.follow(game.crowd.list); voices.use(world.extra?.people, online.tvOff); rides.use(); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; ticked = 0; calls.length = 0; mine();
       if (game.state === 'wait') { if (online.end) say('Have a look around while the others join'); } else if (game.state === 'play') say('Press E by a gun to take it');
       if (called && !touch) { openMenu(); put($('lock-note'), 'You’re in. Press Carry on to play.'); }
     },
@@ -200,7 +200,7 @@ async function run() {
     },
     /** Somebody who lives there was hit, fell, got up again, or (the beggar) finds his leg cured. */
     folk({ f, what, by }) { if (menuOpen()) drawDead(); const crowd = world.extra?.people; if (!crowd) return; crowd.hit(f.n, what); if (what !== 'up') voices.react(crowd.all[f.n], what, camera); if (what === 'out' && by.me) say(`${f.name} is down. Shame on you!`); },
-    tv({ n, by }) { if (menuOpen()) drawDead(); const t = place.tvs?.[n]; if (!t) return; const [v, s] = where(t); play.smash(v, s); fx.burn(t.x, t.y, t.z, { size: 0.2, time: 5, smoke: 0.8 }); if (!n) voices.uproar(); say(by.me ? 'You broke the TV!' : `${by.name} broke the TV`); },
+    tv({ n, by }) { if (menuOpen()) drawDead(); const t = place.tvs?.[n]; if (!t) return; const [v, s] = where(t); play.smash(v, s); fx.burn(t.x, t.y, t.z, { size: 0.2, time: 5, smoke: 0.8 }); voices.uproar(n); say(by.me ? 'You broke the TV!' : `${by.name} broke the TV`); },
     mend() { voices.mended(); if (menuOpen()) drawDead(); },
     door({ d }) { const [v, s] = where({ x: d.x, y: d.y + 1, z: d.z }); play.door(d.open, v, s); },
     drop({ i }) { addItem(i); }, gone({ i }) { dropItem(i); },
