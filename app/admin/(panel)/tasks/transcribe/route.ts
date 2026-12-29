@@ -36,9 +36,9 @@ export async function POST(request: Request) {
     const { projects, people, names } = context;
     const text = await transcribe(audio, `note.${extension}`, [...people, ...projects.map(project => project.name), ...names]);
     // The model writes spoken Urdu in Hindi script, so Claude puts it into Roman letters (and corrects it)
-    // before anyone sees it. English goes back at once and is corrected on the page.
+    // before anyone sees it. English goes back at once: the AI manager allows for misheard names itself.
     const rewritten = /[\u0900-\u097F\u0600-\u06FF]/.test(text) ? await correctSpeech(text, [], '', context, false) : null;
-    return Response.json({ text: (rewritten ?? text).slice(0, MAX_NOTE_LENGTH), checked: rewritten !== null }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ text: (rewritten ?? text).slice(0, MAX_NOTE_LENGTH) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     if (error instanceof TranscribeError) return fail(502, error.message);
     console.error('A voice note failed:', error instanceof Error ? error.message : error);

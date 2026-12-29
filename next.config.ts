@@ -16,7 +16,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   `connect-src 'self'${dev ? ' ws: wss:' : ''}`,
-  "media-src 'self' https:",
+  "media-src 'self' blob: https:",
   "manifest-src 'self'",
   "worker-src 'self' blob:",
   "object-src 'none'",

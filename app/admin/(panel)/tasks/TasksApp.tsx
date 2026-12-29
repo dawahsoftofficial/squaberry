@@ -588,7 +588,6 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
           voiceReady={voiceReady}
           leads={leads}
           team={team}
-          onAdded={message => { setNotice(message); window.setTimeout(() => setNotice(null), 8000); router.refresh(); }}
           onOpenTask={setDetailId}
           onAssign={(id, name) => save(id, { assignee: name })}
           onSetDue={(id, due) => save(id, { due })}
