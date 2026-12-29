@@ -46,7 +46,11 @@ export default function VisitsChart({ days }: { days: VisitDay[] }) {
         )}
       </div>
       <div className="vc-days" aria-hidden="true">
-        {days.map((day, index) => <span key={day.day}>{(days.length - 1 - index) % every === 0 ? short(day.day) : ''}</span>)}
+        {days.map((day, index) => {
+          const back = days.length - 1 - index;
+          // On a phone only every other date fits.
+          return <span key={day.day} className={(back / every) % 2 === 0 ? undefined : 'is-minor'}>{back % every === 0 ? short(day.day) : ''}</span>;
+        })}
       </div>
       <details className="vc-table">
         <summary>Show as a table</summary>
