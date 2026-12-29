@@ -1,0 +1,15 @@
+{
+  "name": "office-arena-mockup",
+  "private": true,
+  "type": "module",
+  "description": "Build tools for the Office Arena mock-up only. Not part of the website.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/figtree": "5.2.10",
+    "esbuild": "0.28.2",
+    "lucide-static": "1.96.0",
+    "three": "0.188.0"
+  }
+}
