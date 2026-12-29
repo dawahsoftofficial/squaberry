@@ -104,3 +104,5 @@
 .arena #a-link{border:1px solid var(--border)}
 .arena .mark img{display:block;width:26px;height:31px}
 .arena #a-intro h2:focus{outline:none}
+/* Four tools and the clock in one row on small phones */
+@media (max-width:374px){.arena:not(.is-intro) .ar-brand,.arena.is-intro .ar-brand b{display:none}.arena #a-top{left:var(--l)}}

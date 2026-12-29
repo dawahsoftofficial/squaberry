@@ -264,10 +264,22 @@ html:has(.office) { height: 100%; overflow: hidden; overscroll-behavior: none }
 }
 
 /* Who can hear you and who is talking (engine/voice.js). It sits in the office or in the Arena, whichever is open. */
-.of-voice { position: fixed; z-index: 31; left: calc(18px + env(safe-area-inset-left,0px)); top: 82px; display: flex; flex-direction: column; gap: 2px; max-width: min(320px,calc(100vw - 36px)); margin: 0; padding: 8px 14px; border: 1px solid var(--border); border-radius: 14px; background: rgba(34,34,34,.92); color: var(--fg); font: 600 14px/1.35 var(--font-figtree), system-ui, sans-serif; pointer-events: none }
-.of-voice[hidden], .of-voice span:empty { display: none }
+:is(.office,.arena) .of-voice { position: fixed; z-index: 31; left: calc(18px + env(safe-area-inset-left,0px)); top: 82px; display: flex; flex-direction: column; gap: 2px; max-width: min(320px,calc(100vw - 36px)); margin: 0; padding: 8px 14px; border: 1px solid var(--border); border-radius: 14px; background: rgba(34,34,34,.92); color: var(--fg); font: 600 14px/1.35 var(--font-figtree), system-ui, sans-serif; pointer-events: none }
+:is(.office,.arena) .of-voice[hidden], .of-voice span:empty { display: none }
 .of-voice span+span { color: var(--spark) }
-.of-voice.is-on { border-color: var(--spark) }
+:is(.office,.arena) .of-voice.is-on { border-color: var(--spark) }
 .arena .of-voice { top: 78px }
-@media (max-width:760px) { .of-voice { left: 12px; top: 108px } .arena .of-voice { top: 70px } }
-@media (max-height:520px) { .of-voice, .arena .of-voice { top: 66px } }
+/* Messages wait below it where the two would meet */
+@media (max-width:1280px) { .office:not(.is-list):has(.of-voice:not([hidden])) #toasts { top: calc(var(--edge) + 134px) } }
+@media (max-width:760px) {
+  :is(.office,.arena) .of-voice { left: 12px; top: 110px }
+  .arena .of-voice { top: 70px }
+  .office:not(.is-list):has(.of-voice:not([hidden])) #toasts { top: 178px }
+}
+@media (max-height:520px) {
+  .office .of-voice, .arena .of-voice { top: 66px }
+  .office:not(.is-list):has(.of-voice:not([hidden])) #toasts { top: 132px }
+}
+.office.is-list .of-voice { top: auto; bottom: calc(var(--edge) + 44px + var(--safe-b)) }
+/* Five tools and the logo in one row on the smallest phones */
+@media (max-width:350px) { .office .tools { gap: 0; padding: 1px 0 } .office .tools button { padding: 0 } .office .bar { gap: 6px } }

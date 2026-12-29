@@ -13,6 +13,9 @@ const canTalk = () => typeof AudioEncoder === 'function' && typeof AudioWorkletN
  * `onTalk(id, talking)` when someone starts or stops.
  */
 export function createVoice({ root, live, me, named, say, inArena, near, loud, onTalk }) {
+  /** The Arena covers the office's messages, so there they show in the voice line. */
+  let note = '', noting = 0;
+  function tellYou(text) { if (!inArena()) return say(text); note = text; clearTimeout(noting); noting = setTimeout(() => { note = ''; draw(); }, 5000); draw(); }
   const mine = el('span', { role: 'status' }), theirs = el('span', { 'aria-hidden': 'true' }), pill = el('p', { class: 'of-voice', hidden: true }, mine, theirs); root.append(pill);
   let wanted = false, pinned = false, held = 0, mic = null, opening = null, warm = 0, heard = [], hinted = false, stopped = false;
 
@@ -31,7 +34,7 @@ export function createVoice({ root, live, me, named, say, inArena, near, loud, o
     if (s.next > now + BEHIND) return; // too much waiting: catch up
     const source = out.createBufferSource(); source.buffer = sound; source.connect(s.gain); source.start(s.next); s.next += sound.duration;
   }
-  function forget(id) { const s = speakers.get(id); if (!s) return; speakers.delete(id); if (s.decoder.state !== 'closed') s.decoder.close(); s.gain.disconnect(); if (s.talking) onTalk(id, false); }
+  function forget(id) { const s = speakers.get(id); if (!s) return; speakers.delete(id); if (s.decoder.state !== 'closed') s.decoder.close(); s.gain.disconnect(); if (s.talking) { onTalk(id, false); draw(); } }
   /** Someone's voice: who (4 bytes), how loud (1 byte), then the packet. */
   function receive(bytes) {
     if (stopped || !loud() || !canHear() || bytes.byteLength < 7) return; const head = new DataView(bytes), id = head.getInt32(0);
@@ -44,7 +47,7 @@ export function createVoice({ root, live, me, named, say, inArena, near, loud, o
   const beat = setInterval(() => {
     const now = performance.now(); let changed = false;
     for (const [id, s] of speakers) if (s.talking && now - s.last > 600) { s.talking = false; onTalk(id, false); changed = true; }
-    if (mineOn !== (now - mineLast < 600)) { mineOn = !mineOn; onTalk(me(), mineOn); } if (changed) draw();
+    if (mineOn !== (now - mineLast < 600)) { mineOn = !mineOn; onTalk(me(), mineOn); } if (changed || wanted) draw(); // the words also depend on where you are
   }, 150);
 
   // ---------- The microphone ----------
@@ -54,11 +57,11 @@ export function createVoice({ root, live, me, named, say, inArena, near, loud, o
     try {
       if (stopped) throw new Error('stopped');
       m.ctx = new AudioContext({ latencyHint: 'interactive' }); await m.ctx.audioWorklet.addModule('/office-voice/mic.js'); if (m.ctx.state === 'suspended') await m.ctx.resume();
-      m.encoder = new AudioEncoder({ output: (chunk) => { const packet = new Uint8Array(chunk.byteLength); chunk.copyTo(packet); if (live.sendBytes(packet)) mineLast = performance.now(); }, error: () => { closeMic(); off(); say('The microphone stopped. Try again.'); } });
+      m.encoder = new AudioEncoder({ output: (chunk) => { const packet = new Uint8Array(chunk.byteLength); chunk.copyTo(packet); if (live.sendBytes(packet)) mineLast = performance.now(); }, error: () => { closeMic(); off(); tellYou('The microphone stopped. Try again.'); } });
       m.encoder.configure({ codec: 'opus', sampleRate: m.ctx.sampleRate, numberOfChannels: 1, bitrate: 28_000, opus: { application: 'voip', signal: 'voice', frameDuration: 40_000 } });
       m.node = new AudioWorkletNode(m.ctx, 'office-mic'); m.node.port.onmessage = (e) => piece(m, e.data);
       m.ctx.createMediaStreamSource(stream).connect(m.node).connect(m.ctx.destination); // it plays nothing, but only runs when connected
-      stream.getAudioTracks()[0].onended = () => { if (mic !== m) return; closeMic(); off(); say('The microphone was disconnected.'); };
+      stream.getAudioTracks()[0].onended = () => { if (mic !== m) return; closeMic(); off(); tellYou('The microphone was disconnected.'); };
       return m;
     } catch (error) { for (const track of stream.getTracks()) track.stop(); void m.ctx?.close(); throw error; }
   }
@@ -79,18 +82,20 @@ export function createVoice({ root, live, me, named, say, inArena, near, loud, o
     wanted = true; clearTimeout(warm); draw(); const asks = !mic && !(await allowed());
     // The browser's question needs the mouse, which the games and first person hold
     if (asks) { if (document.pointerLockElement) document.exitPointerLock(); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); }
-    try { opening ??= mic ? null : openMic().finally(() => { opening = null; }); if (opening) mic = await opening; } catch (error) { off(); if (!stopped) say(trouble(error)); return; }
+    try { opening ??= mic ? null : openMic().finally(() => { opening = null; }); if (opening) mic = await opening; } catch (error) { off(); if (!stopped) tellYou(trouble(error)); return; }
     if (stopped) return closeMic();
-    if (asks && !pinned) { off(); return say('Microphone ready. Hold V to talk, or tap V to leave it on.'); }
+    if (asks && !pinned) { off(); return tellYou('Microphone ready. Hold V to talk, or tap V to leave it on.'); }
     if (!wanted) return cool();
-    for (const track of mic.stream.getTracks()) track.enabled = true; mic.quiet = pinned ? TAIL + 1 : 0; tell(); draw();
-    if (!loud()) say('Sound is off, so you won’t hear replies.');
+    for (const track of mic.stream.getTracks()) track.enabled = true; mic.quiet = pinned ? TAIL + 1 : 0; tell(); draw(); hint();
+    if (!loud()) tellYou('Sound is off, so you won’t hear replies.');
   }
   /** After holding V the microphone stays ready for a minute, but sends nothing. */
   function cool() { if (!mic) return; for (const track of mic.stream.getTracks()) track.enabled = false; mic.before = []; clearTimeout(warm); warm = setTimeout(closeMic, WARM); }
   function off(close = false) { const was = wanted; wanted = pinned = false; held = 0; heard = []; if (close) closeMic(); else cool(); if (was) tell(); draw(); }
-  function pin() { pinned = true; if (!hinted) { hinted = true; say('Your mic stays on. Press V or the mic button to turn it off.'); } draw(); }
-  const able = () => { if (canTalk() && canHear()) return true; say('Voice doesn’t work in this browser. Use Chrome or Edge.'); return false; };
+  /** Said once, and only when the microphone really is on. */
+  function hint() { if (!pinned || !mic || hinted) return; hinted = true; tellYou('Your mic stays on. Press V or the mic button to turn it off.'); }
+  function pin() { pinned = true; hint(); draw(); }
+  const able = () => { if (canTalk() && canHear()) return true; tellYou('Voice doesn’t work in this browser. Use Chrome or Edge.'); return false; };
 
   // ---------- What the others need to know, and what you see ----------
   function tell() { live.send({ t: 'voice', ears: loud() && canHear(), mic: wanted && Boolean(mic), arena: inArena() }); }
@@ -98,7 +103,7 @@ export function createVoice({ root, live, me, named, say, inArena, near, loud, o
   function draw() {
     for (const b of document.querySelectorAll('.office [data-act=mic], .arena [data-act=mic]')) b.setAttribute('aria-pressed', String(wanted));
     const talking = [...speakers].filter(([, s]) => s.talking).map(([id]) => id);
-    put(mine, !wanted ? '' : !mic ? 'Starting the microphone…' : !live.on ? 'Not connected, so nobody can hear you' : heard.length ? `${named(heard)} can hear you` : near() ? 'Nobody is close enough to hear you' : 'Nobody else is here to hear you');
+    put(mine, note ? note : !wanted ? '' : !mic ? 'Starting the microphone…' : !live.on ? 'Not connected, so nobody can hear you' : heard.length ? `${named(heard)} can hear you` : near() ? 'Nobody is close enough to hear you' : 'Nobody else is here to hear you');
     put(theirs, talking.length ? `${named(talking)} ${talking.length > 1 ? 'are' : 'is'} talking` : ''); pill.classList.toggle('is-on', wanted); pill.hidden = !mine.textContent && !theirs.textContent;
   }
   return {
@@ -114,6 +119,6 @@ export function createVoice({ root, live, me, named, say, inArena, near, loud, o
     /** The line that says who hears you sits on whichever page is open. */
     place(host) { host.append(pill); tell(); draw(); },
     gone() { for (const id of [...speakers.keys()]) forget(id); heard = []; draw(); },
-    stop() { stopped = true; wanted = false; clearInterval(beat); closeMic(); for (const id of [...speakers.keys()]) forget(id); void out?.close(); pill.remove(); },
+    stop() { stopped = true; wanted = false; clearTimeout(noting); clearInterval(beat); closeMic(); for (const id of [...speakers.keys()]) forget(id); void out?.close(); pill.remove(); },
   };
 }
