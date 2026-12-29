@@ -54,7 +54,7 @@ export function buildWorld(scene, { nameOf, dayOf, fonts }) {
   const people = ROOMS;
   const nav = new Nav({ x0: -21, z0: -8.6, x1: 44, z1: 20 });
   const inside = [], outside = [], lights = [], outLights = [];
-  const walls = [], doors = {}, boards = {}, signs = {}, rooms = {};
+  const walls = [], doors = {}, boards = {}, screens = {}, signs = {}, rooms = {};
   const T = 0.2;
 
   // ---- Walls. Each run is its own mesh, so the ones in front of you can sink out of the way. ----
@@ -134,7 +134,7 @@ export function buildWorld(scene, { nameOf, dayOf, fonts }) {
       list.slice(0, 4).forEach((t, i) => { const y = 190 + i * 104; c.lineWidth = 7; c.strokeStyle = '#7c55f7'; rr(c, 44, y - 27, 54, 54, 14); if (t.done) { c.fillStyle = '#7c55f7'; c.fill(); } c.stroke(); if (t.done) { c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(57, y + 1); c.lineTo(68, y + 12); c.lineTo(86, y - 11); c.stroke(); } c.fillStyle = t.done ? '#8a8794' : '#1c1c1c'; c.fillText(fit(c, t.title, W - 170), 124, y + 2); });
     });
     const b = plane(3.35, 1.8, tex); b.position.set(cx, 1.28, back + 0.13);
-    l.push(box(3.5, 1.94, 0.05, C.dark, cx, 0.31, back + 0.09, 0.05)); scene.add(b); boards[person.id] = tex; const mon = plane(0.76, 0.42, tex); mon.position.set(cx + 0.42, 1.17, dz + 0.085); mon.rotation.y = Math.PI; scene.add(mon);
+    l.push(box(3.5, 1.94, 0.05, C.dark, cx, 0.31, back + 0.09, 0.05)); scene.add(b); boards[person.id] = tex; b.userData.view = 'board'; const mon = plane(0.76, 0.42, tex); mon.position.set(cx + 0.42, 1.17, dz + 0.085); mon.rotation.y = Math.PI; mon.userData.view = 'board'; scene.add(mon); screens[person.id] = [b, mon];
     rooms[person.id] = person;
   }
 
@@ -250,11 +250,26 @@ export function buildWorld(scene, { nameOf, dayOf, fonts }) {
   const st = plane(9.8, 1.5, signTex('Squaberry Office', 1470, 225, 172)); st.position.set(-2.5, Y + 0.98, 8.69); roof.add(st); scene.add(roof);
   let roofA = 1;
 
+  // ---- The team's progress, on the wall of your own room if you lead: only your browser is sent the figures ----
+  let progress = null, teamRoom = null;
+  const teamTex = canvasTexture(760, 600, (c, W, H) => {
+    c.fillStyle = '#fffffd'; rr(c, 0, 0, W, H, 40); c.fill(); if (!progress) return; c.fillStyle = '#2a2540'; rr(c, 0, 0, W, 104, [40, 40, 0, 0]); c.fill();
+    c.fillStyle = '#fffffd'; c.textBaseline = 'middle'; c.font = `600 58px ${fonts.head}`; c.fillText('Team today', 36, 55);
+    [[progress.due, 'due', '#5a3fd0'], [progress.late, 'late', progress.late ? '#c2322b' : '#6b6878'], [progress.finished, 'done', '#1d7a4a']].forEach(([n, word, color], i) => { const x = 36 + i * 236; c.fillStyle = color; c.font = `600 66px ${fonts.head}`; c.fillText(n, x, 160); const w = c.measureText(n).width; c.fillStyle = '#4b4858'; c.font = `600 34px ${fonts.body}`; c.fillText(word, x + w + 12, 168); });
+    const rows = [...progress.people].sort((a, b) => b.open - a.open).slice(0, 5), h = 78;
+    rows.forEach((p, i) => { const y = 236 + i * h, part = p.total ? p.done / p.total : 0; c.fillStyle = '#1c1c1c'; c.font = `700 34px ${fonts.body}`; c.fillText(fit(c, p.name, 420), 36, y); c.textAlign = 'right'; c.fillStyle = p.late ? '#c2322b' : '#4b4858'; c.font = `600 30px ${fonts.body}`; c.fillText(p.late ? `${p.late} late` : p.open ? `${p.open} open` : 'All done', W - 36, y); c.textAlign = 'left'; c.fillStyle = '#e4dfF6'; rr(c, 36, y + 25, W - 72, 14, 7); c.fill(); if (part) { c.fillStyle = '#7c55f7'; rr(c, 36, y + 25, Math.max(14, (W - 72) * part), 14, 7); c.fill(); } });
+  });
+  const teamWall = new THREE.Group(), teamFace = plane(2.28, 1.8, teamTex), teamBack = mesh([box(2.42, 1.94, 0.05, C.dark, 0, 0.31, 0, 0.05)]); teamFace.position.set(0, 1.28, 0.04); teamFace.userData.view = 'team'; teamWall.add(teamFace, teamBack); teamWall.visible = false; scene.add(teamWall);
+
   nav.bake();
 
   const w = {
     nav, berries, doors, rooms, playPad: { x: 23, z: 8.6 }, gamesDoor: { x: 13, z: -0.25 }, coffee: { x: -5.4, z: 4.2 }, start: START, spaceAt,
     /** Redraws a room's board, and its name plates when the owner changed. */
+    /** Hangs the team's progress in `room`, beside its to-do board, or takes it down. */
+    team(room, figures) { const plan = figures && ROOMS.find((r) => r.id === room), same = JSON.stringify(figures) === JSON.stringify(progress); progress = figures ?? null; teamRoom = plan ? room : null; teamWall.visible = Boolean(plan); if (!plan) return; teamWall.position.set(plan.x0 + 5.72, 0, plan.z0 + 0.09); if (!same) teamTex.redraw(); },
+    /** The boards in a room that open when pressed. */
+    screens: (room) => [...(screens[room] ?? []), ...(room === teamRoom ? [teamFace] : [])],
     refresh(room, names) { boards[room].redraw(); if (names) for (const sign of signs[room]) sign.redraw(); },
     /** cam: camera position; p: the person being followed; near: anyone close to the front doors */
     update(dt, cam, p, near, still, inGame, fp) {

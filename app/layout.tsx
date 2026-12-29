@@ -41,9 +41,10 @@ export const metadata: Metadata = {
 // in the App Router only runs once Next's async runtime has loaded, often after the first paint.
 // - js-form: step forms show only their opening step until they hydrate, so the page doesn't jump when
 //   the full no-JS form collapses into steps. If a form still hasn't hydrated after 6s, all steps show.
+// - is-framed: the admin's Tasks pages shown inside the Squaberry Office leave out the admin's own shell.
 // - js-reveal: lets scroll reveals hide content until it animates in. Skipped under reduced motion; if
 //   the reveal script hasn't started within 3s, everything is shown as normal.
-const revealScript = `(function(){var d=document.documentElement;d.classList.add('js-form');setTimeout(function(){if(document.querySelector('.step-form:not(.is-enhanced):not(.step-success)'))d.classList.remove('js-form')},6000);if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;d.classList.add('js-reveal');setTimeout(function(){if(!d.classList.contains('reveal-ready'))d.classList.remove('js-reveal')},3000)})();`;
+const revealScript = `(function(){var d=document.documentElement;if(self!==top)d.classList.add('is-framed');d.classList.add('js-form');setTimeout(function(){if(document.querySelector('.step-form:not(.is-enhanced):not(.step-success)'))d.classList.remove('js-form')},6000);if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;d.classList.add('js-reveal');setTimeout(function(){if(!d.classList.contains('reveal-ready'))d.classList.remove('js-reveal')},3000)})();`;
 
 export const viewport: Viewport = {
   themeColor: '#1c1c1c',

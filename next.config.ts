@@ -27,6 +27,9 @@ const contentSecurityPolicy = [
   ...(dev ? [] : ['upgrade-insecure-requests']),
 ].join('; ');
 
+// The office shows the Tasks pages in a frame, so the admin may frame itself (and nobody else may).
+const adminSecurityPolicy = contentSecurityPolicy.replace("frame-src 'none'", "frame-src 'self'").replace("frame-ancestors 'none'", "frame-ancestors 'self'");
+
 const permissionsPolicy = (microphone: string) => `camera=(), microphone=${microphone}, geolocation=(), payment=(), usb=(), browsing-topics=()`;
 
 const securityHeaders = [
@@ -65,7 +68,7 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       // The admin and the speak page may use the microphone (voice notes for tasks); the public site may not.
-      { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
+      { source: '/admin/:path*', headers: [{ key: 'Content-Security-Policy', value: adminSecurityPolicy }, { key: 'X-Frame-Options', value: 'SAMEORIGIN' }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
       // Links that work without signing in: a client's project board, and the team's "speak a task" page.
       { source: '/project/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       { source: '/speak/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },

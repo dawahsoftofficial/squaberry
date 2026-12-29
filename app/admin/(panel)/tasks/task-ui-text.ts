@@ -8,3 +8,5 @@ export function timeAgo(value: string): string {
   if (minutes < 60 * 24) return `${Math.round(minutes / 60)} h ago`;
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 }
+
+export const initials = (name: string) => name.replace(/ \(client\)$/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join('');

@@ -2,6 +2,7 @@
 // view is in scene.js and only draws what's here. OfficeApp.tsx renders the page once; this fills it in.
 // Rooms are r1 to r5; `S.here` is the part of the office you're in (see spaceAt in lib/office-live/layout.mjs).
 import { atDesk, DEFAULT_LOOK, DESK, HALL, HATS, isRoom, MEETING, ROOMS, SKINS, spaceAt, START, TOPS } from '@/lib/office-live/layout.mjs';
+import { createBoards } from './boards.js';
 import { after, el, narrow } from './dom.js';
 import { createLive } from './live.js';
 import { createPeople } from './people.js';
@@ -32,7 +33,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   const subs = new Set(), emit = () => { for (const fn of subs) fn(); };
   function say(text) { const list = $('toasts'), toast = el('div', { class: 'toast' }, text); list.append(toast); after(3800, () => toast.remove()); while (list.children.length > 2) list.firstChild.remove(); }
   const looseMouse = () => { if (document.pointerLockElement) document.exitPointerLock(); };
-  const playing = () => !signal.aborted && Boolean(O.W) && (S.mode === 'game' || (S.fp && S.mode === 'office' && !S.list));
+  const playing = () => !signal.aborted && Boolean(O.W) && (S.mode === 'game' || (S.fp && S.mode === 'office' && !S.list && !boards.isOpen));
   const screen = createScreen({ listen, playing, onChange: (on) => { if (!on) { O.halt?.(); looseMouse(); } setKeys(); } });
   const first = (name) => { const words = name.trim().split(/\s+/); return words.length > 1 && /^(mu|mo)hamm?[ae]d$|^md\.?$|^abdul$/i.test(words[0]) ? words[1] : words[0]; };
   /** First name, or the whole name when two people share it. */
@@ -65,6 +66,12 @@ export async function startOffice({ root, state, url, save, tick }) {
     desk: { name: RECEPTIONIST, go: () => { people.close(); goToDesk(); } },
     toggled(open) { if (open) { O.keys?.clear(); looseMouse(); if (O.me) O.me.path = null; } cls.toggle('has-people', open); sheet(); },
   });
+  const boards = createBoards({
+    $, listen, press: () => { if (entered) voice.press(); }, release: () => voice.release(),
+    toggled(open) { cls.toggle('has-boards', open); if (open) { O.keys?.clear(); O.halt?.(); looseMouse(); screen.settle(); if (O.me) O.me.path = null; people.close(); } else { live.later(0); live.send({ t: 'todos' }); O.snap?.(); } refreshPrompt(); },
+  });
+  /** The task boards on the big screen, starting with the project of the first to-do in `room`. */
+  const showBoards = (view = 'board', room = S.me.room) => { if (S.mode === 'office') boards.open(view, room ? dayOf(room).tasks[0]?.projectId : 0); };
   subs.add(people.update); subs.add(() => reception.draw());
   function setLink(link) {
     S.link = link; const box = $('link'); box.hidden = link === 'on' || link === 'idle';
@@ -84,6 +91,7 @@ export async function startOffice({ root, state, url, save, tick }) {
       if (renamed || JSON.stringify(before.days[was?.id]) !== JSON.stringify(next.days[now?.id])) O.W?.refresh(id, renamed);
       if (renamed && S.here === id) buildPanel();
     }
+    O.W?.team(S.me.room, next.team);
     if (S.mode === 'intro') renderRooms(); else if (S.list) buildList();
     $('where').textContent = title(S.here); emit();
   }
@@ -173,11 +181,11 @@ export async function startOffice({ root, state, url, save, tick }) {
   const roomSpot = (sp) => (sp === 'meeting' ? MEETING.visit : isRoom(sp) ? (sp === S.me.room ? { ...ROOMS.find((r) => r.id === sp).seat.stand, rot: 0 } : ROOMS.find((r) => r.id === sp).visit) : { ...HALL, rot: 0 });
   /** Walks there, or goes straight there in the list view. */
   function goTo(sp) {
-    const to = roomSpot(sp); if (S.list || !O.W) { putMe(to.x, to.z, to.rot); return pulse(true); }
+    boards.close(); const to = roomSpot(sp); if (S.list || !O.W) { putMe(to.x, to.z, to.rot); return pulse(true); }
     O.walkTo(to.x, to.z, () => { if (isRoom(sp) && sp !== S.me.room) O.lookTo(to.rot); });
   }
-  function goToDesk() { const to = DESK.visit; if (S.list || !O.W) { putMe(to.x, to.z, to.rot); pulse(true); reception.look(); reception.show(); } else O.walkTo(to.x, to.z, () => { O.lookTo(to.rot); reception.look(); reception.show(); }); }
-  function sit(seat) { S.sitting = seat; O.me.path = null; O.me.av.pos.set(seat.x, 0.05, seat.z); O.me.av.sitting = true; O.me.rot = seat.rot; O.sat(seat); if (!narrow()) setPanel(true); }
+  function goToDesk() { boards.close(); const to = DESK.visit; if (S.list || !O.W) { putMe(to.x, to.z, to.rot); pulse(true); reception.look(); reception.show(); } else O.walkTo(to.x, to.z, () => { O.lookTo(to.rot); reception.look(); reception.show(); }); }
+  function sit(seat) { S.sitting = seat; O.me.path = null; O.me.av.pos.set(seat.x, 0.05, seat.z); O.me.av.sitting = true; O.me.rot = seat.rot; O.sat(seat); if (!narrow()) setPanel(true); if (S.here === S.me.room) after(700, () => { if (S.sitting === seat && !boards.isOpen) showBoards(); }); }
   function stand() { if (!S.sitting) return; O.me.av.pos.set(S.sitting.stand.x, 0.05, S.sitting.stand.z); O.me.av.sitting = false; S.sitting = null; }
 
   // ---------- Doors ----------
@@ -255,7 +263,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   let panelBits = [];
   function buildPanel() {
     const sp = S.here, room = isRoom(sp), show = S.mode === 'office' && !S.list && (room || sp === 'meeting'); $('panel').hidden = !show; panelBits = []; if (!show) return sheet();
-    const body = $('panel-body'); body.textContent = ''; if (room) { const t = todoList(sp); panelBits.push(t); body.append(t.node); if (sp === S.me.room) body.append(el('a', { class: 'more', href: '/admin/tasks' }, 'Open the task boards')); }
+    const body = $('panel-body'); body.textContent = ''; if (room) { const t = todoList(sp); panelBits.push(t); body.append(t.node); if (sp === S.me.room) body.append(el('a', { class: 'more', href: '/admin/tasks', onclick: (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); showBoards(); } }, 'Open the task boards')); }
     const c = chatBox(sp); panelBits.push(c); body.append(c.node); setPanel(!narrow()); updatePanel();
   }
   function updatePanel() {
@@ -276,15 +284,15 @@ export async function startOffice({ root, state, url, save, tick }) {
   }
   const away = (a) => Math.hypot(a.x - O.me.av.pos.x, a.z - O.me.av.pos.z), near = (a, r) => away(a) < r;
   function currentPrompt() {
-    if (S.mode !== 'office' || $('games').open) return null; const asked = askView(); if (asked || S.list || !O.W) return asked; const { W } = O;
-    if (S.sitting) return { key: 'sit', title: S.here === 'meeting' ? 'In the meeting' : 'At your desk', text: '', acts: [...(S.here === 'meeting' ? [['Call everyone in', callMeeting]] : []), ['Stand up', stand]] };
+    if (S.mode !== 'office' || $('games').open) return null; const asked = askView(); if (asked || S.list || !O.W || boards.isOpen) return asked; const { W } = O;
+    if (S.sitting) return { key: 'sit', title: S.here === 'meeting' ? 'In the meeting' : 'At your desk', text: '', acts: [...(S.here === 'meeting' ? [['Call everyone in', callMeeting]] : [['Open the task board', () => showBoards()]]), ['Stand up', stand]] };
     if (S.here === 'hall') {
       const door = Object.entries(W.doors).filter(([, d]) => near(d, 1.9)).sort((a, b) => away(a[1]) - away(b[1]))[0]; if (door && door[0] !== S.me.room) return doorView(door[0]);
       if (reception.here && !reception.open) return { key: 'z', title: `${RECEPTIONIST}, reception`, text: 'Knows our projects on GitHub.', acts: [['Talk', () => { reception.show(); if (cls.contains('is-touch') && !voice.on) voice.toggle(); }], ['Type', () => { looseMouse(); reception.show(true); }]] };
       if (near(W.gamesDoor, 1.7)) return { key: 'g', title: 'Games', text: gamesLine(), acts: [['Pick a game', openGames]] };
       if (near(W.coffee, 1.7) && !O.me.av.mug.visible) return { key: 'c', title: 'Coffee bar', text: 'Fresh pot.', acts: [['Take a cup', () => { O.me.av.mug.visible = true; play.tick(); say('Coffee in hand'); }]] };
     }
-    if (S.here === S.me.room) { const { seat } = W.rooms[S.me.room]; if (near(seat, 2.1)) return { key: 'd', title: 'Your desk', text: left(S.me.room).replace(/ Next up:$/, ''), acts: [['Sit down', () => sit(seat)]] }; }
+    if (S.here === S.me.room) { const { seat } = W.rooms[S.me.room]; if (near(seat, 2.1)) return { key: 'd', title: 'Your desk', text: left(S.me.room).replace(/ Next up:$/, ''), acts: [['Sit down', () => sit(seat)], ['Open the task board', () => showBoards()]] }; }
     if (S.here === 'meeting' && near(W.rooms.meeting.spot, 3.6)) return { key: 'm', title: 'Meeting table', text: '', acts: [['Call everyone in', callMeeting], ['Take a seat', takeSeat]] };
     if (S.here === 'outside' && near(W.playPad, 1.9)) return { key: 'p', title: 'Laser Yard', text: 'Games start here.', acts: [['Pick a game', openGames]] };
     return null;
@@ -295,7 +303,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   // ---------- Games ----------
   function setGames({ laser, arena: match }) { const at = Date.now(); S.games = { laser: { ...laser, at }, arena: { ...match, at } }; arena?.status(match); if ($('games').open) renderGames(); }
   const gamesLine = () => GAMES.map((g) => [g, S.games[g.id].ids.length]).filter(([, n]) => n).map(([g, n]) => `${n} in ${g.id === 'laser' ? 'the Laser Yard' : g.name}.`).join(' ') || 'Laser tag, or a five-minute shootout.';
-  function openGames() { O.keys?.clear(); looseMouse(); renderGames(); if (!$('games').open) $('games').showModal(); refreshPrompt(); }
+  function openGames() { boards.close(); O.keys?.clear(); looseMouse(); renderGames(); if (!$('games').open) $('games').showModal(); refreshPrompt(); }
   function join(id) { play.tick(); if (id === 'laser') live.send({ t: 'laser-join' }); else void openArena(); }
   function renderGames() {
     const focused = $('games-cards').contains(document.activeElement);
@@ -315,7 +323,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   // ---------- Office Arena: its own page over this one (engine/arena), fetched when someone first opens it ----------
   let arena = null, arenaIdle = 0, invited = 0;
   async function openArena() {
-    if (S.mode !== 'office' || !O.W) return; S.mode = 'arena'; clearTimeout(arenaIdle); O.keys.clear(); O.halt?.(); O.me.path = null; looseMouse(); screen.settle(); if ($('games').open) $('games').close(); root.inert = true; buildPanel(); refreshPrompt();
+    if (S.mode !== 'office' || !O.W) return; boards.close(); S.mode = 'arena'; clearTimeout(arenaIdle); O.keys.clear(); O.halt?.(); O.me.path = null; looseMouse(); screen.settle(); if ($('games').open) $('games').close(); root.inert = true; buildPanel(); refreshPrompt();
     try {
       if (!arena) { const { createArena } = await import('./arena/main.js'); if (signal.aborted || S.mode !== 'arena') return; arena = createArena({ send: (m) => live.send(m), clog: () => live.clog, me: () => S.me.id, short, named: namedAll, mic: () => voice.toggle(), leave: closeArena, quiet: !sound.on }); arena.status({ ...S.games.arena, left: S.games.arena.left - (Date.now() - S.games.arena.at) / 1000 }); }
       arena.open(); voice.place(arena.host); await arena.ready;
@@ -333,7 +341,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   }
 
   function onTeam(m) {
-    if (!O.W || S.mode === 'arena') return live.send({ t: 'laser-leave' });
+    if (!O.W || S.mode === 'arena') return live.send({ t: 'laser-leave' }); boards.close();
     if (S.mode !== 'game') {
       if (S.mode === 'intro') closeIntro(); if (S.list) setList(false); stand(); document.activeElement?.blur(); people.close(); S.saved = { pos: O.me.av.pos.clone(), rot: O.me.rot }; S.mode = 'game'; screen.shut = false; if (!cls.contains('is-touch')) void screen.open(); cls.add('is-game'); O.me.path = null; O.keys.clear();
       if ($('games').open) $('games').close(); $('hud').hidden = false; $('fire').hidden = !cls.contains('is-touch'); setKeys(); buildPanel(); refreshPrompt(); say(cls.contains('is-touch') ? 'Stay on your side. Hold Fire.' : 'Stay on your side. Click or F to fire, Space to jump.');
@@ -374,12 +382,13 @@ export async function startOffice({ root, state, url, save, tick }) {
       });
     }
     const deskCard = el('section', { class: 'room', style: '--c:#c49bff' }, el('h3', {}, 'Reception'), el('p', { class: 'state' }, `${RECEPTIONIST} knows our projects on GitHub and can help with them.`), el('div', { class: 'acts' }, el('button', { type: 'button', class: 'of-btn small', onclick: goToDesk }, `Talk to ${RECEPTIONIST}`))); wrap.append(deskCard);
+    wrap.append(el('section', { class: 'room', style: '--c:#b3a8ff' }, el('h3', {}, 'Task boards'), el('p', { class: 'state' }, 'Every project, and a timeline of who has what.'), el('div', { class: 'acts' }, ...[['board', 'Open the board'], ['timeline', 'Timeline'], ...(S.state.team ? [['team', 'Team']] : [])].map(([view, label], i) => el('button', { type: 'button', class: 'of-btn small' + (i ? ' ghost' : ''), onclick: () => showBoards(view) }, label)))));
     updateList(); $('list').scrollTop = scroll;
   }
   function updateList() { if (!S.list) return; const names = [...S.others.values()].map((n) => short(n.name)); $('list-lead').textContent = `${O.W ? '' : 'This browser can’t show the 3D office, so here is the simple version. '}${names.length ? `In the office now: ${listed(['you', ...names])}.` : 'Nobody else is in the office right now.'}`; for (const card of cards) card(); }
   subs.add(updateList);
   function setList(on) {
-    if (S.mode === 'game' || S.mode === 'arena') return; if (on) { pulse(); stand(); if (O.me) O.me.path = null; } looseMouse(); S.list = on; screen.settle(); cls.toggle('is-list', on); $('list').hidden = !on; for (const b of root.querySelectorAll('.tools [data-act=list]')) b.setAttribute('aria-pressed', on); $('list-label').textContent = on ? '3D view' : 'List view'; $('stage').style.visibility = on ? 'hidden' : '';
+    if (S.mode === 'game' || S.mode === 'arena') return; boards.close(); if (on) { pulse(); stand(); if (O.me) O.me.path = null; } looseMouse(); S.list = on; screen.settle(); cls.toggle('is-list', on); $('list').hidden = !on; for (const b of root.querySelectorAll('.tools [data-act=list]')) b.setAttribute('aria-pressed', on); $('list-label').textContent = on ? '3D view' : 'List view'; $('stage').style.visibility = on ? 'hidden' : '';
     if (on) { buildList(); $('list').scrollTop = 0; } else O.snap?.(); buildPanel(); promptKey = '-'; refreshPrompt();
   }
 
@@ -413,11 +422,11 @@ export async function startOffice({ root, state, url, save, tick }) {
   listen($('pick-crown'), 'change', () => O.crown.set(pick.crown === 'on'));
   listen($('intro'), 'submit', (e) => { e.preventDefault(); void begin(); });
   function openIntro(room) {
-    if (S.mode !== 'office') return; if (S.list && O.W) setList(false); looseMouse(); stand(); S.mode = 'intro'; screen.settle(); if (typeof room === 'string') pick.room = room; renderRooms(); people.close(); $('crown').hidden = !O.crown?.earned(); if (O.crown) { pick.crown = O.crown.on() ? 'on' : 'off'; radios('pick-crown', 'crown', [['on', 'Wear it'], ['off', 'Leave it off']]); } cls.add('is-intro'); $('intro').hidden = false; $('intro-title').textContent = 'You and your room'; $('intro-note').textContent = ''; $('enter').textContent = 'Save and carry on';
+    if (S.mode !== 'office') return; boards.close(); if (S.list && O.W) setList(false); looseMouse(); stand(); S.mode = 'intro'; screen.settle(); if (typeof room === 'string') pick.room = room; renderRooms(); people.close(); $('crown').hidden = !O.crown?.earned(); if (O.crown) { pick.crown = O.crown.on() ? 'on' : 'off'; radios('pick-crown', 'crown', [['on', 'Wear it'], ['off', 'Leave it off']]); } cls.add('is-intro'); $('intro').hidden = false; $('intro-title').textContent = 'You and your room'; $('intro-note').textContent = ''; $('enter').textContent = 'Save and carry on';
     refreshPrompt(); $('panel').hidden = true; sheet(); if (O.me) O.me.path = null; $('intro').querySelector('input:checked')?.focus();
   }
   for (const b of root.querySelectorAll('[data-act]')) listen(b, 'click', () => {
-    const { act } = b.dataset; if (act === 'sound') { sound.on = !sound.on; b.setAttribute('aria-pressed', sound.on); play.tick(); voice.tell(); } if (act === 'mic') { if (entered) voice.toggle(); } if (act === 'look') openIntro(); if (act === 'view') O.setView(!S.fp);
+    const { act } = b.dataset; if (act === 'sound') { sound.on = !sound.on; b.setAttribute('aria-pressed', sound.on); play.tick(); voice.tell(); } if (act === 'mic') { if (entered) voice.toggle(); } if (act === 'look') openIntro(); if (act === 'view') { boards.close(); O.setView(!S.fp); }
     if (act === 'list') { if (S.mode === 'intro') void begin(true); else if (O.W) setList(!S.list); }
   });
   function setKeys() {
@@ -428,10 +437,10 @@ export async function startOffice({ root, state, url, save, tick }) {
   }
 
   // ---------- Keyboard ----------
-  Object.assign(O, { screen, say, arrived, ownerOf, short, roomName, dayOf, chatTo: (id) => people.show(id), goToDesk, deskHere: () => reception.here, looseMouse, stand, refreshPrompt, setKeys, sheet, setList, stopGame, FLAGS, jumped: () => { play.jump(); live.send({ t: 'jump' }); }, send: (m) => live.send(m) });
+  Object.assign(O, { screen, say, arrived, ownerOf, short, roomName, dayOf, chatTo: (id) => people.show(id), goToDesk, showBoards, resting: () => boards.isOpen, deskHere: () => reception.here, looseMouse, stand, refreshPrompt, setKeys, sheet, setList, stopGame, FLAGS, jumped: () => { play.jump(); live.send({ t: 'jump' }); }, send: (m) => live.send(m) });
   const typing = (target) => target.matches?.('input:not([type=checkbox]),textarea');
   listen(window, 'keydown', (e) => {
-    if (!O.W || S.mode === 'arena') return; if (e.key === 'Escape' && e.target.matches?.('#panel input')) return e.target.blur();
+    if (!O.W || S.mode === 'arena' || boards.isOpen) return; if (e.key === 'Escape' && e.target.matches?.('#panel input')) return e.target.blur();
     if (e.key === 'Escape' && screen.on) return screen.close(); // Chrome closes it by itself; this is for browsers that pass Esc on
     if (e.key === 'Escape' && S.mode === 'game' && $('result').hidden) return stopGame(); if (typing(e.target) || S.list || S.mode === 'intro' || $('games').open) return;
     const k = e.key.toLowerCase(), loose = e.target === document.body, held = e.ctrlKey || e.metaKey || e.altKey;
@@ -468,5 +477,5 @@ export async function startOffice({ root, state, url, save, tick }) {
     if (!state.me.isNew) enter(); // your avatar and room are saved: straight in. The Avatar button changes them
     if (process.env.NODE_ENV !== 'production') window.office = Object.assign(O, { live });
   }
-  return () => { screen.close(); looseMouse(); stopping.abort(); clearInterval(pulsing); clearInterval(counting); clearTimeout(arenaIdle); arena?.stop(); reception.stop(); voice.stop(); live.stop(); stopScene?.(); document.title = S.pageTitle; };
+  return () => { screen.close(); looseMouse(); stopping.abort(); clearInterval(pulsing); clearInterval(counting); clearTimeout(arenaIdle); arena?.stop(); boards.stop(); reception.stop(); voice.stop(); live.stop(); stopScene?.(); document.title = S.pageTitle; };
 }

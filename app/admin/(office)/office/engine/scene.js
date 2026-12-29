@@ -30,7 +30,7 @@ export async function startScene(O, pick) {
   scene.add(new THREE.HemisphereLight('#e6dcff', '#6b5a7e', 1.9)); const sun = new THREE.DirectionalLight('#ffe3c8', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 70 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3; scene.add(sun, sun.target);
 
   // Building, you and the others
-  const W = buildWorld(scene, { nameOf: O.roomName, dayOf: O.dayOf, fonts });
+  const W = buildWorld(scene, { nameOf: O.roomName, dayOf: O.dayOf, fonts }); W.team(S.me.room, S.state.team);
   for (const [room, d] of Object.entries(W.doors)) { d.pass = () => room === S.me.room || S.here === room || S.doors[room] === 'open'; d.onOpen = () => play.door(); }
   function makeTag(name, color, mine) { const b = el('b', { style: `--c:${color}` }, name), bub = el('span'), node = el('div', { class: 'of-tag' + (mine ? ' is-me' : '') }, bub, b); $('labels').append(node); return { node, name: b, bub }; }
   const me = { av: new Avatar(pick), rot: 0, path: null, speed: 0, stuck: 0, tag: makeTag(O.short(S.me.name), '#fffffd', true) }; me.av.pos.set(S.spot.x, 0.05, S.spot.z); scene.add(me.av.root);
@@ -95,20 +95,27 @@ export async function startScene(O, pick) {
     }
     return best;
   }
+  /** The board under the mouse (or straight ahead, in first person), in the room you're in: [which page, which room]. */
+  const spotOn = new THREE.Vector2();
+  function boardAt(e) {
+    const room = S.here, all = W.screens(room); if (!all.length) return null;
+    if (e) spotOn.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); else spotOn.set(0, 0); ray.setFromCamera(spotOn, camera);
+    const found = ray.intersectObjects(all, false)[0]; return found && (!S.fp || found.distance < 7) ? [found.object.userData.view, room] : null;
+  }
   const turn = (x, y) => { cam.turn = null; cam.yaw -= x; cam.look = clamp(cam.look - y, -1.25, 1.25); };
   listen(canvas, 'pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); drag = 0; document.activeElement?.blur();
-    if (S.fp && e.pointerType === 'mouse' && S.mode !== 'intro') { if (document.pointerLockElement !== canvas) { drag = 99; Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); } else if (inGame()) stick.mouse = true; return; }
+    if (S.fp && e.pointerType === 'mouse' && S.mode !== 'intro') { const board = S.mode === 'office' && boardAt(document.pointerLockElement === canvas ? null : e); if (board) { drag = 99; O.showBoards(...board); } else if (document.pointerLockElement !== canvas) { drag = 99; Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); } else if (inGame()) stick.mouse = true; return; }
     if (inGame() && e.pointerType === 'mouse') { aim = ground(e, 0.82); stick.mouse = true; }
   });
   listen(canvas, 'pointermove', (e) => {
     if (document.pointerLockElement === canvas) return turn(e.movementX * 0.0024, e.movementY * 0.0024); if (inGame() && e.pointerType === 'mouse' && !S.fp) { aim = ground(e, 0.82); return; }
-    const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') canvas.style.cursor = S.mode === 'office' && !S.fp && personAt(e) ? 'pointer' : ''; return; } const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY; pts.set(e.pointerId, e);
+    const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') canvas.style.cursor = S.mode === 'office' && ((!S.fp && personAt(e)) || boardAt(e)) ? 'pointer' : ''; return; } const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY; pts.set(e.pointerId, e);
     if (S.fp && S.mode !== 'intro') { drag += Math.abs(dx) + Math.abs(dy); if (drag > 7) turn(dx * -0.006, dy * -0.006); return; }
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) cam.zoom = clamp((cam.zoom * pinch) / d, 0.55, 1.7); pinch = d; drag = 99; return; }
     drag += Math.abs(dx) + Math.abs(dy); if (drag > 7 && S.mode === 'office') { cam.yaw -= dx * 0.006; cam.tilt = clamp(cam.tilt + dy * 0.004, -0.45, 0.4); }
   });
-  const up = (e) => { if (pts.has(e.pointerId) && drag <= 7 && S.mode === 'office' && e.type === 'pointerup') { const at = ground(e); const who = personAt(e); if (who === npc) O.goToDesk(); else if (who) O.chatTo(who.id); else if (at) walkTo(at.x, at.z); } pts.delete(e.pointerId); pinch = 0; stick.mouse = false; }; listen(canvas, 'pointerup', up); listen(canvas, 'pointercancel', up);
+  const up = (e) => { if (pts.has(e.pointerId) && drag <= 7 && S.mode === 'office' && e.type === 'pointerup') { const at = ground(e); const who = personAt(e); if (who === npc) O.goToDesk(); else if (who) O.chatTo(who.id); else { const board = boardAt(e); if (board) O.showBoards(...board); else if (at) walkTo(at.x, at.z); } } pts.delete(e.pointerId); pinch = 0; stick.mouse = false; }; listen(canvas, 'pointerup', up); listen(canvas, 'pointercancel', up);
   listen(canvas, 'wheel', (e) => { e.preventDefault(); cam.zoom = clamp(cam.zoom * (1 + e.deltaY * 0.0009), 0.55, 1.7); }, { passive: false }); listen(canvas, 'contextmenu', (e) => e.preventDefault());
   listen(canvas, 'webglcontextlost', (e) => { e.preventDefault(); lost = true; O.stopGame(); if (S.mode === 'office') O.setList(true); }); listen(canvas, 'webglcontextrestored', () => { lost = false; });
   listen(window, 'mouseup', () => { stick.mouse = false; });
@@ -161,7 +168,7 @@ export async function startScene(O, pick) {
   // ---------- Every frame ----------
   let last = performance.now(), slow = 0, frames = 0, spent = 0, promptIn = 0, handle = 0; const v3 = new THREE.Vector3();
   function frame() {
-    handle = requestAnimationFrame(frame); const now = performance.now(), real = (now - last) / 1000; last = now; if (document.hidden || lost || S.mode === 'arena') return; const dt = Math.min(real, 0.1); for (let r = dt; r > 1e-5; r -= 1 / 30) step(Math.min(r, 1 / 30)); if (S.list) return;
+    handle = requestAnimationFrame(frame); const now = performance.now(), real = (now - last) / 1000; last = now; if (document.hidden || lost || S.mode === 'arena' || O.resting()) return; const dt = Math.min(real, 0.1); for (let r = dt; r > 1e-5; r -= 1 / 30) step(Math.min(r, 1 / 30)); if (S.list) return;
     const p = me.av.pos, tall = innerWidth < innerHeight, inG = inGame(), inB = p.x > -14 && p.x < 14 && p.z > -8.5 && p.z < 8.6, intro = S.mode === 'intro', meeting = S.sitting && S.here === 'meeting';
     const want = intro ? { pitch: 0.13, dist: tall ? 13 : 9.6, y: tall ? 1.5 : 1.75, x: p.x, z: p.z }
       : inG ? { pitch: 0.95, dist: tall ? 22 : 23, y: 0.4, x: tall ? p.x + (side ? -5 : 5) : ARENA.cx + (p.x - ARENA.cx) * 0.12, z: tall ? p.z * 0.75 : p.z * 0.2 }

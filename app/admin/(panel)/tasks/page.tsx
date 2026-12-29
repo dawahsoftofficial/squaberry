@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { SpeakLink } from './LinkTools';
 import SignOff from './SignOff';
 import TasksApp from './TasksApp';
+import TaskViews from './TaskViews';
 import { actorName, hasFullAccess, requireAdmin } from '@/lib/auth';
 import { listTeamUsers } from '@/lib/data';
 import { taskAiReady } from '@/lib/task-ai';
@@ -46,6 +47,7 @@ export default async function TasksPage({ searchParams }: Props) {
           <h1>Tasks</h1>
         </div>
         <div className="tk-head-tools">
+          <TaskViews current="board" leads={hasFullAccess(access)} />
           <SignOff leads={hasFullAccess(access)} team={access.kind === 'admin'} />
           <SpeakLink />
         </div>

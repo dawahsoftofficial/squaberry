@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronLeft, ChevronsUp, Crosshair, Eye, List, Mic, MicOff, Send, Square, UserRound, Volume2, VolumeX, X } from 'lucide-react';
+import { ChartGantt, ChevronDown, ChevronLeft, ChevronsUp, Crosshair, Eye, Kanban, List, Mic, MicOff, Send, Square, UserRound, UsersRound, Volume2, VolumeX, X } from 'lucide-react';
 import { memo, useEffect, useRef, type CSSProperties } from 'react';
 import { saveOfficeAction, tickOfficeTaskAction } from '../../office-actions';
 import Logo from '@/components/Logo';
@@ -9,7 +9,7 @@ import type { OfficeState } from '@/lib/office';
 const fonts = { '--of-head': 'var(--font-fraunces), Georgia, serif', '--of-body': 'var(--font-figtree), system-ui, sans-serif' } as CSSProperties;
 
 /** The page's fixed parts. React draws them once and engine/main.js fills them in, so this never re-renders. */
-const Shell = memo(function Shell({ name }: { name: string }) {
+const Shell = memo(function Shell({ name, leads }: { name: string; leads: boolean }) {
   return (
     <>
       <button className="of-skip" type="button" data-act="list">Use the simple list</button>
@@ -81,6 +81,19 @@ const Shell = memo(function Shell({ name }: { name: string }) {
           </div>
         </aside>
 
+        <section id="boards" hidden aria-labelledby="boards-title">
+          <header>
+            <h2 id="boards-title">Tasks</h2>
+            <nav aria-label="What to show">
+              <button type="button" data-view="board"><Kanban /><span>Board</span></button>
+              <button type="button" data-view="timeline"><ChartGantt /><span>Timeline</span></button>
+              <button type="button" data-view="team" hidden={!leads}><UsersRound /><span>Team</span></button>
+            </nav>
+            <button type="button" id="boards-close" aria-label="Close" title="Close (Esc)"><X /></button>
+          </header>
+          <div id="boards-frame"><p id="boards-note" role="status" /></div>
+        </section>
+
         <div id="prompt" className="card" hidden />
         <dialog id="games" className="card" aria-labelledby="games-title">
           <div className="games-head"><h2 id="games-title">Pick a game</h2><button type="button" className="of-btn ghost small" id="games-close">Close</button></div>
@@ -121,5 +134,5 @@ export default function OfficeApp({ state, live }: { state: OfficeState; live: s
     return () => { left = true; stop?.(); };
   }, []);
 
-  return <div className={`office is-intro${state.me.isNew ? '' : ' is-back'}`} ref={root} style={fonts}><Shell name={state.me.name} /></div>;
+  return <div className={`office is-intro${state.me.isNew ? '' : ' is-back'}`} ref={root} style={fonts}><Shell name={state.me.name} leads={Boolean(state.team)} /></div>;
 }

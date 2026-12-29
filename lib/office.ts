@@ -1,10 +1,11 @@
 import 'server-only';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { actorName, canOpen, type AdminAccess } from './auth';
+import { actorName, canOpen, hasFullAccess, type AdminAccess } from './auth';
 import { listTeamUsers } from './data';
 import { db } from './db';
 import { cleanLook, DEFAULT_LOOK, isRoom, ROOMS, type OfficeLook } from './office-live/layout.mjs';
 import { makeTicket } from './office-live/ticket.mjs';
+import { teamBoard, type TeamBoard } from './task-plan';
 import { londonDay } from './visits';
 
 // The Squaberry Office (/admin/office): who has which room and how their avatar looks (office_people), and
@@ -16,7 +17,7 @@ export type OfficeTodo = { id: number; title: string; project: string; projectId
 /** `next`: nothing is due or started, so these are simply the first few tasks waiting. */
 export type OfficeDay = { tasks: OfficeTodo[]; next: boolean };
 export type OfficePerson = { id: number; name: string; room: string | null; look: OfficeLook };
-export type OfficeState = { me: OfficePerson & { isNew: boolean }; rooms: { id: string; owner: { id: number; name: string } | null }[]; days: Record<number, OfficeDay>; ticket: string };
+export type OfficeState = { me: OfficePerson & { isNew: boolean }; rooms: { id: string; owner: { id: number; name: string } | null }[]; days: Record<number, OfficeDay>; /** Only for the site admin and Administrators: the board on the wall of their own room. */ team?: TeamBoard; ticket: string };
 
 export const officeId = (access: AdminAccess) => (access.kind === 'admin' ? 0 : access.id);
 const roomId = (number: number | null) => (number ? `r${number}` : null);
@@ -44,7 +45,8 @@ export async function officeState(access: AdminAccess): Promise<OfficeState> {
   const owners = new Map(rooms.flatMap(room => (room.owner ? [[room.owner.id, room.owner.name] as [number, string]] : [])));
   owners.set(id, name);
   const me = { id, name, room: roomId(mine?.room ?? null), look: mine ? cleanLook(mine) : DEFAULT_LOOK };
-  return { me: { ...me, isNew: !mine }, rooms, days: await officeDays(owners), ticket: makeTicket(me, process.env.ADMIN_SESSION_SECRET ?? '') };
+  const [days, board] = await Promise.all([officeDays(owners), hasFullAccess(access) ? teamBoard([...team.values()]) : undefined]);
+  return { me: { ...me, isNew: !mine }, rooms, days, team: board, ticket: makeTicket(me, process.env.ADMIN_SESSION_SECRET ?? '') };
 }
 
 /** Today for each person: late, due today, started, then finished today. */
