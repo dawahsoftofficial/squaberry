@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Squaberry Office (mock-up)</title>
+<link rel="icon" href="data:image/svg+xml;base64,{{ICON}}">
+<!-- Built from design/squaberry-office/src by build.mjs: edit those files, not this one. -->
+<style>{{CSS}}</style>
+</head>
+<body class="is-intro">
+<button class="skip" type="button" data-act="list">Use the simple list</button>
+<div id="stage" aria-hidden="true"><canvas id="view"></canvas><div id="labels"></div></div>
+
+<header class="bar">
+  <div class="brand"><span class="mark">{{MARK}}</span><b>Squaberry Office</b><span class="beta">Beta</span></div>
+  <p class="where" id="where"></p>
+  <nav class="tools" aria-label="Office tools">
+    <button type="button" data-act="look">{{i:user-round}}<span>Avatar</span></button>
+    <button type="button" data-act="list" aria-pressed="false">{{i:list}}<span id="list-label">List view</span></button>
+    <button type="button" data-act="sound" aria-pressed="true" aria-label="Sound"><i class="on">{{i:volume-2}}</i><i class="off">{{i:volume-x}}</i></button>
+  </nav>
+</header>
+
+<main id="main">
+  <h1 class="sr">Squaberry Office</h1>
+  <form id="intro" class="card" autocomplete="off" aria-labelledby="intro-title">
+    <h2 id="intro-title">Come on in</h2>
+    <div class="scroll">
+    <div class="field"><label for="name">Your name</label><input id="name" name="name" maxlength="16" required placeholder="Type your name"></div>
+    <fieldset><legend>Your room</legend><div class="chips" id="pick-room"></div></fieldset>
+    <fieldset><legend>Skin</legend><div class="dots" id="pick-skin"></div></fieldset>
+    <fieldset><legend>Top</legend><div class="dots" id="pick-top"></div></fieldset>
+    <fieldset><legend>On your head</legend><div class="chips" id="pick-hat"></div></fieldset>
+    </div>
+    <button class="btn" id="enter">Walk to the office</button>
+    <p class="note" id="intro-note"></p>
+  </form>
+
+  <section id="list" hidden aria-labelledby="list-title">
+    <div class="list-in"><h2 id="list-title">Rooms and to-dos</h2><p class="lead" id="list-lead"></p><div id="cards"></div></div>
+  </section>
+
+  <aside id="panel" class="card" hidden aria-label="This room">
+    <button type="button" class="panel-head" id="panel-toggle" aria-expanded="true"><span><b id="panel-title"></b><small id="panel-sub"></small></span><i>{{i:chevron-down}}</i></button>
+    <div id="panel-body"></div>
+  </aside>
+
+  <div id="prompt" class="card" hidden></div>
+  <dialog id="games" class="card" aria-labelledby="games-title">
+    <div class="games-head"><h2 id="games-title">Pick a game</h2><button type="button" class="btn ghost small" id="games-close">Close</button></div>
+    <div id="games-cards"></div>
+  </dialog>
+  <div id="hud" hidden>
+    <div class="score"><span class="team blue"><small id="t0"></small><b id="s0">0</b></span><span class="clock" id="clock">60</span><span class="team pink"><b id="s1">0</b><small id="t1"></small></span></div>
+    <button type="button" class="btn ghost small" id="quit">Leave game</button>
+    <p id="feed"></p><p id="count"></p>
+    <div id="result" class="card" hidden role="dialog" aria-labelledby="result-title"><h2 id="result-title"></h2><p id="result-text"></p><div class="acts"><button type="button" class="btn" id="again">Play again</button><button type="button" class="btn ghost" id="leave">Back to the office</button></div></div>
+  </div>
+</main>
+
+<div id="joy" aria-hidden="true"><i></i></div>
+<button id="fire" type="button" hidden>{{i:crosshair}}<span>Fire</span></button>
+<p id="keys" aria-hidden="true"></p>
+<p id="demo">Beta demo: made-up tasks, pretend colleagues</p>
+<div id="toasts" role="status" aria-live="polite"></div>
+<script>{{JS}}</script>
+</body>
+</html>
