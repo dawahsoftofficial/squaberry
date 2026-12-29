@@ -5,8 +5,9 @@ import { after, el } from './dom.js';
 
 const KEEP = 100; // messages in each chat
 
-/** `online()` everyone else here, `where(person)` where they are, in words, `toggled()` when the panel opens or closes. */
-export function createPeople({ $, S, live, listen, short, say, pop, online, where, color, toggled }) {
+/** `online()` everyone else here, `where(person)` where they are, in words, `toggled()` when the panel opens or closes,
+ * `desk` the receptionist: a name, and how to get there. */
+export function createPeople({ $, S, live, listen, short, say, pop, online, where, color, toggled, desk }) {
   const store = `sq-office-chats-${S.me.id}`, box = $('people'), body = $('people-body'), chats = new Map(); // id -> { name, unread, list: [{ mine, text }] }
   try { for (const [id, chat] of JSON.parse(sessionStorage.getItem(store) ?? '[]')) chats.set(id, chat); } catch { /* start afresh */ }
   let open = false, who = null, view = null, drawn = '';
@@ -18,7 +19,8 @@ export function createPeople({ $, S, live, listen, short, say, pop, online, wher
 
   // ---------- The list ----------
   function listView() {
-    const list = el('ul', { class: 'folk' }), quiet = el('p', { class: 'quiet' }); body.replaceChildren(quiet, list); let key = null;
+    const list = el('ul', { class: 'folk' }), quiet = el('p', { class: 'quiet' });
+    body.replaceChildren(quiet, list, el('ul', { class: 'folk is-desk' }, el('li', {}, el('button', { type: 'button', onclick: desk.go }, el('i', { style: '--c:#c49bff', 'aria-hidden': 'true' }, desk.name[0]), el('span', {}, el('b', {}, desk.name), el('small', {}, 'Reception. Knows our projects')))))); let key = null;
     return () => {
       const here = online().sort((a, b) => a.name.localeCompare(b.name)), gone = [...chats].filter(([id, chat]) => chat.list.length && !person(id)).map(([id]) => id);
       $('people-title').textContent = 'Who’s here'; $('people-sub').textContent = here.length ? `You and ${here.length} other${here.length > 1 ? 's' : ''}` : 'Just you';

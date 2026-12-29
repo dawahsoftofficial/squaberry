@@ -1,6 +1,6 @@
 // The 3D view: camera, movement, avatars and the frame loop. Loaded only when the browser can show WebGL.
 import * as THREE from 'three';
-import { ARENA } from '@/lib/office-live/layout.mjs';
+import { ARENA, atDesk, DESK } from '@/lib/office-live/layout.mjs';
 import { Avatar } from './avatar.js';
 import { after, clamp, el, narrow, still } from './dom.js';
 import { createGame } from './game.js';
@@ -34,6 +34,8 @@ export async function startScene(O, pick) {
   for (const [room, d] of Object.entries(W.doors)) { d.pass = () => room === S.me.room || S.here === room || S.doors[room] === 'open'; d.onOpen = () => play.door(); }
   function makeTag(name, color, mine) { const b = el('b', { style: `--c:${color}` }, name), bub = el('span'), node = el('div', { class: 'of-tag' + (mine ? ' is-me' : '') }, bub, b); $('labels').append(node); return { node, name: b, bub }; }
   const me = { av: new Avatar(pick), rot: 0, path: null, speed: 0, stuck: 0, tag: makeTag(O.short(S.me.name), '#fffffd', true) }; me.av.pos.set(S.spot.x, 0.05, S.spot.z); scene.add(me.av.root);
+  // The receptionist, always at the desk; turns to whoever is there
+  const npc = O.npc = { av: new Avatar({ skin: 1, top: 0, hat: 'headphones' }), tag: makeTag('Zayd', '#c49bff') }; npc.av.pos.set(DESK.person.x, 0.05, DESK.person.z); scene.add(npc.av.root);
   const accent = (room) => W.rooms[room]?.accent ?? '#b3a8ff';
   function dressPerson(n) {
     if (!n.av) { n.av = new Avatar(n.look); n.av.pos.set(n.x, 0.05, n.z); n.av.root.rotation.y = n.rot; scene.add(n.av.root); n.tag = makeTag('', '#b3a8ff'); } else n.av.setLook(n.look);
@@ -86,7 +88,7 @@ export async function startScene(O, pick) {
   const at3 = new THREE.Vector3(), onScreen = (q, h) => { at3.set(q.x, q.y + h, q.z).project(camera); return { x: ((at3.x + 1) / 2) * innerWidth, y: ((1 - at3.y) / 2) * innerHeight }; };
   function personAt(e) {
     let best = null, least = 1;
-    for (const n of S.others.values()) {
+    for (const n of [npc, ...S.others.values()]) {
       if (!n.av || n.tag.node.style.display === 'none') continue; const top = onScreen(n.av.pos, 2.1), feet = onScreen(n.av.pos, 0), tall = Math.hypot(top.x - feet.x, top.y - feet.y) || 1;
       const along = clamp(((e.clientX - feet.x) * (top.x - feet.x) + (e.clientY - feet.y) * (top.y - feet.y)) / tall ** 2, 0, 1), off = Math.hypot(e.clientX - feet.x - along * (top.x - feet.x), e.clientY - feet.y - along * (top.y - feet.y)) / Math.max(18, tall * 0.24);
       if (off < least) { least = off; best = n; }
@@ -106,7 +108,7 @@ export async function startScene(O, pick) {
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) cam.zoom = clamp((cam.zoom * pinch) / d, 0.55, 1.7); pinch = d; drag = 99; return; }
     drag += Math.abs(dx) + Math.abs(dy); if (drag > 7 && S.mode === 'office') { cam.yaw -= dx * 0.006; cam.tilt = clamp(cam.tilt + dy * 0.004, -0.45, 0.4); }
   });
-  const up = (e) => { if (pts.has(e.pointerId) && drag <= 7 && S.mode === 'office' && e.type === 'pointerup') { const at = ground(e); const who = personAt(e); if (who) O.chatTo(who.id); else if (at) walkTo(at.x, at.z); } pts.delete(e.pointerId); pinch = 0; stick.mouse = false; }; listen(canvas, 'pointerup', up); listen(canvas, 'pointercancel', up);
+  const up = (e) => { if (pts.has(e.pointerId) && drag <= 7 && S.mode === 'office' && e.type === 'pointerup') { const at = ground(e); const who = personAt(e); if (who === npc) O.goToDesk(); else if (who) O.chatTo(who.id); else if (at) walkTo(at.x, at.z); } pts.delete(e.pointerId); pinch = 0; stick.mouse = false; }; listen(canvas, 'pointerup', up); listen(canvas, 'pointercancel', up);
   listen(canvas, 'wheel', (e) => { e.preventDefault(); cam.zoom = clamp(cam.zoom * (1 + e.deltaY * 0.0009), 0.55, 1.7); }, { passive: false }); listen(canvas, 'contextmenu', (e) => e.preventDefault());
   listen(canvas, 'webglcontextlost', (e) => { e.preventDefault(); lost = true; O.stopGame(); if (S.mode === 'office') O.setList(true); }); listen(canvas, 'webglcontextrestored', () => { lost = false; });
   listen(window, 'mouseup', () => { stick.mouse = false; });
@@ -147,6 +149,8 @@ export async function startScene(O, pick) {
       if (playing(n)) continue; const q = n.av.pos, dx = n.x - q.x, dz = n.z - q.z, k = Math.hypot(dx, dz) > 4 ? 1 : 1 - Math.exp(-dt * 11); q.x += dx * k; q.z += dz * k; q.y = 0.05;
       n.av.sitting = Boolean(n.flags & O.FLAGS.sit); n.av.crown.visible = Boolean(n.flags & O.FLAGS.crown); n.av.mug.visible = Boolean(n.flags & O.FLAGS.mug); n.av.wantArm = n.flags & O.FLAGS.arm ? 1 : 0; n.av.face(n.rot, dt); n.av.update(dt, n.speed, still());
     }
+    const guest = [me, ...S.others.values()].map((n) => n.av.pos).filter((q) => atDesk(q.x, q.z)).sort((a, b) => Math.hypot(a.x - DESK.x, a.z - DESK.z) - Math.hypot(b.x - DESK.x, b.z - DESK.z))[0];
+    npc.av.face(guest ? Math.atan2(guest.x - DESK.person.x, guest.z - DESK.person.z) : 0, dt, 5); npc.av.update(dt, 0, still());
     for (const [room, d] of Object.entries(W.doors)) {
       const close = (q, r) => Math.hypot(q.x - d.x, q.z - d.z) < r, inWay = Math.abs(p.x - d.x) < 1 && Math.abs(p.z - d.z) < 0.6 && d.open > 0.3, owner = O.ownerOf(room), n = owner && S.others.get(owner.id), state = S.doors[room];
       d.want = S.mode === 'office' && (inWay || (d.pass() && close(p, 1.7)) || [...S.others.values()].some((o) => o.speed > 0.3 && close(o.av.pos, 0.95)));
@@ -162,7 +166,7 @@ export async function startScene(O, pick) {
     const want = intro ? { pitch: 0.13, dist: tall ? 13 : 9.6, y: tall ? 1.5 : 1.75, x: p.x, z: p.z }
       : inG ? { pitch: 0.95, dist: tall ? 22 : 23, y: 0.4, x: tall ? p.x + (side ? -5 : 5) : ARENA.cx + (p.x - ARENA.cx) * 0.12, z: tall ? p.z * 0.75 : p.z * 0.2 }
       : { pitch: (inB ? 0.92 : 0.62) + cam.tilt, dist: (S.sitting ? (meeting ? 12.5 : 10.5) : inB ? 13.4 : 15.5) * cam.zoom * (tall ? 1.35 : 1), y: 1, x: meeting ? 8.4 : p.x, z: S.sitting ? (meeting ? 5 : p.z + 1.2) : p.z };
-    const panel = $('panel'), sx = intro && !tall && !narrow() ? 225 : !panel.hidden && !narrow() && !panel.classList.contains('is-shut') ? 180 : 0, sy = intro && narrow() ? $('intro').offsetHeight / 2 - 20 : cls.contains('has-sheet') ? panel.offsetHeight / 2 : 0;
+    const panel = cls.contains('has-people') ? $('people') : cls.contains('has-desk') ? $('desk') : $('panel'), sx = intro && !tall && !narrow() ? 225 : !panel.hidden && !narrow() && !panel.classList.contains('is-shut') ? 180 : 0, sy = intro && narrow() ? $('intro').offsetHeight / 2 - 20 : cls.contains('has-sheet') ? panel.offsetHeight / 2 : 0;
     const k = snapCam ? 1 : 1 - Math.exp(-dt * (still() ? 30 : 6)), kf = snapCam ? 1 : 1 - Math.exp(-dt * 11); for (const key of ['pitch', 'dist', 'y']) cam[key] += (want[key] - cam[key]) * k; for (const key of ['x', 'z']) cam[key] += (want[key] - cam[key]) * kf; cam.sx += (sx - cam.sx) * k; cam.sy += (sy - cam.sy) * k; snapCam = false;
     const fp = S.fp && !intro; me.av.root.visible = !fp; gun.visible = fp && inG;
     for (const b of W.berries) { if (b.got && b.m.visible) { const s = b.m.scale.x - dt * 5; if (s <= 0.05 || still()) b.m.visible = false; else { b.m.scale.setScalar(s); b.m.position.y += dt * 3; } } else if (!still()) { b.m.rotation.y = now * 0.0016 + b.x; b.m.position.y = b.y + Math.sin(now * 0.002 + b.z) * 0.06; } }
@@ -173,7 +177,7 @@ export async function startScene(O, pick) {
     const atFront = (q) => Math.hypot(q.x + 2.5, q.z - 8.5) < 2.4; W.update(dt, camera.position, p, S.mode !== 'intro' && (atFront(p) || [...S.others.values()].some((n) => atFront(n.av.pos))), still(), inG, fp);
     if ((promptIn -= dt) < 0) { promptIn = 0.1; O.refreshPrompt(); }
     renderer.render(scene, camera); camera.updateMatrixWorld();
-    for (const n of [me, ...S.others.values(), ...bots.values()]) {
+    for (const n of [me, npc, ...S.others.values(), ...bots.values()]) {
       const q = n.av.pos, at = W.spaceAt(q.x, q.z), hide = fp ? n === me || (!inG && at !== W.spaceAt(p.x, p.z)) : n !== me && !inG && W.roofOn && at !== 'outside' && at !== 'arena'; v3.set(q.x, q.y + n.av.lift + (n.av.sitting ? 1.75 : 1.85), q.z).project(camera);
       const gone = hide || v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.1; n.tag.node.style.display = gone ? 'none' : ''; if (!gone) n.tag.node.style.transform = `translate(${((v3.x + 1) / 2) * innerWidth}px,${((1 - v3.y) / 2) * innerHeight}px) translate(-50%,-100%)`;
     }

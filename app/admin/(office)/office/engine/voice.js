@@ -9,10 +9,11 @@ const canTalk = () => typeof AudioEncoder === 'function' && typeof AudioWorkletN
 
 /**
  * `live` is the connection, `me()` your id, `named(ids)` people in words, `inArena()` whether Office Arena is open,
+ * `ear` hears what your microphone does (the reception desk), and `also()` names someone who hears you besides people,
  * `near()` whether you're somewhere only people close by hear you, `loud()` whether sound is on,
  * `onTalk(id, talking)` when someone starts or stops.
  */
-export function createVoice({ root, live, me, named, say, inArena, near, loud, onTalk }) {
+export function createVoice({ root, live, me, named, say, inArena, near, loud, onTalk, ear, also }) {
   /** The Arena covers the office's messages, so there they show in the voice line. */
   let note = '', noting = 0;
   function tellYou(text) { if (!inArena()) return say(text); note = text; clearTimeout(noting); noting = setTimeout(() => { note = ''; draw(); }, 5000); draw(); }
@@ -65,10 +66,11 @@ export function createVoice({ root, live, me, named, say, inArena, near, loud, o
       return m;
     } catch (error) { for (const track of stream.getTracks()) track.stop(); void m.ctx?.close(); throw error; }
   }
-  function closeMic() { const m = mic; mic = null; clearTimeout(warm); if (!m) return; for (const track of m.stream.getTracks()) track.stop(); m.node.port.onmessage = null; if (m.encoder.state !== 'closed') m.encoder.close(); void m.ctx.close(); }
+  function closeMic() { const m = mic; mic = null; clearTimeout(warm); if (!m) return; setTimeout(() => { for (const track of m.stream.getTracks()) track.stop(); }, stopped ? 0 : 400); m.node.port.onmessage = null; if (m.encoder.state !== 'closed') m.encoder.close(); void m.ctx.close(); }
   /** With the mic left on, silence isn't sent. The moment before you speak is kept, so first words aren't cut. */
   function piece(m, samples) {
     if (!wanted || mic !== m) return;
+    ear.hear(m.stream, samples, !pinned);
     if (pinned) {
       let sum = 0; for (const v of samples) sum += v * v; m.quiet = Math.sqrt(sum / samples.length) > QUIET ? 0 : m.quiet + 1;
       if (m.quiet > TAIL) { m.before.push(samples); if (m.before.length > 4) m.before.shift(); return; }
@@ -90,8 +92,8 @@ export function createVoice({ root, live, me, named, say, inArena, near, loud, o
     if (!loud()) tellYou('Sound is off, so you won’t hear replies.');
   }
   /** After holding V the microphone stays ready for a minute, but sends nothing. */
-  function cool() { if (!mic) return; for (const track of mic.stream.getTracks()) track.enabled = false; mic.before = []; clearTimeout(warm); warm = setTimeout(closeMic, WARM); }
-  function off(close = false) { const was = wanted; wanted = pinned = false; held = 0; heard = []; if (close) closeMic(); else cool(); if (was) tell(); draw(); }
+  function cool() { if (!mic) return; const m = mic; setTimeout(() => { if (!wanted) for (const track of m.stream.getTracks()) track.enabled = false; }, 200); mic.before = []; clearTimeout(warm); warm = setTimeout(closeMic, WARM); }
+  function off(close = false) { const was = wanted; if (was) ear.done(); wanted = pinned = false; held = 0; heard = []; if (close) closeMic(); else cool(); if (was) tell(); draw(); }
   /** Said once, and only when the microphone really is on. */
   function hint() { if (!pinned || !mic || hinted) return; hinted = true; tellYou('Your mic stays on. Press V or the mic button to turn it off.'); }
   function pin() { pinned = true; hint(); draw(); }
@@ -103,11 +105,11 @@ export function createVoice({ root, live, me, named, say, inArena, near, loud, o
   function draw() {
     for (const b of document.querySelectorAll('.office [data-act=mic], .arena [data-act=mic]')) b.setAttribute('aria-pressed', String(wanted));
     const talking = [...speakers].filter(([, s]) => s.talking).map(([id]) => id);
-    put(mine, note ? note : !wanted ? '' : !mic ? 'Starting the microphone…' : !live.on ? 'Not connected, so nobody can hear you' : heard.length ? `${named(heard)} can hear you` : near() ? 'Nobody is close enough to hear you' : 'Nobody else is here to hear you');
+    put(mine, note ? note : !wanted ? '' : !mic ? 'Starting the microphone…' : !live.on ? 'Not connected, so nobody can hear you' : heard.length || also() ? `${named(heard, also())} can hear you` : near() ? 'Nobody is close enough to hear you' : 'Nobody else is here to hear you');
     put(theirs, talking.length ? `${named(talking)} ${talking.length > 1 ? 'are' : 'is'} talking` : ''); pill.classList.toggle('is-on', wanted); pill.hidden = !mine.textContent && !theirs.textContent;
   }
   return {
-    receive, tell, forget, draw,
+    receive, tell, forget, draw, get on() { return wanted; },
     /** V goes down and up: hold to talk, a quick tap leaves the mic on, the next press turns it off. */
     press() { if (held) return; if (pinned) return off(true); if (!able()) return; held = performance.now(); void start(); },
     release() { if (!held) return; const tap = performance.now() - held < TAP; held = 0; if (!wanted) return; if (tap) pin(); else setTimeout(() => { if (wanted && !held && !pinned) off(); }, 200); }, // the end of the last word

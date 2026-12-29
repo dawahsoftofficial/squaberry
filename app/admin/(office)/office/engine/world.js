@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ARENA, BUILDING, COVERS, ROOMS, spaceAt, START } from '@/lib/office-live/layout.mjs';
+import { ARENA, BUILDING, COVERS, DESK, ROOMS, spaceAt, START } from '@/lib/office-live/layout.mjs';
 import { Nav } from './nav.js';
 
 const C = {
@@ -158,6 +158,10 @@ export function buildWorld(scene, { nameOf, dayOf, fonts }) {
   inside.push(box(27.96, 0.04, 3.52, '#ddd4ee', 0, 0, -0.25, 0.01), box(8.96, 0.04, 6.98, '#ddd4ee', -2.5, 0, 5, 0.01), box(24, 0.02, 0.9, '#b9aee0', 0, 0.03, -0.3, 0.01));
   const logoRug = canvasTexture(512, 512, (c) => { c.fillStyle = '#6a5bb5'; rr(c, 6, 6, 500, 500, 120); c.fill(); c.strokeStyle = '#cec1eb'; c.lineWidth = 8; rr(c, 30, 30, 452, 452, 100); c.stroke(); const s = 104; for (const [x, y, k, r] of [[126, 138, '#C9C0FF', -0.08], [246, 138, '#B3A8FF', 0.03], [186, 258, '#9C8CFF', 0.02], [306, 258, '#8B74FA', 0.06], [246, 376, '#7C55F7', -0.05]]) { c.save(); c.translate(x, y); c.rotate(r); c.fillStyle = k; rr(c, -s / 2, -s / 2, s, s, 30); c.fill(); c.restore(); } c.fillStyle = '#E8E3FF'; c.beginPath(); c.moveTo(330, 150); c.quadraticCurveTo(330, 70, 410, 70); c.quadraticCurveTo(414, 150, 330, 150); c.fill(); });
   const rug = plane(3, 3, logoRug); rug.rotation.x = -Math.PI / 2; rug.position.set(-2.5, 0.05, 4.6); scene.add(rug);
+  // reception desk, with room behind it for the receptionist
+  inside.push(box(3, 1.02, 0.62, C.violet, DESK.x, 0, DESK.z, 0.1), box(3.16, 0.09, 0.8, C.cream, DESK.x, 1.02, DESK.z, 0.04), box(0.56, 0.36, 0.05, C.dark, DESK.x - 0.85, 1.16, DESK.z - 0.08, 0.03), box(0.3, 0.04, 0.2, C.dark, DESK.x - 0.85, 1.11, DESK.z - 0.08, 0.01), box(0.36, 0.05, 0.26, C.lav, DESK.x + 0.3, 1.11, DESK.z, 0.01, 0.2), cyl(0.09, 0.07, 0.16, C.orange, DESK.x + 0.8, 1.11, DESK.z - 0.05, 14), cyl(0.1, 0.08, 0.14, C.pot, DESK.x + 1.25, 1.11, DESK.z, 14), ball(0.17, C.leaf2, DESK.x + 1.25, 1.36, DESK.z));
+  nav.add(DESK.x - 1.55, DESK.z - 0.36, DESK.x + 1.55, DESK.z + 0.4); nav.add(DESK.person.x - 0.3, DESK.person.z - 0.25, DESK.person.x + 0.3, DESK.person.z + 0.3);
+  const front = plane(2.5, 0.56, canvasTexture(1000, 224, (c) => { c.fillStyle = '#fffffd'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `600 150px ${fonts.head}`; c.fillText('Reception', 500, 118); })); front.position.set(DESK.x, 0.54, DESK.z + 0.32); scene.add(front);
   // sofa
   inside.push(box(0.9, 0.42, 2.5, C.violet, 1.35, 0, 5.2, 0.12), box(0.3, 0.85, 2.5, '#6a44e0', 1.72, 0, 5.2, 0.12), box(0.9, 0.6, 0.3, '#6a44e0', 1.35, 0, 3.95, 0.1), box(0.9, 0.6, 0.3, '#6a44e0', 1.35, 0, 6.45, 0.1), box(0.2, 0.36, 0.5, C.orange, 1.42, 0.42, 4.5, 0.09), box(0.2, 0.36, 0.5, C.lav, 1.42, 0.42, 5.9, 0.09)); nav.add(0.88, 3.8, 1.9, 6.6);
   // coffee bar

@@ -5,9 +5,9 @@
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { ArenaMatch } from '../lib/office-live/arena/match.mjs';
-import { cleanLook, isRoom, spaceAt, START } from '../lib/office-live/layout.mjs';
+import { atDesk, cleanLook, isRoom, spaceAt, START } from '../lib/office-live/layout.mjs';
 import { LaserGame } from '../lib/office-live/laser.mjs';
-import { readTicket } from '../lib/office-live/ticket.mjs';
+import { deskSigned, readTicket } from '../lib/office-live/ticket.mjs';
 import { loudness } from '../lib/office-live/voice.mjs';
 
 const secret = process.env.ADMIN_SESSION_SECRET ?? '';
@@ -110,6 +110,30 @@ function speak(p, packet) {
 function tellHeard(p, force) { const ids = p.mic ? hearers(p).map(([o]) => o.id).sort((a, b) => a - b) : [], key = ids.join(); if (!force && key === p.heard) return; p.heard = key; send(p, { t: 'heard', ids }); }
 setInterval(() => { for (const p of people.values()) if (p.mic) tellHeard(p); }, 250);
 
+// --- Reception ---------------------------------------------------------------------------------------
+// The receptionist's answers are worked out by the site (lib/reception.ts), which posts them here, signed. The
+// people standing at the desk get them; nothing is kept. `visit` changes once the desk has been empty a while.
+let visit = 1, deskUsed = false, deskSeen = 0;
+const listening = () => [...people.values()].filter((p) => !p.inArena && p.ws.readyState === 1 && atDesk(p.x, p.z));
+setInterval(() => { if (!deskUsed) return; const now = Date.now(); if (listening().length) deskSeen = now; else if (now - deskSeen > 60_000) { visit++; deskUsed = false; } }, 1000);
+function deskNote(request, response) {
+  const parts = []; let size = 0;
+  request.on('data', (part) => { size += part.length; if (size > 200_000) request.destroy(); else parts.push(part); });
+  request.on('error', () => {});
+  request.on('end', () => {
+    const body = Buffer.concat(parts).toString('utf8'), done = (status, reply) => { response.writeHead(status, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(reply)); };
+    if (!deskSigned(body, request.headers['x-desk-sign'], secret)) return done(403, {});
+    let note; try { note = JSON.parse(body); } catch { return done(400, {}); }
+    if (!note || Math.abs(Date.now() - note.at) > 30_000) return done(403, {});
+    const near = listening(), by = people.get(note.by), here = note.by === null || near.includes(by), result = note.event && note.event.k !== 'said';
+    if (note.event && (here || result)) {
+      if (here) { deskUsed = true; deskSeen = Date.now(); }
+      for (const p of new Set(result && by ? [...near, by] : near)) send(p, { t: 'desk', ...note.event }); // whoever asked still gets the answer after walking off
+    }
+    done(200, { here, visit, people: near.map(({ id, name }) => ({ id, name })) });
+  });
+}
+
 // --- People ------------------------------------------------------------------------------------------
 function applyTicket(p, ticket) {
   const before = p.room;
@@ -191,7 +215,7 @@ function ownSite(request) {
   if (!origin) return false;
   try { const from = new URL(origin).host; return from === host || (loopback(from) && loopback(host)); } catch { return false; }
 }
-const server = createServer((request, response) => { response.writeHead(request.url === '/health' ? 200 : 404, { 'Content-Type': 'text/plain' }); response.end(request.url === '/health' ? 'ok' : 'Not found'); });
+const server = createServer((request, response) => { if (request.method === 'POST' && request.url === '/desk') return deskNote(request, response); response.writeHead(request.url === '/health' ? 200 : 404, { 'Content-Type': 'text/plain' }); response.end(request.url === '/health' ? 'ok' : 'Not found'); });
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
 server.on('upgrade', (request, socket, head) => {
   if (!ownSite(request)) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }

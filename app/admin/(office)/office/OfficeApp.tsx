@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronLeft, ChevronsUp, Crosshair, Eye, List, Mic, MicOff, Send, UserRound, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronsUp, Crosshair, Eye, List, Mic, MicOff, Send, Square, UserRound, Volume2, VolumeX, X } from 'lucide-react';
 import { memo, useEffect, useRef, type CSSProperties } from 'react';
 import { saveOfficeAction, tickOfficeTaskAction } from '../../office-actions';
 import Logo from '@/components/Logo';
@@ -62,6 +62,23 @@ const Shell = memo(function Shell({ name }: { name: string }) {
             <button type="button" id="people-close" aria-label="Close"><X /></button>
           </div>
           <div id="people-body" />
+        </aside>
+
+        <aside id="desk" className="card" hidden aria-labelledby="desk-title">
+          <div className="people-head">
+            <span><b id="desk-title">Zayd</b><small id="desk-sub" role="status" /></span>
+            <button type="button" id="desk-stop" aria-label="Stop speaking" title="Stop speaking" hidden><Square /></button>
+            <button type="button" id="desk-close" aria-label="Close"><X /></button>
+          </div>
+          <div id="desk-body">
+            <div className="log" id="desk-log" role="log" aria-label="Conversation at the desk" tabIndex={0} />
+            <p className="quiet" id="desk-hello">Ask about any of our projects. Zayd can read them on GitHub, but not change them. Zayd is an AI, and so is the voice.</p>
+            <form id="desk-form" autoComplete="off">
+              <button type="button" className="of-btn ghost" id="desk-talk" aria-pressed="false" aria-label="Talk" title="Talk"><Mic /></button>
+              <input id="desk-text" type="text" maxLength={4000} placeholder="Type to Zayd" aria-label="Message to Zayd" />
+              <button className="of-btn" aria-label="Send"><Send /></button>
+            </form>
+          </div>
         </aside>
 
         <div id="prompt" className="card" hidden />
