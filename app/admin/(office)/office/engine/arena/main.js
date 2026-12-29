@@ -150,7 +150,7 @@ async function run() {
     all() {
       if (mode === 'closed' || mode === 'lobby') { send({ t: 'arena-leave' }); online.stop(); return; }
       mode = 'match'; winners = null; stand.visible = false; shown.root.removeFromParent(); body.classList.remove('is-intro', 'is-over'); for (const id of ['intro', 'controls', 'board', 'link', 'best', 'invite']) show($(id), false); show($('hud'), true); show($('touch'), touch);
-      for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); fx.wipe(); layDrums(); world.extra?.people?.follow(game.crowd.list); voices.use(world.extra?.people); rides.use(); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; ticked = 0; calls.length = 0; mine();
+      for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); fx.wipe(); layDrums(); world.extra?.people?.follow(game.crowd.list); voices.use(world.extra?.people, online.tvOff); rides.use(); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; ticked = 0; calls.length = 0; mine();
       if (game.state === 'wait') { if (online.end) say('Have a look around while the others join'); } else if (game.state === 'play') say('Press E by a gun to take it');
     },
     who({ fresh }) {

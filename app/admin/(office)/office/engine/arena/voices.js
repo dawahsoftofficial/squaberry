@@ -11,14 +11,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), any = (l) => l[Math.floo
 /** How close you must be before someone speaks up, and how close to talk to them. */
 const NEAR = 3.2, TALK = 2.4;
 /** Which lines matter more than which: a reaction cuts off small talk, and only a death cuts off a death. */
-const RANK = { near: 0, bump: 1, talk: 2, run: 3, hurt: 3, out: 4 };
+const RANK = { near: 0, bump: 1, talk: 2, film: 2, gone: 2, run: 3, hurt: 3, out: 4 };
 
-/** The place where people watch TV: nobody chats there, and the men watching don't even answer (E). They only shout. */
+/** The place where people watch TV: nobody chats there unless you press E, and the men watching only talk about the film. */
 const nearTv = (q, r = 8) => Boolean(place.tv) && Math.hypot(q.x - place.tv.x, q.z - place.tv.z) < r && Math.abs((q.y ?? 0) - (place.tv.y - 1.7)) < 2;
 const watching = (l) => !l.f.walk && !l.f.beg && nearTv(l.f, 6.5);
 
 export function createVoices() {
-  let people = null, now = null, gap = 1, beat = 0, clock = 0, pace = 0, shouts = []; const said = {}, fetched = new Set();
+  let people = null, now = null, gap = 1, beat = 0, clock = 0, pace = 0, shouts = [], broken = false; const said = {}, fetched = new Set();
   /** Somebody's lines, fetched as you come within earshot of them. */
   const fetch = (l) => { if (fetched.has(l.f.cast)) return; fetched.add(l.f.cast); void loadVoices(Object.values(linesOf(l.f.cast)).flat()); };
   const hush = () => { now?.h.stop(); now = null; };
@@ -34,20 +34,20 @@ export function createVoices() {
   };
   return {
     /** The people of the arena now open, or nothing where there are none. */
-    use(next) { hush(); still(); people = next?.all ?? null; people?.forEach((l) => { l.wait = 0; l.sore = 0; }); },
+    use(next, tvOff) { broken = Boolean(tvOff); hush(); still(); people = next?.all ?? null; people?.forEach((l) => { l.wait = 0; l.sore = 0; }); },
     hush,
     /** Who is speaking just now, and why. */
     get talking() { return now && { name: now.l.f.name, what: now.what }; },
     react(l, what, eye) { if (!l || !people || !sound.voices) return; if (what === 'out' && now?.l === l) hush(); say(l, what, eye, what === 'bump' ? 9 : 17); },
     /** Somebody has shot the TV: everyone who was watching shouts, one after another and over each other. */
-    uproar() { if (!people || !sound.voices) return; hush(); still(); const said2 = new Set(); let at = 0.35; for (const l of people.filter((q) => watching(q) && !q.out).sort(() => Math.random() - 0.5)) { fetch(l); const name = (linesOf(l.f.cast).tv ?? []).find((n) => !said2.has(n)); if (!name) continue; said2.add(name); shouts.push({ l, name, at }); at += 0.45 + Math.random() * 0.5; } },
+    uproar() { broken = true; if (!people || !sound.voices) return; hush(); still(); const said2 = new Set(); let at = 0.35; for (const l of people.filter((q) => watching(q) && !q.out).sort(() => Math.random() - 0.5)) { fetch(l); const name = (linesOf(l.f.cast).smash ?? []).find((n) => !said2.has(n)); if (!name) continue; said2.add(name); shouts.push({ l, name, at }); at += 0.45 + Math.random() * 0.5; } },
     /** Who you are facing, close enough to talk to. */
     facing(me, yaw) {
       if (!people || !sound.voices) return null; let best = null, far = TALK; for (const l of people) {
-        if (l.out || watching(l) || !linesOf(l.f.cast).talk) continue; const dx = l.s.x - me.x, dz = l.s.z - me.z, d = Math.hypot(dx, dz) + Math.abs((l.s.y ?? 0) - me.y) * 0.6; if (d < far && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1) > 0.82) { far = d; best = l; }
+        if (l.out || !linesOf(l.f.cast).talk) continue; const dx = l.s.x - me.x, dz = l.s.z - me.z, d = Math.hypot(dx, dz) + Math.abs((l.s.y ?? 0) - me.y) * 0.6; if (d < far && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1) > 0.82) { far = d; best = l; }
       } return best;
     },
-    talk(l, eye) { return say(l, 'talk', eye, 12); },
+    talk(l, eye) { return !shouts.length && say(l, watching(l) && linesOf(l.f.cast).film ? (broken ? 'gone' : 'film') : 'talk', eye, 12); },
     /** `me` is your player while you're on your feet. */
     update(dt, me, eye) {
       if (!people) return; clock += dt; gap -= dt; beat -= dt; const look = beat <= 0; if (look) beat = 0.25; if (now?.h.over) now = null; if (!sound.voices) { if (now) hush(); still(); return; }
