@@ -6,7 +6,7 @@ const CLIPS = 'ammo blast1 call-double call-triple call-quad call-monster call-s
 
 const clips = {}, last = {}; let ctx = null, main = null, echo = null, air = null;
 /** What you can turn up and down, and how loud each starts. */
-export const KINDS = [['all', 'Overall sound', 0.8], ['around', 'Street noise', 0.12], ['guns', 'Guns and explosions', 0.8], ['steps', 'Footsteps and reloading', 0.6], ['shouts', 'Shouts when hit', 0.6], ['calls', 'Kill calls and countdown', 0.8], ['people', 'Bazaar people, rickshaw songs and TV', 0.55]];
+export const KINDS = [['all', 'Overall sound', 0.55], ['around', 'Street noise', 0.22], ['guns', 'Guns and explosions', 0.63], ['steps', 'Footsteps and reloading', 0.17], ['shouts', 'Shouts when hit', 0.5], ['calls', 'Kill calls and countdown', 0.34], ['people', 'Bazaar people, rickshaw songs and TV', 0.67]];
 const bus = {}; let level = Object.fromEntries(KINDS.map(([k, , v]) => [k, v])); try { level = { ...level, ...JSON.parse(localStorage.getItem('sq-arena-sound') ?? '{}') }; } catch { /* start with the usual ones */ }
 function quietPeople() { try { return localStorage.getItem('sq-arena-voices'); } catch { return null; } }
 const whole = () => (sound.on ? 1.1 * level.all ** 1.5 : 0);
