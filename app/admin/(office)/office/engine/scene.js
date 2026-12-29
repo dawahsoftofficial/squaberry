@@ -67,7 +67,7 @@ export async function startScene(O, pick) {
   // ---------- Moving ----------
   function walkTo(x, z, done) { if (S.sitting) O.stand(); const path = W.nav.path(me.av.pos.x, me.av.pos.z, x, z); if (!path) return; me.path = path; me.done = done; me.stuck = 0; marker.position.set(path.at(-1).x, 0.07, path.at(-1).z); marker.visible = true; }
   /** Top view or first person. */
-  function setView(fp) { S.fp = fp; cls.toggle('is-fp', fp); $('view-button').setAttribute('aria-pressed', fp); $('view-label').textContent = fp ? 'Top view' : 'First person'; if (fp) { cam.yaw = me.av.root.rotation.y + Math.PI; cam.look = 0; } else { O.looseMouse(); cam.yaw = 0; } snapCam = true; O.setKeys(); }
+  function setView(fp) { S.fp = fp; cls.toggle('is-fp', fp); $('view-button').setAttribute('aria-pressed', fp); $('view-label').textContent = fp ? 'Top view' : 'First person'; if (fp) { cam.yaw = me.av.root.rotation.y + Math.PI; cam.look = 0; } else { O.looseMouse(); cam.yaw = 0; } O.screen.settle(); snapCam = true; O.setKeys(); }
   function jump() { if (S.mode === 'intro' || S.list || $('games').open) return; if (S.sitting) O.stand(); if (me.av.jump()) O.jumped(); }
   Object.assign(O, {
     W, me, game, keys, cam, walkTo, setView, jump, bubble, dressPerson, undressPerson, renderer, snap: () => { snapCam = true; },
@@ -96,7 +96,7 @@ export async function startScene(O, pick) {
   listen(canvas, 'webglcontextlost', (e) => { e.preventDefault(); lost = true; O.stopGame(); if (S.mode === 'office') O.setList(true); }); listen(canvas, 'webglcontextrestored', () => { lost = false; });
   listen(window, 'mouseup', () => { stick.mouse = false; });
   const size = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, quality)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; snapCam = true; }; listen(window, 'resize', () => { size(); O.sheet(); }); size();
-  listen(window, 'keyup', (e) => keys.delete(e.key.toLowerCase())); listen(window, 'blur', () => { keys.clear(); stick.x = stick.y = 0; stick.fire = stick.mouse = stick.run = false; }); listen(document, 'focusin', (e) => { if (e.target.matches('input:not([type=checkbox])')) keys.clear(); });
+  listen(window, 'keyup', (e) => keys.delete(e.key.toLowerCase())); O.halt = () => { keys.clear(); stick.x = stick.y = 0; stick.fire = stick.mouse = stick.run = false; }; listen(window, 'blur', O.halt); listen(document, 'focusin', (e) => { if (e.target.matches('input:not([type=checkbox])')) keys.clear(); });
 
   // Joystick, jump and fire buttons
   const joy = $('joy'), nub = joy.firstElementChild, steer = (e) => { const r = joy.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const d = Math.hypot(x, y); stick.run = d > 1.22; if (d > 1) { x /= d; y /= d; } stick.x = x; stick.y = -y; nub.style.transform = `translate(${x * 36}px,${y * 36}px)`; };
