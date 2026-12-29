@@ -24,6 +24,6 @@ export default async function OfficePage() {
     );
   }
   // In production nginx passes this path to the live service; in development it has its own port.
-  const live = process.env.NODE_ENV === 'production' ? '/admin/office/live' : `ws://127.0.0.1:${process.env.OFFICE_PORT || 3092}`;
+  const live = process.env.NODE_ENV === 'production' ? '/admin/office/live' : `ws://127.0.0.1:${process.env.OFFICE_PORT || 4092}`;
   return <OfficeApp state={state} live={live} />;
 }

@@ -1,4 +1,4 @@
-// `npm run office`: the Squaberry Office's live service (WebSocket) on 127.0.0.1:${OFFICE_PORT:-3092}.
+// `npm run office`: the Squaberry Office's live service (WebSocket) on 127.0.0.1:${OFFICE_PORT:-4092}.
 // nginx passes /admin/office/live to it (deploy/nginx-ploi.conf). It relays who is where, knocks and chat,
 // and runs laser tag. Everything is in memory: chat goes only to the people in the same room at that moment
 // and is never stored or logged. Who someone is comes from a ticket the site signs (lib/office-live/ticket.mjs).
@@ -10,7 +10,7 @@ import { readTicket } from '../lib/office-live/ticket.mjs';
 
 const secret = process.env.ADMIN_SESSION_SECRET ?? '';
 if (secret.length < 32) { console.error('ADMIN_SESSION_SECRET must be set to at least 32 characters.'); process.exit(1); }
-const port = Number(process.env.OFFICE_PORT || 3092);
+const port = Number(process.env.OFFICE_PORT || 4092);
 const KNOCK_MS = 30_000, RESUME_MS = 60_000, MESSAGES_PER_SECOND = 60;
 
 const people = new Map(); // id -> person, one connection each

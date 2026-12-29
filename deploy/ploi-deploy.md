@@ -45,10 +45,9 @@ After each deploy, restart the daemon (step 4) so it serves the new build. Use t
 button on Ploi's Daemons page, or add the restart command Ploi shows for that daemon to the end
 of this script.
 
-`npm run build` replaces `.next` while the site is running, so the old server stops for the length
-of the build. `npm run start` (`scripts/start.mjs`) waits for a finished build instead of exiting,
-so when supervisor restarts it mid-build it comes back by itself once the build is done, rather
-than failing a few times and staying down with a 502.
+`npm ci` and `npm run build` replace `node_modules` and `.next` while the site is running, so it stops for
+about a minute. `npm run start` (`scripts/start.mjs`) stays alive through that: it waits until the packages
+and the build are both in place, then starts the site again, so supervisor never gives up on it.
 
 ## 4. Daemon
 
@@ -65,13 +64,14 @@ Server > Daemons > New daemon:
 
 `/admin/office` needs a second daemon, which passes positions, knocks, chat and games between browsers:
 
-- Command: `npm run office`
+- Command: `env OFFICE_PORT=4092 node --env-file-if-exists=.env scripts/office-live.mjs`
 - Directory, user and processes: as above (exactly 1 process: everyone has to be on the same one)
 
-It listens on 127.0.0.1:3092 (override with `OFFICE_PORT`, and change nginx to match), reads
+The server is shared: Ploi gives each site the next port from 3090 up, so 4092 keeps clear of them. To use
+another port, change `OFFICE_PORT` and nginx together. The service reads
 `ADMIN_SESSION_SECRET` from the same `.env`, never touches the database and saves nothing. Restart it after
 a deploy that changes `scripts/office-live.mjs` or `lib/office-live/`; browsers reconnect by themselves.
-Check it with `curl http://127.0.0.1:3092/health`. If it's down, the office still opens, but people can't
+Check it with `curl http://127.0.0.1:4092/health`. If it's down, the office still opens, but people can't
 see each other.
 
 ## 5. nginx
@@ -83,7 +83,7 @@ example for setting the site up on a new server. To change something, edit that 
 test option, then reload nginx.
 
 Every request is proxied to the daemon on port 3090, except `/admin/office/live`, which goes to the office's
-live service on port 3092: add the `location = /admin/office/live` block from `deploy/nginx-ploi.conf` once.
+live service on port 4092: add the `location = /admin/office/live` block from `deploy/nginx-ploi.conf` once.
 Task attachments, drive files (up to 20 MB) and
 voice notes need nginx to accept large requests on `/admin/tasks/upload`, `/admin/tasks/transcribe`,
 `/admin/drive/upload` and `/speak/<token>/add`. On 29 December 2026 the live server passed 60 MB to
