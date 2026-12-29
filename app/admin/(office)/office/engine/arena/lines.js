@@ -4,7 +4,9 @@
 //   hurt: shot at                    out: their last words        run: running away (the beggar, on both legs)
 // Accents: Lahori for most, Pashto for the tea stall and the naan wala, Sindhi for the maid and the scrap man, and the
 // beggar's own whine.
-const names = (cast, kind, n) => Array.from({ length: n }, (_, i) => `v-${cast}-${kind}${i + 1}`);
+/** Lines recorded again. The new clip needs a name of its own, because browsers keep the old one for 30 days. */
+const AGAIN = { 'v-sabzi-talk2': 'v-sabzi-talk4' };
+const names = (cast, kind, n) => Array.from({ length: n }, (_, i) => `v-${cast}-${kind}${i + 1}`).map((name) => AGAIN[name] ?? name);
 const COUNTS = { near: 4, talk: 3, bump: 1, hurt: 2, out: 2 };
 const CASTS = {
   dadi: { near: 5, talk: 4 }, beggar: { near: 4, talk: 2, hurt: 1, out: 1, run: 1 },
