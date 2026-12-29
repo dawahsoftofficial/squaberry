@@ -6,14 +6,19 @@ const CLIPS = 'ammo boom1 boom2 call-double call-triple call-quad call-monster c
 
 const clips = {}, last = {}; let ctx = null, main = null, echo = null, air = null;
 /** What you can turn up and down, and how loud each starts. */
-export const KINDS = [['around', 'Street noise', 0.12], ['guns', 'Guns and explosions', 0.8], ['steps', 'Footsteps and reloading', 0.6], ['shouts', 'Shouts when hit', 0.6], ['calls', 'Kill calls and countdown', 0.8]];
+export const KINDS = [['around', 'Street noise', 0.12], ['guns', 'Guns and explosions', 0.8], ['steps', 'Footsteps and reloading', 0.6], ['shouts', 'Shouts when hit', 0.6], ['calls', 'Kill calls and countdown', 0.8], ['voices', 'Bazaar people, songs and TV', 0.8]];
 const bus = {}; let level = Object.fromEntries(KINDS.map(([k, , v]) => [k, v])); try { level = { ...level, ...JSON.parse(localStorage.getItem('sq-arena-sound') ?? '{}') }; } catch { /* start with the usual ones */ }
+function quietPeople() { try { return localStorage.getItem('sq-arena-voices'); } catch { return null; } }
 export const sound = {
   on: true, set(on) { this.on = on; if (main) main.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.02); },
+  /** Whether the people of the bazaar (and its TV) make any sound. */
+  voices: quietPeople() !== 'off', setVoices(on) { this.voices = on; try { localStorage.setItem('sq-arena-voices', on ? 'on' : 'off'); } catch { /* storage can be off */ } },
   level: (kind) => level[kind], setLevel(kind, v) { level[kind] = v; if (bus[kind]) bus[kind].gain.setTargetAtTime(v ** 1.5 * 1.3, ctx.currentTime, 0.02); try { localStorage.setItem('sq-arena-sound', JSON.stringify(level)); } catch { /* storage can be off */ } },
 };
 /** Fetches every recording. This needs no click, only playing does. */
 export async function loadSounds() { const c = new OfflineAudioContext(1, 1, 44100); await Promise.all(CLIPS.map(async (n) => { try { clips[n] = await c.decodeAudioData(await file(`sound/${n}.mp3`)); } catch (e) { console.warn('sound', n, e); } })); }
+/** The bazaar's recordings, fetched only when that arena is played. A few at a time, so they don't hold up the rest. */
+export async function loadVoices(names) { const c = new OfflineAudioContext(1, 1, 44100), todo = names.filter((n) => !clips[n]); await Promise.all([0, 1, 2, 3].map(async () => { for (let n; (n = todo.shift());) try { clips[n] = await c.decodeAudioData(await file(`sound/desi/${n}.mp3`)); } catch (e) { console.warn('sound', n, e); } })); }
 /** Call from a click or key press: browsers keep pages quiet until then. */
 export function wake() {
   try {
@@ -47,6 +52,12 @@ export const play = {
   roar(burning = 0) { const v = Math.max(fire * 0.55, burning * 0.25); fire *= 0.86; if (fire < 0.03) fire = 0; if (!ctx || !clips.roar) return; if (v > 0.01 && !blaze) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = clips.roar; s.loop = true; g.gain.value = 0; s.connect(g).connect(bus.guns); s.start(); blaze = { s, g }; } if (!blaze) return; blaze.g.gain.setTargetAtTime(v, ctx.currentTime, 0.05); if (v < 0.01) { const b = blaze; blaze = null; b.s.stop(ctx.currentTime + 0.4); } },
   /** Jump boots going off: a springy blip and a rush of air. */
   boost(v = 1, pan = 0) { run('swish', { v: 0.8 * v, pan, rate: 0.7 }); beep(330, 0.09, 0.05 * v); setTimeout(() => beep(560, 0.12, 0.05 * v), 45); },
+  /** A wooden door: the latch, then the creak or the thump. */
+  door(open, v = 1, pan = 0) { run('grab', { v: 0.7 * v, pan, rate: 0.7 }); run(open ? 'swish' : 'land', { v: 0.7 * v, pan, rate: open ? 0.45 : 0.8, at: open ? 0.05 : 0.16 }); },
+  /** Somebody speaking or singing. The answer can be moved about (`set`) while it plays, and says when it is `over`. */
+  voice(name, v = 1, pan = 0, loop = false) {
+    const b = clips[name]; if (!ctx || !sound.on || !sound.voices || !b) return null; const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = b; s.loop = loop; g.gain.value = v; p.pan.value = pan; s.connect(g).connect(p).connect(bus.voices); s.start(); const h = { over: false, set(v2, pan2, slow = 0.06) { g.gain.setTargetAtTime(v2, ctx.currentTime, slow); p.pan.setTargetAtTime(pan2, ctx.currentTime, 0.06); }, stop() { if (h.over) return; h.over = true; g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); s.stop(ctx.currentTime + 0.15); } }; s.onended = () => { h.over = true; }; return h;
+  },
   ready() { run('grab', { v: 0.7, rate: 0.9 }); },
   /** The last seconds: a tick each, sharper at the end. */
   tick(last) { beep(last ? 1180 : 900, 0.07, last ? 0.2 : 0.13); beep(last ? 590 : 450, 0.05, 0.08); },

@@ -1,11 +1,14 @@
 # Paints the Desi bazaar's Urdu signs, wall writing, posters and truck art as one picture.
-#   python bazaar_signs.py <out.webp> [preview.png]
+#   python bazaar_signs.py <out.webp> [preview.png] [more]
+# With `more` it paints the second picture instead: the paan and naan shops, and the jokes on the walls.
 # Letters are Noto Nastaliq Urdu (SIL Open Font License), read from the computer's own fonts. The list of what is
 # where (AT in made-bazaar.js) is printed at the end.
 import base64, glob, io, json, os, random, sys, tempfile
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 import numpy as np
+
+MORE = 'more' in sys.argv
 
 SIZE = 2048
 NAME = 'NotoNastaliqUrdu*.ttf'  # installed for everyone, or only for whoever runs this
@@ -137,6 +140,27 @@ slip('slip5', 4, '#fff', '#c4201f', 'پانی ضائع نہ کریں', 34)
 slip('slip6', 5, '#ffd9a0', '#12305f', 'دکان کھلی ہے', 34)
 slip('slip7', 6, '#f6f1e2', '#0f5a27', 'صفائی کا خیال رکھیں', 32)
 
+# The second picture (bazaar-more.webp): 2048 by 1024. Writing goes straight on the wall, jokes included.
+if MORE:
+    at.clear(); html.clear()
+    dog = '<svg class="e" style="left:14px" viewBox="0 0 120 90" width="150" height="112"><path d="M22 40c-2-16 6-26 18-24l10 8h34c12 0 18 8 18 20v32h-9V58H46v18h-9V56c-10 0-14-6-15-16zM102 34c8-6 10-14 6-24" fill="none" stroke="#b3150f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="36" cy="30" r="3.4" fill="#b3150f"/></svg>'
+    donkey = '<svg class="e" style="left:14px" viewBox="0 0 120 90" width="150" height="112"><path d="M14 40l12-16 2-20 8 16 6-14 2 20 10 14h40c10 0 14 6 14 14v24h-9V60H54v18h-9V54L34 44l-14 4zM108 54c6 4 6 12 4 18" fill="none" stroke="#12305f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="30" cy="32" r="3" fill="#12305f"/></svg>'
+    leafy = f'<svg viewBox="0 0 100 100" width="104" height="104"><path d="M50 92C10 70 6 34 26 18c10-8 20-2 24 8 4-10 14-16 24-8 20 16 16 52-24 74z" fill="#2f9e44" stroke="#0f3d1f" stroke-width="4"/><path d="M50 30v58M50 48L30 36M50 48l20-12M50 66L30 54M50 66l20-12" stroke="#bfe6a0" stroke-width="3" fill="none"/></svg>'
+    def big(name, x, y, title, sub, pic, bg, c, edge, sh, accent): put(name, x, y, 680, 168, f'<div class="fr" style="border:6px solid {edge}"></div><div class="e" style="right:16px">{pic}</div><div class="e" style="left:16px">{pic}</div>' + text(title, 124, 15, 432, 102, c, shadow(sh, 4)) + text(sub, 150, 119, 380, 36, accent), f'background:{bg}')
+    big('paan', 0, 0, 'شاہی پان شاپ', 'میٹھا پان، سادہ پان، ادھار بند', leafy, L('#1f8a3d', '#0a4a1e'), '#ffe34d', '#ffd23c', '#04260e', '#fff')
+    big('naan', 683, 0, 'گرما گرم نان', 'روغنی نان، کلچہ، تندوری روٹی', art('nan', 104), L('#ffd42e', '#ee9a12'), '#a8180f', '#a8180f', '#fff2c0', '#3d0a05')
+    big('tv', 1366, 0, 'استاد ٹی وی ہوٹل', 'چائے پیو، فلم مفت دیکھو', art('cup', 104), L('#6a2c91', '#331050'), '#fff', '#ffd42e', '#1a0528', '#ffe27a')
+    def wall(name, x, y, w, h, color, *lines, pic=''): put(name, x, y, w, h, pic + ''.join(text(t, *b, color) for t, b in lines), '', False)
+    wall('peshab', 0, 180, 1000, 200, '#b3150f', ('جو یہاں پیشاب کرے وہ کتا ہے', (180, 12, 806, 176)), pic=dog)
+    wall('gadha', 1020, 180, 1000, 200, '#12305f', ('یہاں کوڑا پھینکنے والا گدھا ہے', (180, 12, 806, 176)), pic=donkey)
+    wall('thook', 0, 390, 1000, 200, '#0f5a27', ('پان تھوکنے والے کی', (20, 8, 960, 96)), ('شادی نہیں ہو گی', (150, 108, 700, 86)))
+    wall('rishta', 1020, 390, 1000, 200, '#16181c', ('ضرورتِ رشتہ', (260, 4, 480, 92)), ('لڑکا سارا دن گیم کھیلتا ہے', (40, 104, 920, 90)))
+    wall('shadi', 0, 600, 1000, 200, '#b3150f', ('محبت میں ناکامی؟', (180, 4, 640, 94)), ('چائے پی لیں', (260, 104, 480, 90)))
+    wall('baba', 1020, 600, 1000, 200, '#12305f', ('پہنچا ہوا بابا', (260, 4, 480, 92)), ('وائی فائی کا پاسورڈ بھی بتاتا ہے', (30, 104, 940, 90)))
+    wall('malik', 0, 810, 1000, 190, '#0f5a27', ('انتظار کریں، مالک سو رہا ہے', (20, 10, 960, 170)))
+    put('udhaar', 1020, 810, 640, 200, f'<div class="fr" style="border:8px solid #c4201f"></div>' + text('ادھار مانگ کر', 40, 18, 560, 84, '#c4201f') + text('ہماری دوستی خراب نہ کریں', 40, 108, 560, 74, '#12408c'), 'background:#fbf3df')
+    put('sadak', 1680, 810, 360, 200, f'<div class="fr" style="border:7px solid #fff"></div>' + text('لاہور', 40, 20, 280, 88, '#fff') + '<svg viewBox="0 0 120 40" width="180" height="60" style="position:absolute;left:90px;top:124px"><path d="M112 20H14M34 4L12 20l22 16" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/></svg>', 'background:#13713a')
+
 page = f'''<!doctype html><html lang="ur" dir="rtl"><meta charset="utf-8"><style>
 @font-face{{font-family:N;src:url(data:font/ttf;base64,{base64.b64encode(open(FONT, "rb").read()).decode()});font-weight:400 700}}
 *{{margin:0}}body{{width:{SIZE}px;height:{SIZE}px;position:relative;background:transparent;font-family:N}}
@@ -171,13 +195,14 @@ for _ in range(130):
 c = (np.asarray(chips).astype('float32') / 255 * np.clip(mid * 2.2 - 0.6, 0, 1))[..., None]; arr = arr * (1 - c) + np.array([150, 132, 112], 'float32') * c
 out = Image.fromarray(np.clip(arr, 0, 255).astype('uint8')).convert('RGBA')
 al = np.asarray(a).astype('float32') / 255; ys, xs = np.mgrid[0:SIZE, 0:SIZE]
-band = ((ys >= 1334) & (ys < 1680)) | ((ys >= 1030) & (ys < 1332) & (xs >= 1732))
+band = (ys >= 172) & ((ys < 806) | (xs < 1010)) if MORE else ((ys >= 1334) & (ys < 1680)) | ((ys >= 1030) & (ys < 1332) & (xs >= 1732))
 thin = np.clip(1.25 - 0.75 * np.clip(mid * 1.6 + streak * 0.6 - 0.75, 0, 1) - 1.6 * np.asarray(chips).astype('float32') / 255, 0, 1)
 al = np.where(band, al * thin, al); out.putalpha(Image.fromarray((al * 255).astype('uint8')))
 # Colour under the see-through parts, so edges don't go dark when the picture is shrunk.
 fill = out.convert('RGB').filter(ImageFilter.GaussianBlur(6)); w = Image.fromarray((np.clip(al, 0, 1) * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(6))
 q = np.asarray(fill).astype('float32') / np.maximum(np.asarray(w).astype('float32')[..., None] / 255, 0.02); keep = (np.asarray(a) > 60)[..., None]
 out = Image.fromarray(np.where(keep, np.asarray(out.convert('RGB')), np.clip(q, 0, 255)).astype('uint8')).convert('RGBA'); out.putalpha(Image.fromarray((al * 255).astype('uint8')))
+if MORE: out = out.crop((0, 0, SIZE, SIZE // 2))
 out.save(sys.argv[1], 'WEBP', quality=58, method=6, alpha_quality=50)
 if len(sys.argv) > 2:
     back = Image.new('RGBA', out.size, '#cbb894'); back.alpha_composite(Image.open(sys.argv[1]).convert('RGBA')); back.convert('RGB').save(sys.argv[2])

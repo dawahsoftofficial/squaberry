@@ -7,7 +7,7 @@ import Logo from '@/components/Logo';
 function ArenaShell() {
   return (
     <>
-      <div id="a-stage"><canvas id="a-view" aria-hidden="true" /></div>
+      <div id="a-stage">{/* The TV in the bazaar goes in here, under the picture (tv.js). */}<canvas id="a-view" aria-hidden="true" /></div>
       <div id="a-scope" aria-hidden="true" /><div id="a-ouch" aria-hidden="true" />
 
       <div className="bar">
@@ -29,6 +29,7 @@ function ArenaShell() {
           <fieldset><legend>Length</legend><div className="chips" id="a-pick-minutes" /></fieldset>
           <fieldset><legend>Bots</legend><div className="step" id="a-bots"><button type="button" data-by="-" aria-label="One bot fewer"><Minus /></button><output>No bots</output><button type="button" data-by="+" aria-label="One more bot"><Plus /></button></div></fieldset>
         </div>
+        <label className="ar-row" id="a-voices-row"><b>People’s voices in the bazaar</b><input type="checkbox" id="a-voices" defaultChecked /></label>
         <fieldset id="a-look"><legend>Who you look like</legend><div className="chips" id="a-pick-look" /></fieldset>
         <p id="a-looks-like" hidden>You look like: <b id="a-look-name" /><button type="button" id="a-change-look">Change</button></p>
         <div className="acts" id="a-extras"><button type="button" className="ar-btn ghost" id="a-scores" hidden>All-time scores</button><button type="button" className="ar-btn ghost" id="a-share" hidden>Invite a guest</button></div>

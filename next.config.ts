@@ -27,8 +27,11 @@ const contentSecurityPolicy = [
   ...(dev ? [] : ['upgrade-insecure-requests']),
 ].join('; ');
 
+// The television in Office Arena's bazaar plays two clips in YouTube's own player (engine/arena/tv.js).
+const television = 'https://www.youtube-nocookie.com';
+const playSecurityPolicy = contentSecurityPolicy.replace("frame-src 'none'", `frame-src ${television}`);
 // The office shows the Tasks pages in a frame, so the admin may frame itself (and nobody else may).
-const adminSecurityPolicy = contentSecurityPolicy.replace("frame-src 'none'", "frame-src 'self'").replace("frame-ancestors 'none'", "frame-ancestors 'self'");
+const adminSecurityPolicy = contentSecurityPolicy.replace("frame-src 'none'", `frame-src 'self' ${television}`).replace("frame-ancestors 'none'", "frame-ancestors 'self'");
 
 const permissionsPolicy = (microphone: string) => `camera=(), microphone=${microphone}, geolocation=(), payment=(), usb=(), browsing-topics=()`;
 
@@ -72,7 +75,7 @@ const nextConfig: NextConfig = {
       // Links that work without signing in: a client's project board, and the team's "speak a task" page.
       { source: '/project/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
       // A guest's way into Office Arena, which has voice too.
-      { source: '/play/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
+      { source: '/play/:path*', headers: [{ key: 'Content-Security-Policy', value: playSecurityPolicy }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
       { source: '/speak/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Permissions-Policy', value: permissionsPolicy('(self)') }] },
       // Media normally comes from Spaces; these cover the local copies and the icons the site serves itself.
       ...['/assets/:path*', '/office-arena/:path*', '/og/:path*', '/icon-:size.png'].map(source => ({

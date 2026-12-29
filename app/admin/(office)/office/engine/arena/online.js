@@ -4,7 +4,7 @@
 // places, and what happened to them waits for that moment too.
 import { ACT, packStep, readOwn, STEP } from '@/lib/office-live/arena/data.mjs';
 import { DROP, ORDER } from '@/lib/office-live/arena/guns.mjs';
-import { barrels } from '@/lib/office-live/arena/map.mjs';
+import { barrels, doors } from '@/lib/office-live/arena/map.mjs';
 import { castMap } from '@/lib/office-live/arena/physics.mjs';
 import { fresh, Game, noInput, RESPAWN } from '@/lib/office-live/arena/rules.mjs';
 
@@ -17,6 +17,9 @@ class Mine extends Game {
   hurt() {}
   hitBarrel() {}
   launch(r) { this.on('launch', { r }); }
+  useDoor() {}
+  hurtLocal() {}
+  alarm() {}
 }
 
 export class Online {
@@ -40,8 +43,11 @@ export class Online {
   /** `you` is set by the page before joining, and the page changes the map to `m.map` first. */
   all(m) {
     const { game } = this; this.on = true; this.clock(m.at); this.view = this.now - 0.1; this.later = []; this.waiting = []; this.acts = []; this.flying.clear(); this.mine = []; game.state = m.state; this.end = m.end; this.minutes = m.minutes; game.t = m.at; game.items = m.items; game.barrels = barrels.map((b, n) => { const gone = m.gone.includes(n); b.solid.off = gone; return { ...b, n, gone, lit: m.lit.includes(n) }; });
+    game.doors = doors.map((d, n) => { const open = (m.open ?? []).includes(n); d.solid.off = open; return { ...d, n, open }; }); game.crowd.layOut(); for (const n of m.down ?? []) { const f = game.crowd.list[n]; if (f) { f.down = 1; game.crowd.solid(f, true); } } this.locals(m.folk, m.at);
     this.who(m.players, m.bots, true); this.start(m.yaw); readOwn(this.me, m.me); this.tell('all', {});
   }
+  /** The locals who walk about: number, place, way they face, speed, running (1) or frozen (2). */
+  locals(list, at) { for (const [n, x, y, z, yaw, speed, mode] of list ?? []) { const f = this.game.crowd.list[n]; if (f) (f.past ??= []).push({ at, x, y, z, yaw, speed, mode }); } }
   who(cards, bots, reset = false) {
     this.bots = bots; const { game } = this, was = game.players;
     game.players = cards.map((c, seat) => { const p = was.find((q) => q.id === c.id) ?? { id: c.id, past: [], ...fresh() }, isNew = !was.includes(p); Object.assign(p, { name: c.name, look: c.look, bot: c.bot, guest: c.guest, score: c.score, outs: c.outs, seat, me: c.id === this.you }); if (isNew || reset) Object.assign(p, fresh(), { alive: c.alive, x: c.x, y: c.y, z: c.z, yaw: c.yaw, gun: c.gun, past: [], wait: RESPAWN }); return p; });
@@ -52,7 +58,7 @@ export class Online {
     const { game, me } = this; this.clock(m.at); this.end = m.end; if (game.state !== m.state) { game.state = m.state; this.tell('state', {}); }
     for (const [id, x, y, z, yaw, pitch, vx, vz, bits, crouch, aim, gun, load] of m.p) { const p = this.player(id); if (p && !p.me) p.past.push({ at: m.at, x, y, z, yaw, pitch, vx, vz, bits, crouch, aim, gun: ORDER[gun], load }); }
     for (const [n, x, y, z, vx, vy, vz, by] of m.r) if (by !== me.id) { const r = this.flying.get(n) ?? { n, from: m.at }; Object.assign(r, { x0: x, y0: y, z0: z, vx, vy, up: vy, vz, at: m.at }); this.flying.set(n, r); }
-    if (m.me && me.alive) this.settle(m);
+    this.locals(m.f, m.at); if (m.me && me.alive) this.settle(m);
   }
   /** Takes the service's word for where we were, then repeats the steps it hasn't seen yet. */
   settle({ n, me: own }) {
@@ -71,12 +77,14 @@ export class Online {
     else if (e.e === 'out' && q) { Object.assign(q, { alive: false, hp: 0, wait: RESPAWN, outs: e.outs, by, x: e.x, y: e.y, z: e.z }); if (by !== q) by.score = e.score; this.tell('out', { q, by, gun: e.gun, multi: e.multi, spree: e.spree, ended: e.ended }); }
     else if (e.e === 'lit' || e.e === 'burst') { const b = game.barrels[e.n]; if (!b) return; if (e.e === 'lit') b.lit = true; else { b.gone = true; b.solid.off = true; } this.tell(e.e, { b }); }
     else if ((e.e === 'reload' || e.e === 'jump' || e.e === 'land') && p) this.tell(e.e, { p, gun: e.gun, hard: e.hard, twice: e.twice });
+    else if (e.e === 'folk') { const f = game.crowd.list[e.n]; if (!f) return; if (e.what === 'out' || e.what === 'up') { f.down = e.what === 'out' ? 1 : 0; game.crowd.solid(f, e.what === 'out'); } this.tell('folk', { f, what: e.what, by }); }
+    else if (e.e === 'door') { const d = game.doors[e.n]; if (!d) return; d.open = d.solid.off = e.open; this.tell('door', { d }); }
     else if (e.e === 'drop') { game.items.push(e.i); this.tell('drop', { i: e.i }); }
     else { const i = game.items.find((o) => o.n === e.n); if (!i) return; if (e.e === 'pick' && p) this.tell('pick', { p, i }); if (e.e === 'gone') { game.items = game.items.filter((o) => o !== i); this.tell('gone', { i }); } }
   }
   over(rows, note) { for (const { e, at } of this.later.splice(0)) this.did(e, at); this.on = false; this.game.state = 'over'; this.tell('over', { rows: rows.map((r) => ({ ...r, me: r.id === this.you })), note }); }
   /** Left the match, or the connection dropped. */
-  stop() { this.on = false; this.off = null; this.game.state = 'none'; this.game.players = []; this.game.items = []; this.me = null; this.sending = []; this.waiting = []; this.later = []; this.flying.clear(); this.mine = []; }
+  stop() { this.on = false; this.off = null; this.game.state = 'none'; this.game.players = []; this.game.items = []; this.game.crowd.list = []; this.me = null; this.sending = []; this.waiting = []; this.later = []; this.flying.clear(); this.mine = []; }
 
   // ---------- Every frame ----------
   frame(dt) {
@@ -84,6 +92,7 @@ export class Online {
     const want = game.t - clamp(0.09 + this.wobble, 0.1, 0.3); this.view += dt; this.view += Math.abs(want - this.view) > 0.5 ? want - this.view : (want - this.view) * (1 - Math.exp(-dt * 3));
     while (this.later.length && this.later[0].at <= this.view) { const { e, at } = this.later.shift(); this.did(e, at); }
     for (const p of game.players) { if (!p.alive) p.wait -= dt; else if (!p.me) this.place(p); }
+    for (const f of game.crowd.list) if (f.past && !f.down) this.wander(f);
     for (this.left += Math.min(dt, 0.25); this.left >= STEP; this.left -= STEP) this.press();
     for (const k of ['x', 'y', 'z']) this.slip[k] *= Math.exp(-dt * 11);
     if (this.sending.length >= 2 && this.clog() < 3000) { const s = this.sending.splice(0, 50); this.send({ t: 'ai', n: this.seq - this.sending.length - s.length + 1, v: Math.round(this.view * 1000) / 1000, s: s.map((w) => packStep(w.i)) }); } else if (this.sending.length > 200) this.sending = [];
@@ -104,10 +113,12 @@ export class Online {
     let k = b ? clamp((at - a.at) / (b.at - a.at), 0, 1) : 0; const o = b ?? a, far = Math.hypot(o.x - a.x, o.z - a.z) > 3; if (far) k = 1; const on = b && at > b.at ? b : null, more = on ? Math.min(0.12, at - on.at) : 0;
     Object.assign(p, { x: mix(a.x, o.x, k) + (on ? on.vx * more : 0), y: mix(a.y, o.y, k), z: mix(a.z, o.z, k) + (on ? on.vz * more : 0), yaw: turn(a.yaw, o.yaw, k), pitch: mix(a.pitch, o.pitch, k), vx: mix(a.vx, o.vx, k), vz: mix(a.vz, o.vz, k), crouch: mix(a.crouch, o.crouch, k), aim: mix(a.aim, o.aim, k), gun: o.gun, load: o.load, air: o.bits & 1 ? 1 : 0, ground: !(o.bits & 1), running: Boolean(o.bits & 2), burn: o.bits & 4 ? 1 : 0, boots: Boolean(o.bits & 8) });
   }
+  wander(f) { const l = f.past, at = this.view; while (l.length > 2 && l[1].at <= at) l.shift(); const a = l[0], b = l[1] ?? a; if (!a) return; const k = b === a || Math.hypot(b.x - a.x, b.z - a.z) > 3 ? 1 : clamp((at - a.at) / (b.at - a.at), 0, 1); Object.assign(f, { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k), yaw: turn(a.yaw, b.yaw, k), speed: mix(a.speed, b.speed, k), mode: b.mode }); }
   /** Where to draw yourself: between two steps, easing out any correction. */
   spot() { const { me, before: b, slip: s } = this, k = this.left / STEP; return { x: mix(b.x, me.x, k) + s.x, y: mix(b.y, me.y, k) + s.y, z: mix(b.z, me.z, k) + s.z }; }
   act(what) { if (this.on && this.me.alive && this.acts.length < 4) this.acts.push(what); }
   reload() { this.act(ACT.reload); }
   take() { this.act(ACT.take); }
+  door() { this.act(ACT.door); }
   hold(gun) { if (this.me?.guns[gun]) this.act(ACT.gun + ORDER.indexOf(gun)); }
 }

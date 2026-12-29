@@ -14,21 +14,29 @@ import { Effects } from './fx.js';
 import { boots, gunModel, HOLD, loadGuns, work } from './guns-view.js';
 import { Online } from './online.js';
 import { Person, loadPeople } from './people.js';
-import { KINDS, loadSounds, play, sound, wake } from './sound.js';
+import { KINDS, loadSounds, loadVoices, play, sound, wake } from './sound.js';
 import { createTeam, keepResult } from './team.js';
+import { createTv } from './tv.js';
+import { createVoices } from './voices.js';
 import { daylight, ScoreScreen, SUN } from './world-view.js';
 import { air, forgetWorlds, nameOf, openWorld } from './worlds.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const show = (el, on) => { if (el.hidden === on) el.hidden = !on; };
-const KEYS = [[['W', 'A', 'S', 'D'], 'Move'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Left click'], 'Fire'], [['Space'], 'Jump'], [['Right click'], 'Aim'], [['C', 'Ctrl'], 'Crouch'], [['R'], 'Reload'], [['E'], 'Take a gun'], [['F', 'Wheel'], 'Knife or gun'], [['V'], 'Talk, tap to stay on'], [['Tab'], 'Scores'], [['Esc'], 'Menu']];
+const KEYS = [[['W', 'A', 'S', 'D'], 'Move'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Left click'], 'Fire'], [['Space'], 'Jump'], [['Right click'], 'Aim'], [['C', 'Ctrl'], 'Crouch'], [['R'], 'Reload'], [['E'], 'Take a gun, open a door'], [['F', 'Wheel'], 'Knife or gun'], [['V'], 'Talk, tap to stay on'], [['Tab'], 'Scores'], [['Esc'], 'Menu']];
 const THUMBS = [[['Left thumb'], 'Move (push far to run)'], [['Right thumb'], 'Look around'], [['Fire'], 'Hold and slide to aim'], [['Gun pictures'], 'Knife or gun']];
 const saved = { get(key) { try { return localStorage.getItem(key); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, value); } catch { /* storage can be off */ } } };
 
 // What several kills in a row are called: close together, and without dying in between.
 const MULTI = { 2: 'Double kill', 3: 'Triple kill', 4: 'Quad kill', 5: 'Monster kill' }, SPREE = { 3: 'Killing spree', 5: 'Rampage', 7: 'Unstoppable', 10: 'Legendary' };
 const FLASH = { pistol: 0.8, smg: 0.9, shotgun: 1.6, sniper: 1.5, rocket: 1.6 }, CYCLE = { pistol: 0.13, smg: 0.08, shotgun: 0.62, sniper: 0.9, rocket: 0.5, flame: 0.07, knife: 0.42 };
+
+/** Keeps the sharp part of the sun's shadows round you in the wider arenas, moving in whole dots so edges don't crawl. */
+function shadeFollower(sun) {
+  const side = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), up = new THREE.Vector3().crossVectors(SUN, side).normalize(), to = new THREE.Vector3(); let was = ''; sun.target.updateMatrixWorld();
+  return (at) => { const c = sun.shadow.camera, step = (c.right - c.left) / sun.shadow.mapSize.x * 96, tall = (c.top - c.bottom) / sun.shadow.mapSize.y * 96, a = at ? Math.round(at.dot(side) / step) * step : 0, b = at ? Math.round(at.dot(up) / tall) * tall : 0, key = `${a.toFixed(2)},${b.toFixed(2)}`; if (key === was) return; was = key; to.set(0, 0, 0).addScaledVector(side, a).addScaledVector(up, b); sun.target.position.copy(to); sun.position.copy(SUN).multiplyScalar(60).add(to); sun.target.updateMatrixWorld(); };
+}
 
 /**
  * Opens straight away with a loading bar. `send(message)` and `clog()` reach the live service, `me()` is your id,
@@ -77,7 +85,7 @@ export function createArena({ send, clog, me: myId, short, named, mic, leave: to
   const note = (text) => { show($('loading'), Boolean(text) || !loaded); show($('loadbar'), !loaded); put($('load'), text); };
 
   /* ---------- 3D set-up ---------- */
-  const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true, powerPreference: 'high-performance' }); // see-through only where the bazaar's TV is
   let api = null; // what the page can do once everything has loaded
   const ready = run();
   ready.catch(() => {});
@@ -90,7 +98,7 @@ async function run() {
   const [kitFile] = await Promise.all([model('kit'), loadTextures(small, Math.min(8, renderer.capabilities.getMaxAnisotropy()), (k) => tell(0.04 + k * 0.7, 'Loading the street…')), loadSounds()]); tell(0.78, 'Loading people and guns…'); await Promise.all([loadPeople(), loadGuns()]); tell(0.86, 'Building the street…'); await new Promise((r) => setTimeout(r, 30));
   const { sky, light } = await loadSky(renderer, small); scene.background = sky; scene.environment = light; scene.environmentIntensity = 0.95; scene.backgroundIntensity = 1.05;
   const sun = new THREE.DirectionalLight('#fff1dc', 3.6); sun.position.copy(SUN).multiplyScalar(60); sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -33, right: 33, top: 30, bottom: -30, near: 10, far: 110 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 1.6; scene.add(sun);
-  if (signal.aborted) return; const firstMap = status.ids.length ? status.map : map; let world = await openWorld(firstMap, kitFile, { calm, small }); scene.add(world.group); air({ scene, sun, renderer }); const screenBoard = new ScoreScreen(), fx = new Effects(scene, calm, small ? 450 : 1000); scene.add(screenBoard.mesh);
+  if (signal.aborted) return; const firstMap = status.ids.length ? status.map : map; let world = await openWorld(firstMap, kitFile, { calm, small }); scene.add(world.group); air({ scene, sun, renderer }); const screenBoard = new ScoreScreen(), fx = new Effects(scene, calm, small ? 450 : 1000), voices = createVoices(), tv = createTv($('stage'), scene); scene.add(screenBoard.mesh); const shadeAt = shadeFollower(sun);
   /** Changes the arena. One at a time, and only the last one asked for matters. */
   let opening = Promise.resolve(), wanted = firstMap; const openMap = (id) => { wanted = id; return (opening = opening.then(async () => { if (id !== wanted || world.id === id) return; note(`Opening ${nameOf(id)}…`); await new Promise((r) => setTimeout(r, 40)); const next = await openWorld(id, kitFile, { calm, small }); scene.remove(world.group); world = next; scene.add(world.group); air({ scene, sun, renderer }); screenBoard.move(); fx.wipe(); layDrums(); sun.shadow.needsUpdate = true; await renderer.compileAsync(scene, camera); if (id === wanted) note(''); }).catch((error) => { console.warn('That arena could not open:', error); note('That arena couldn’t open. Try another.'); })); };
 
@@ -139,7 +147,7 @@ async function run() {
     all() {
       if (mode === 'closed' || mode === 'lobby') { send({ t: 'arena-leave' }); online.stop(); return; }
       mode = 'match'; winners = null; stand.visible = false; shown.root.removeFromParent(); body.classList.remove('is-intro', 'is-over'); for (const id of ['intro', 'controls', 'board', 'link', 'best', 'invite']) show($(id), false); show($('hud'), true); show($('touch'), touch);
-      for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); fx.wipe(); layDrums(); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; ticked = 0; calls.length = 0; mine();
+      for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); fx.wipe(); layDrums(); world.extra?.people?.follow(game.crowd.list); voices.use(world.extra?.people); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; ticked = 0; calls.length = 0; mine();
       if (game.state === 'wait') { if (online.end) say('Have a look around while the others join'); } else if (game.state === 'play') say('Press E by a gun to take it');
     },
     who({ fresh }) {
@@ -182,6 +190,9 @@ async function run() {
       if (q.me) { play.stop(); deathCam = { x: q.x, y: groundAt(q.x, q.z, q.y + 0.3), z: q.z, a: q.yaw }; $('big').className = ''; $('big').innerHTML = q === by ? `Own goal!<small>${causeName(gun)}</small>` : `${esc(by.name)} got you<small>${causeName(gun)}</small>`; }
       drawBoard();
     },
+    /** Somebody who lives there was hit, fell, got up again, or (the beggar) finds his leg cured. */
+    folk({ f, what, by }) { const crowd = world.extra?.people; if (!crowd) return; crowd.hit(f.n, what); if (what !== 'up') voices.react(crowd.all[f.n], what, camera); if (what === 'out' && by.me) say(`${f.name} is down. Shame on you!`); },
+    door({ d }) { const [v, s] = where({ x: d.x, y: d.y + 1, z: d.z }); play.door(d.open, v, s); },
     drop({ i }) { addItem(i); }, gone({ i }) { dropItem(i); },
     pick({ p, i }) { if (p.me) { play.pick(i.kind); say(i.kind === 'health' ? '+50 health' : i.kind === 'ammo' ? 'Ammo' : i.kind === 'boots' ? 'Jump boots: press jump again in the air' : GUNS[i.gun].name); } },
     reload({ p }) { const [v, s] = p.me ? [1, 0] : where(p); play.reload(p.gun, p.me ? 1 : v * 0.7, s); }, swap({ p }) { if (p.me) { drawn = 0; cycle = 1; play.stop(); play.swap(); zoom = GUNS.sniper.zoom; } }, empty({ p }) { if (p.me) play.empty(); },
@@ -212,7 +223,7 @@ async function run() {
   /** To the start screen, for another look or another match. */
   const lobby = (text = '') => {
     if (inMatch()) send({ t: 'arena-leave' }); navigator.keyboard?.unlock?.(); online.stop(); mode = 'lobby'; drawBots(wantBots); botsOn = 0; winners = null; calls.length = 0; fx.wipe(); spraying.clear(); stand.visible = false; menu = false; for (const i of [...finds.keys()]) dropItem(i); clearPeople(); me = null; body.classList.add('is-intro'); body.classList.remove('is-over');
-    for (const id of ['hud', 'touch', 'menu', 'board', 'link', 'best', 'invite', 'sounds']) show($(id), false); show($('intro'), true); show($('controls'), true); play.street(false); play.stop(); showLook(); $('scope').style.visibility = 'hidden'; $('ouch').style.opacity = 0; note(text); drawStatus(); if (document.pointerLockElement) document.exitPointerLock();
+    for (const id of ['hud', 'touch', 'menu', 'board', 'link', 'best', 'invite', 'sounds']) show($(id), false); show($('intro'), true); show($('controls'), true); play.street(false); play.stop(); voices.use(null); tv.stop(); world.extra?.people?.follow(null); showLook(); $('scope').style.visibility = 'hidden'; $('ouch').style.opacity = 0; note(text); drawStatus(); if (document.pointerLockElement) document.exitPointerLock();
   };
   const quit = () => { lobby(); toOffice(); };
   const openMenu = () => { if (menu || !inMatch()) return; menu = true; show($('menu-share'), Boolean(team)); for (const k in keys) keys[k] = false; touchReset(); put($('lock-note'), ''); show($('menu'), true); if (document.pointerLockElement) document.exitPointerLock(); $('resume').focus(); };
@@ -248,9 +259,10 @@ async function run() {
   // Sounds: one switch for everything and a slider for each kind.
   const soundIcon = () => { host.querySelector('[data-act=sound]').setAttribute('aria-pressed', sound.on); $('sound-on').checked = sound.on; };
   $('sliders').innerHTML = KINDS.map(([k, name]) => `<div class="ar-field"><label for="a-vol-${k}">${name}</label><input id="a-vol-${k}" data-kind="${k}" type="range" min="0" max="1" step="0.02" value="${sound.level(k)}"></div>`).join('');
-  const sample = { guns: () => play.shot('pistol'), steps: () => play.step(1), shouts: () => play.hurt(), calls: () => play.call('Double kill'), around: () => play.street(true) }; listen($('sliders'), 'input', (e) => { wake(); if (!sound.on) { sound.set(true); soundIcon(); } sound.setLevel(e.target.dataset.kind, +e.target.value); }); listen($('sliders'), 'change', (e) => sample[e.target.dataset.kind]());
+  const sample = { guns: () => play.shot('pistol'), steps: () => play.step(1), shouts: () => play.hurt(), calls: () => play.call('Double kill'), around: () => play.street(true), voices: () => { if (!sound.voices) { sound.setVoices(true); $('voices').checked = true; } void loadVoices(['chai-1']).then(() => { trying?.stop(); trying = play.voice('chai-1', 0.9); }); } }; let trying = null; listen($('sliders'), 'input', (e) => { wake(); if (!sound.on) { sound.set(true); soundIcon(); } sound.setLevel(e.target.dataset.kind, +e.target.value); }); listen($('sliders'), 'change', (e) => sample[e.target.dataset.kind]());
   listen($('sound-on'), 'change', () => { wake(); sound.set($('sound-on').checked); soundIcon(); }); const openSounds = () => { show($('menu'), false); show($('sounds'), true); $('sound-on').focus(); };
   const closeSounds = () => { show($('sounds'), false); if (!inMatch()) play.street(false); if (menu) { show($('menu'), true); $('resume').focus(); } }; listen($('sounds-done'), 'click', closeSounds); listen($('open-sounds'), 'click', openSounds);
+  $('voices').checked = sound.voices; listen($('voices'), 'change', () => sound.setVoices($('voices').checked));
   if (quiet) sound.set(false); soundIcon();
   listen(host.querySelector('.tools'), 'click', (e) => { const b = e.target.closest('button'); if (b) { actions[b.dataset.act](b); if (b.dataset.act !== 'menu') b.blur(); } });
   listen(document, 'pointerlockchange', () => { if (!document.pointerLockElement && !free) letGo(); if (document.pointerLockElement) free = false; });
@@ -279,7 +291,7 @@ async function run() {
   /** The knife, or back to the gun. */
   const other = () => { if (alive()) online.hold(me.gun === 'knife' ? carried(me) : 'knife'); };
   let wheelAt = 0; listen(window, 'wheel', (e) => { if (!playing()) return; e.preventDefault(); if (!me.alive) return; /* Ctrl and the wheel would zoom the page */ if (me.gun === 'sniper' && me.aim > 0.5) { zoom = clamp(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 2.5, 9); return; } if (performance.now() - wheelAt > 90 && Math.abs(e.deltaY) > 3) { wheelAt = performance.now(); other(); } }, { passive: false });
-  const take = () => { const i = alive() && game.near(me); if (!i) return; const no = game.useless(me, i); if (no) say(no); else online.take(); };
+  const take = () => { const i = alive() && game.near(me); if (!i) { if (alive() && game.doorBy(me)) online.door(); return; } const no = game.useless(me, i); if (no) say(no); else online.take(); };
 
   /* ---------- Thumbs ---------- */
   const T = { x: 0, y: 0, joy: null, look: null, fire: false, aim: false, duck: false, jump: false };
@@ -375,7 +387,7 @@ async function run() {
     const waiting = me.gun === 'rocket' ? a.wait / g.wait : me.reload ? me.reload / g.reload : 0; put($('gun-name'), me.gun === 'rocket' && a.wait > 0 ? 'Next rocket' : me.reload ? 'Reloading' : g.name); put($('mag'), g.melee ? '' : String(a.mag)); put($('spare'), g.melee ? 'Always with you' : a.spare === Infinity ? '/ ∞' : `/ ${a.spare}`); $('ammo').classList.toggle('is-dry', !g.melee && a.mag <= g.mag * 0.2);
     show($('boots'), Boolean(me.boots)); $('boots').classList.toggle('is-used', Boolean(me.twice)); show($('ring'), waiting > 0 && me.alive); if (waiting > 0) { $('ring').style.setProperty('--k', (1 - waiting).toFixed(3)); put($('ring').firstElementChild, me.gun === 'rocket' ? String(Math.ceil(a.wait)) : ''); }
     const k1 = carried(me), have = me.gun + k1; if (have !== shownGun) { shownGun = have; [k1, 'knife'].forEach((k, i) => { const b = $('slots').children[i]; b.dataset.gun = k; b.setAttribute('aria-label', GUNS[k].name); b.setAttribute('aria-pressed', k === me.gun); if (b.lastElementChild.src !== shots[k]) b.lastElementChild.src = shots[k]; }); show($('slots').children[0], k1 !== 'knife'); }
-    const i = me.alive && (playOn || game.state === 'wait') ? game.near(me) : null; show($('take'), !!i); if (i) { const no = game.useless(me, i), text = no || (i.kind === 'gun' ? (me.guns[i.gun] ? `${GUNS[i.gun].name} ammo` : k1 === 'knife' ? GUNS[i.gun].name : `${GUNS[i.gun].name}, leaving your ${GUNS[k1].name.toLowerCase()}`) : i.kind === 'health' ? 'Health' : i.kind === 'boots' ? 'Jump boots' : 'Ammo'); if ($('take').dataset.t !== text) { $('take').dataset.t = text; $('take').className = no ? 'no' : ''; $('take').innerHTML = no ? text : `<kbd>${touch ? 'Take' : 'E'}</kbd>${text}`; } }
+    const i = me.alive && (playOn || game.state === 'wait') ? game.near(me) : null, d = i || !me.alive ? null : game.doorBy(me); show($('take'), Boolean(i || d)); if (i || d) { const no = i && game.useless(me, i), text = no || (d ? (d.open ? 'Shut the door' : 'Open the door') : null) || (i.kind === 'gun' ? (me.guns[i.gun] ? `${GUNS[i.gun].name} ammo` : k1 === 'knife' ? GUNS[i.gun].name : `${GUNS[i.gun].name}, leaving your ${GUNS[k1].name.toLowerCase()}`) : i.kind === 'health' ? 'Health' : i.kind === 'boots' ? 'Jump boots' : 'Ammo'); if ($('take').dataset.t !== text) { $('take').dataset.t = text; $('take').className = no ? 'no' : ''; $('take').innerHTML = no ? text : `<kbd>${touch ? (d ? 'Tap' : 'Take') : 'E'}</kbd>${text}`; } }
     if ((sayT -= dt) <= 0) put($('msg'), !alone() ? '' : touch ? 'Practise on the boards, or add bots from the menu' : 'Practise on the boards, or press B to add a bot');
     if ((callT -= dt) <= 0) { const c = calls.shift(); if (c) { callT = 1.8; $('call').innerHTML = `${c.text}${c.small ? `<small>${c.small}</small>` : ''}`; $('call').style.animation = 'none'; void $('call').offsetWidth; $('call').style.animation = ''; play.call(c.text, c.big); } else if ($('call').textContent) put($('call'), ''); } mark = Math.max(0, mark - dt * 5); $('mark').style.opacity = mark; ouch = Math.max(0, ouch - dt * 1.4); $('ouch').style.opacity = me.alive ? Math.max(ouch, me.hp < 35 ? 0.28 : 0, me.burn > 0 ? 0.4 : 0) * (calm ? 0.6 : 1) : 0; show($('cross'), me.alive);
     for (const q of [...hits]) { q.life -= dt * 1.1; if (q.life <= 0 || !me.alive) { q.i.remove(); hits.splice(hits.indexOf(q), 1); continue; } const ang = Math.atan2(q.by.x - me.x, -(q.by.z - me.z)) + aim.yaw; q.i.style.transform = `rotate(${ang}rad) translateY(-${Math.min(150, h * 0.24)}px)`; q.i.style.opacity = q.life; }
@@ -388,7 +400,7 @@ async function run() {
     online.frame(clamp(real, 0, 0.25));
     if (!me) drawIntro(dt); else if (winners) drawPodium(dt); else { if (me.alive) drawEye(dt || 1e-4); else drawOut(dt); drawPeople(dt); drawHud(dt); }
     if (!sun.shadow.autoUpdate) sun.shadow.needsUpdate = (turnBeat = 1 - turnBeat) > 0; // slower computers redraw shadows every other frame
-    world.extra?.update?.(dt, clock, camera); fx.update(dt, camera.position); play.roar(mode === 'match' ? fx.near : 0); handFx.update(dt); camera.updateProjectionMatrix(); renderer.clear(); renderer.render(scene, camera);
+    shadeAt(place.open ? camera.position : null); world.extra?.update?.(dt, clock, camera); voices.update(dt, mode === 'match' && me?.alive ? me : null, camera); fx.update(dt, camera.position); play.roar(mode === 'match' ? fx.near : 0); handFx.update(dt); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); tv.update(dt, camera, w, h, inMatch() || mode === 'over'); renderer.clear(); renderer.render(scene, camera);
     if (me?.alive && !winners) { handCam.updateProjectionMatrix(); renderer.clearDepth(); renderer.render(hand, handCam); }
   }
   /** Draws everything once behind the loading bar: graphics cards only get an effect ready when it is first drawn, which would otherwise freeze the first shot. */
@@ -406,13 +418,13 @@ async function run() {
   /** What the service says, in order. A match somewhere else waits until that arena is open. */
   let held2 = null; const message = (m) => { if (held2) { held2.push(m); return; } if (m.t === 'arena' && m.map !== world.id) { held2 = [m]; void openMap(m.map).then(() => { placeRange(); const q = held2; held2 = null; if (q[0].map === world.id) q.forEach(message); else lobby('That arena couldn’t open. Try again in a moment.'); }); return; } online.message(m); };
   const rest = () => { cancelAnimationFrame(handle); handle = 0; }, go = () => { if (!handle) { size(); last = performance.now(); handle = requestAnimationFrame(frame); } };
-  api = { rest, go, lobby, online, lost() { if (mode !== 'match' && mode !== 'joining') return; mode = 'lost'; online.on = false; put($('link'), 'Connection lost. Trying again…'); show($('link'), true); }, back() { if (mode === 'lost') join(botsOn); }, message };
+  api = { rest, go, lobby, online, tv, voices, lost() { if (mode !== 'match' && mode !== 'joining') return; mode = 'lost'; online.on = false; put($('link'), 'Connection lost. Trying again…'); show($('link'), true); }, back() { if (mode === 'lost') join(botsOn); }, message };
   loaded = true; $('play').disabled = false; note(''); body.classList.add('is-loaded'); if (mode !== 'closed') { go(); $('play').focus({ preventScroll: true }); }
-  if (process.env.NODE_ENV !== 'production') window.arena = { online, game, aim, people, renderer, camera, scene, get me() { return me; }, get mode() { return mode; }, get menu() { return menu; } };
+  if (process.env.NODE_ENV !== 'production') window.arena = { world: () => world, tv, voices, online, game, aim, people, renderer, camera, scene, get me() { return me; }, get mode() { return mode; }, get menu() { return menu; } };
 }
 
   // ---------- For the office ----------
-  const close = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); mode = 'closed'; api?.rest(); play.street(false); host.hidden = true; };
+  const close = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); mode = 'closed'; api?.rest(); api?.voices.use(null); api?.tv.stop(); play.street(false); host.hidden = true; };
   listen($('back'), 'click', () => toOffice());
   return {
     ready, host,
@@ -426,6 +438,6 @@ async function run() {
       api.message(m);
     },
     gone() { api?.lost(); }, back() { api?.back(); },
-    stop() { close(); stopping.abort(); clearInterval(beat); host.remove(); setTimeout(unmount); renderer.dispose(); renderer.forceContextLoss(); forgetWorlds(); forget(); },
+    stop() { close(); api?.tv.close(); stopping.abort(); clearInterval(beat); host.remove(); setTimeout(unmount); renderer.dispose(); renderer.forceContextLoss(); forgetWorlds(); forget(); },
   };
 }

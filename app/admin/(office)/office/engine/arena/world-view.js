@@ -9,11 +9,13 @@ const Q = Math.PI / 2, V = new THREE.Vector3(), N = new THREE.Vector3(), M3 = ne
 const ALIAS = { brick: 'modular_factory_facade_brick', render: 'modular_urban_apartments_facade_plaster', concrete: 'plaster', kerb: 'plaster', plate: 'plate' };
 const TILE = { road: 4, paving: 2.6, yard: 2.6, roof: 3, concrete: 2.4, kerb: 1.2, plate: 1.6 };
 
+/** Which part of the place a spot is in: four quarters, and whatever a bigger place has beyond them. */
+export const zone = (x, z) => (x < -22.3 ? 'ww' : x > 22.3 ? 'ee' : `${x < 0 ? 'w' : 'e'}${z < 2 ? 'n' : 's'}`);
 /** Collects pieces of geometry by material, then joins each pile. */
 class Pile {
   constructor() { this.by = new Map(); }
   /** `at` says which quarter of the place it stands in, so quarters behind you are skipped. */
-  add(mat, geo, matrix, shade, at, tint) { const x = at?.x ?? matrix?.elements[12] ?? 0, z = at?.z ?? matrix?.elements[14] ?? 0, key = `${mat.uuid}${x < 0 ? 'w' : 'e'}${z < 2 ? 'n' : 's'}`; (this.by.get(key) ?? this.by.set(key, { mat, list: [] }).get(key)).list.push({ geo, matrix, shade, tint: tint ? new THREE.Color(tint) : null }); }
+  add(mat, geo, matrix, shade, at, tint) { const x = at?.x ?? matrix?.elements[12] ?? 0, z = at?.z ?? matrix?.elements[14] ?? 0, key = `${mat.uuid}${zone(x, z)}`; (this.by.get(key) ?? this.by.set(key, { mat, list: [] }).get(key)).list.push({ geo, matrix, shade, tint: tint ? new THREE.Color(tint) : null }); }
   join(list) {
     let nv = 0, ni = 0; for (const { geo } of list) { nv += geo.pos.length / 3; ni += geo.idx.length; }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uv = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), idx = new Uint32Array(ni); let v = 0, i = 0;
@@ -81,7 +83,7 @@ export function buildWorld(kit, models = {}) {
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const x = f.x0 + (f.x1 - f.x0) * i / nx, z = f.z0 + (f.z1 - f.z0) * j / nz; let k = 0.86 + 0.22 * (noise(x * 0.35, z * 0.35) - 0.3) + 0.1 * (noise(x * 1.7, z * 1.7) - 0.5);
       for (const s of near) { if (x < s.x0 - 1.6 || x > s.x1 + 1.6 || z < s.z0 - 1.6 || z > s.z1 + 1.6) continue; k *= 1 - 0.5 * Math.min(1, (s.y1 - f.y) / 0.7) * Math.exp(-gap(s, x, z) / 0.34); }
-      k *= 1 - 0.4 * Math.exp(-Math.max(0, 22.5 - Math.max(Math.abs(x), Math.abs(z))) / 0.5); if (f.inside) k *= daylight(x, f.y + 0.3, z);
+      if (!place.open) k *= 1 - 0.4 * Math.exp(-Math.max(0, 22.5 - Math.max(Math.abs(x), Math.abs(z))) / 0.5); if (f.inside) k *= daylight(x, f.y + 0.3, z);
       pos.push(x, f.y, z); nor.push(0, 1, 0); uv.push(x / t, z / t); col.push(k);
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, c = a + nx + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); } pile.add(material(tint(f.mat)), { pos, nor, uv, idx, col }, null, null, { x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2 }, f.tint);
@@ -94,10 +96,14 @@ export function buildWorld(kit, models = {}) {
   }
   for (const { mat: m, list } of pile.by.values()) { const mesh = new THREE.Mesh(pile.join(list), m); mesh.receiveShadow = true; mesh.castShadow = m.alphaTest > 0; if (/brick$|garage$/.test(m.name)) m.side = THREE.DoubleSide; group.add(mesh); }
 
-  // One plain mesh throws every solid shadow.
-  let nv = 0, ni = 0; for (const [g] of cast) { nv += g.pos.length; ni += g.idx.length; } const pos = new Float32Array(nv), idx = new Uint32Array(ni); let v = 0, i = 0;
-  for (const [g, m] of cast) { for (let k = 0; k < g.pos.length; k += 3) { V.fromArray(g.pos, k); if (m) V.applyMatrix4(m); V.toArray(pos, v * 3 + k); } for (let k = 0; k < g.idx.length; k++) idx[i + k] = g.idx[k] + v; v += g.pos.length / 3; i += g.idx.length; }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setIndex(new THREE.BufferAttribute(idx, 1)); const shadow = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })); shadow.castShadow = true; shadow.frustumCulled = false; sg.setDrawRange(0, 0); shadow.onBeforeShadow = () => sg.setDrawRange(0, Infinity); shadow.onAfterShadow = () => sg.setDrawRange(0, 0); group.add(shadow);
+  // Plain meshes throw every solid shadow, one for each 24-metre square, so squares the sun's picture doesn't cover are skipped.
+  const dark = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), squares = new Map();
+  for (const c of cast) { const [g, m] = c; V.fromArray(g.pos, 0); if (m) V.applyMatrix4(m); const k = `${Math.floor(V.x / 24)},${Math.floor(V.z / 24)}`; if (!squares.has(k)) squares.set(k, []); squares.get(k).push(c); }
+  for (const list of squares.values()) {
+    let nv = 0, ni = 0; for (const [g] of list) { nv += g.pos.length; ni += g.idx.length; } const pos = new Float32Array(nv), idx = new Uint32Array(ni); let v = 0, i = 0;
+    for (const [g, m] of list) { for (let k = 0; k < g.pos.length; k += 3) { V.fromArray(g.pos, k); if (m) V.applyMatrix4(m); V.toArray(pos, v * 3 + k); } for (let k = 0; k < g.idx.length; k++) idx[i + k] = g.idx[k] + v; v += g.pos.length / 3; i += g.idx.length; }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setIndex(new THREE.BufferAttribute(idx, 1)); sg.setDrawRange(0, 0); sg.computeBoundingSphere(); const shadow = new THREE.Mesh(sg, dark); shadow.castShadow = true; shadow.onBeforeShadow = () => sg.setDrawRange(0, Infinity); shadow.onAfterShadow = () => sg.setDrawRange(0, 0); group.add(shadow);
+  }
 
   // Worn paint on the road.
   const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#e9e6dc'; x.fillRect(0, 4, 512, 56); x.globalCompositeOperation = 'destination-out'; let r = 9; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 1500; k++) { x.globalAlpha = 0.15 + rnd() * 0.75; x.beginPath(); x.arc(rnd() * 512, rnd() * 64, 0.6 + rnd() * 2.8, 0, 7); x.fill(); }
