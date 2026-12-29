@@ -24,7 +24,7 @@ import { air, forgetWorlds, nameOf, openWorld } from './worlds.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const show = (el, on) => { if (el.hidden === on) el.hidden = !on; };
-const KEYS = [[['W', 'A', 'S', 'D'], 'Move'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Left click'], 'Fire'], [['Space'], 'Jump'], [['Right click'], 'Aim'], [['C', 'Ctrl'], 'Crouch'], [['R'], 'Reload'], [['E'], 'Take a gun, open a door, talk to people, play a raksha’s song'], [['F', 'Wheel'], 'Knife or gun'], [['V'], 'Talk, tap to stay on'], [['Tab'], 'Scores'], [['Esc'], 'Menu']];
+const KEYS = [[['W', 'A', 'S', 'D'], 'Move'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Left click'], 'Fire'], [['Space'], 'Jump'], [['Right click'], 'Aim'], [['C', 'Ctrl'], 'Crouch'], [['R'], 'Reload'], [['E'], 'Take a gun, open a door, talk to people, stop a raksha’s song'], [['F', 'Wheel'], 'Knife or gun'], [['V'], 'Talk, tap to stay on'], [['Tab'], 'Scores'], [['Esc'], 'Menu']];
 const THUMBS = [[['Left thumb'], 'Move (push far to run)'], [['Right thumb'], 'Look around'], [['Fire'], 'Hold and slide to aim'], [['Gun pictures'], 'Knife or gun']];
 const saved = { get(key) { try { return localStorage.getItem(key); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, value); } catch { /* storage can be off */ } } };
 

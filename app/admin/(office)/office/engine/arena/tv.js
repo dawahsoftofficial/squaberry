@@ -13,14 +13,14 @@ const SONGS = [['fFM7gq5IAiM', 45], ['ItGJWOz29jk', 30], ['x4S1MSVgESI', 30], ['
 /** One player. `spot`: where its screen is, { x, y, z, turn, w, h, clip, from }, or nothing when it should be off. */
 function player(stage, scene, { title, W, H, list, loud, reach }) {
   const hole = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0, opacity: 0, transparent: true, blending: THREE.NoBlending, fog: false, toneMapped: false })); hole.visible = false; scene.add(hole);
-  const screen = new THREE.Matrix4(), page = new THREE.Matrix4(), m = new THREE.Matrix4(), v = new THREE.Vector3(), out = new THREE.Vector3(); let box = null, frame = null, on = false, level = -1, beat = 0, up = false, clip = '', at = null;
+  const screen = new THREE.Matrix4(), page = new THREE.Matrix4(), m = new THREE.Matrix4(), v = new THREE.Vector3(), out = new THREE.Vector3(); let box = null, frame = null, on = false, level = 0, beat = 0, again = 0, up = false, clip = '', at = null;
   const tell = (func, args = []) => frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), FROM);
   const heard = (e) => { if (!frame || e.source !== frame.contentWindow || e.origin !== FROM) return; try { const d = JSON.parse(e.data); if (d.event === 'onReady' || d.event === 'initialDelivery' || d.info?.playerState === 1) up = true; } catch { /* not for us */ } };
   addEventListener('message', heard);
   const start = (s) => {
     clip = s.clip; box = document.createElement('div'); box.className = 'tv'; box.style.width = `${W}px`; box.style.height = `${H}px`; frame = document.createElement('iframe'); frame.title = title; frame.tabIndex = -1; frame.setAttribute('aria-hidden', 'true'); frame.allow = 'autoplay; encrypted-media'; frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    frame.src = `${FROM}/embed/${clip}?${new URLSearchParams({ autoplay: 1, controls: 0, loop: 1, playlist: list ?? clip, start: s.from ?? 0, playsinline: 1, rel: 0, disablekb: 1, fs: 0, iv_load_policy: 3, enablejsapi: 1, origin: location.origin })}`;
-    frame.addEventListener('load', () => frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), FROM)); box.append(frame); stage.prepend(box); on = true; level = -1; up = false;
+    frame.src = `${FROM}/embed/${clip}?${new URLSearchParams({ autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: list ?? clip, start: s.from ?? 0, playsinline: 1, rel: 0, disablekb: 1, fs: 0, iv_load_policy: 3, enablejsapi: 1, origin: location.origin })}`;
+    frame.addEventListener('load', () => frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), FROM)); box.append(frame); stage.prepend(box); on = true; level = again = 0; up = false;
   };
   const stop = () => { box?.remove(); box = frame = null; on = up = false; clip = ''; hole.visible = false; };
   return {
@@ -35,7 +35,8 @@ function player(stage, scene, { title, W, H, list, loud, reach }) {
         page.set(1 / W, 0, 0, -0.5, 0, -1 / H, 0, 0.5, 0, 0, 0, 0, 0, 0, 0, 1); screen.set(w / 2, 0, 0, w / 2, 0, -h / 2, 0, h / 2, 0, 0, 0, 0, 0, 0, 0, 1); m.copy(screen).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(hole.matrixWorld).multiply(page); const e = m.elements; e[2] = e[6] = e[14] = 0; e[10] = 1; const k = 1 / (Math.abs(e[15]) > 1e-6 ? e[15] : 1e-6); box.style.transform = `matrix3d(${e.map((n) => +(n * k).toPrecision(9)).join(',')})`;
         box.style.visibility = e[15] > 0 ? 'visible' : 'hidden';
       } else box.style.visibility = 'hidden';
-      if ((beat -= dt) > 0) return; beat = 0.2; const want = sound.on && on ? Math.round(Math.min(100, loud * Math.max(0, 1.1 - d / reach) ** 1.6 * (sound.level('people') * sound.level('all')) ** 1.5 * 3 * (soft ? 0.4 : 1))) : 0; if (want !== level) { if (level <= 0 && want) tell('unMute'); if (!want) tell('mute'); tell('setVolume', [want]); level = want; }
+      // It starts muted, and only a player that is ready hears us: then the sound fades in. Said again every second, in case one got lost.
+      if ((beat -= dt) > 0 || !up) return; beat = 0.1; const want = sound.on && on ? Math.round(Math.min(100, loud * Math.max(0, 1.1 - d / reach) ** 1.6 * (sound.level('people') * sound.level('all')) ** 1.5 * 3 * (soft ? 0.4 : 1))) : 0; const next = level + Math.max(-12, Math.min(4, want - level)); if (next !== level || --again < 0) { level = next; again = 10; tell('setVolume', [level]); tell(level ? 'unMute' : 'mute'); }
     },
   };
 }
@@ -63,24 +64,24 @@ export function createTv(stage, scene) {
   };
 }
 
-/** The song on the rakshas: silent until you press E by one, and again to stop it. Only the nearest one switched on plays, softly. Your own switch: others keep theirs. */
+/** The song on the rakshas: only the nearest one plays, softly, and E by it stops it (or starts it again). Your own switch: others keep theirs. */
 export function createRides(stage, scene) {
-  const p = player(stage, scene, { title: 'Song on the raksha', W: 640, H: 360, loud: 42, reach: 8.5 }); let rides = [], now = null, on = new Set();
+  const p = player(stage, scene, { title: 'Song on the raksha', W: 640, H: 360, loud: 42, reach: 8.5 }); let rides = [], now = null, off = new Set();
   const far = (r, q) => Math.hypot(r.x - q.x, r.z - q.z) + Math.abs((q.y ?? 0) - r.y) * 0.5;
   return {
     stop: p.stop, close: p.close, get playing() { return p.playing ? now : null; }, get clip() { return p.clip; },
     /** The arena has changed, or a new match begins. */
     use() {
-      p.stop(); now = null; on = new Set(); rides = props.filter((r) => /^raksha/.test(r.m) && Math.abs(r.x) < 36 && !(place.tv && Math.hypot(r.x - place.tv.x, r.z - place.tv.z) < 9))
+      p.stop(); now = null; off = new Set(); rides = props.filter((r) => /^raksha/.test(r.m) && Math.abs(r.x) < 36 && !(place.tv && Math.hypot(r.x - place.tv.x, r.z - place.tv.z) < 9))
         .map((r, n) => ({ x: r.x, y: r.y, z: r.z, ahead: r.turn, turn: r.turn + Math.PI, clip: SONGS[n % SONGS.length][0], from: SONGS[n % SONGS.length][1] }));
     },
     /** The raksha right in front of you. */
     facing(me, yaw) { return rides.find((r) => { const dx = r.x - me.x, dz = r.z - me.z, s = Math.sin(r.ahead), c = Math.cos(r.ahead), side = Math.max(0, Math.abs(c * dx - s * dz) - 0.7), long = Math.max(0, Math.abs(s * dx + c * dz) - 1.35); return Math.hypot(side, long) < 1.3 && Math.abs(me.y - r.y) < 1.2 && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1) > 0.45; }) ?? null; },
-    plays: (r) => on.has(r), toggle(r) { if (!on.delete(r)) on.add(r); },
+    plays: (r) => !off.has(r), toggle(r) { if (!off.delete(r)) off.add(r); },
     update(dt, camera, w, h, near, soft) {
-      if (!near || !rides.length) { p.stop(); now = null; return; } const q = { x: camera.position.x, y: camera.position.y - 1.6, z: camera.position.z }; let best = null, d = 9.5; for (const r of rides) { const k = far(r, q); if (on.has(r) && k < d) { d = k; best = r; } }
-      if (best && best !== now && (!now || !on.has(now) || far(now, q) > d + 1.5)) now = best; if (!now) return; if (far(now, q) > 24) { p.stop(); now = null; return; }
-      p.update(dt, camera, w, h, { x: now.x + Math.sin(now.turn) * 1.294, y: now.y + 1.455, z: now.z + Math.cos(now.turn) * 1.294, turn: now.turn, w: 0.56, h: 0.315, clip: now.clip, from: now.from }, on.has(now) && far(now, q) < 11, soft);
+      if (!near || !rides.length) { p.stop(); now = null; return; } const q = { x: camera.position.x, y: camera.position.y - 1.6, z: camera.position.z }; let best = null, d = 9.5; for (const r of rides) { const k = far(r, q); if (!off.has(r) && k < d) { d = k; best = r; } }
+      if (best && best !== now && (!now || off.has(now) || far(now, q) > d + 1.5)) now = best; if (!now) return; if (far(now, q) > 24) { p.stop(); now = null; return; }
+      p.update(dt, camera, w, h, { x: now.x + Math.sin(now.turn) * 1.294, y: now.y + 1.455, z: now.z + Math.cos(now.turn) * 1.294, turn: now.turn, w: 0.56, h: 0.315, clip: now.clip, from: now.from }, !off.has(now) && far(now, q) < 11, soft);
     },
   };
 }
