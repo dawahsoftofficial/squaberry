@@ -150,7 +150,7 @@ export async function startOffice({ root, state, url, save, tick }) {
     'dm-off'(m) { people.missed(m.to); },
     slow() { say('That’s a lot of messages. Wait a few seconds.'); },
     todos() { live.later(); },
-    games(m) { const was = S.games.arena; setGames(m); invite(was); },
+    games(m) { const was = S.games.arena; setGames(m); invite(was); if ((m.arena.waiting ?? 0) > (was.waiting ?? 0) && S.mode === 'office') say('A guest is on the wait list for Office Arena. They go in when one of us plays.'); },
     full() { say('That game is full.'); },
     'laser-team'(m) { onTeam(m); },
     laser(m) { if (S.mode === 'game') O.game.snapshot(m); },

@@ -32,13 +32,28 @@ const ownerOf = (room) => [...people.values()].find((p) => p.room === room);
 const round = (n) => Math.round(n * 100) / 100;
 
 // --- Games -------------------------------------------------------------------------------------------
-const games = () => ({ laser: laser.status(), arena: arena.status() }), tellGames = () => { all({ t: 'games', ...games() }); for (const p of people.values()) if (p.guest) send(p, { t: 'games', arena: arena.status() }); };
+const arenaNow = () => ({ ...arena.status(), waiting: line.size }), games = () => ({ laser: laser.status(), arena: arenaNow() }), tellGames = () => { all({ t: 'games', ...games() }); for (const p of people.values()) if (p.guest) send(p, { t: 'games', arena: arenaNow() }); };
 const laser = new LaserGame(
   (message) => { for (const f of laser.people) send(people.get(f.id), message); },
   tellGames,
 );
-const arena = new ArenaMatch((id, message) => send(people.get(id), message), tellGames, result); // Office Arena; `space: 'arena'` below is the Laser Yard
+const arena = new ArenaMatch((id, message) => send(people.get(id), message), seat, result); // Office Arena; `space: 'arena'` below is the Laser Yard
 arena.build();
+// Guests only play while somebody from the team is in the match. Until then, or while it's full, they wait in line, and go in by themselves in that order.
+const line = new Map(), TEAM_AWAY_MS = 30_000; let seating = false, teamGone = null; // line: guest id -> what they asked to play
+const teamIn = () => arena.people.some((p) => !p.guest);
+/** Who has joined, or the phase, has changed: lets in whoever can go in, and tells everyone. */
+function seat() {
+  if (seating) return; seating = true;
+  for (const [id, m] of line) { const p = people.get(id); if (!p) { line.delete(id); continue; } if (!teamIn() || !enterArena(p, m)) break; line.delete(id); p.inArena = true; }
+  if (teamIn()) { clearTimeout(teamGone); teamGone = null; } else if (arena.people.length) teamGone ??= setTimeout(sendBack, TEAM_AWAY_MS); // time to come back after a reload
+  seating = false; tellGames(); let place = 0; for (const id of line.keys()) send(people.get(id), { t: 'arena-wait', place: ++place, full: teamIn() });
+}
+/** The last of the team has left the match, so its guests go back in line. */
+function sendBack() {
+  teamGone = null; if (teamIn()) return; seating = true; for (const { id, look } of arena.people) { arena.leave(id); const p = people.get(id); if (p) { p.inArena = false; line.set(id, { look }); } } seating = false; seat();
+}
+const enterArena = (p, m) => arena.join(p.id, p.name, m.look, { bots: m.bots, level: m.level, map: m.map, minutes: m.minutes, guest: p.guest });
 /** The team's part of a finished match, signed for the site to add to the all-time scores. */
 function result(rows) {
   const team = rows.filter((r) => !r.bot && !r.guest).map((r) => [r.id, r.score, r.outs, r.best, r.id === rows[0].id && r.score > 0]);
@@ -154,8 +169,8 @@ const GUESTS = 16;
 /** Someone from outside with the link and password (lib/arena.ts): in Office Arena, and nowhere else. */
 function arriveGuest(ws, ticket) {
   if ([...people.values()].filter((p) => p.guest && p.id !== ticket.id).length >= GUESTS) { ws.close(4003, 'Full'); return null; }
-  const p = { id: ticket.id, ws, guest: true, exp: ticket.exp, name: String(ticket.name).slice(0, 40), look: null, room: null, x: START.x, z: START.z, r: 0, s: 0, k: 0, space: 'guest', inArena: true, dirty: false };
-  people.set(p.id, p); send(p, { t: 'welcome', arena: arena.status() }); return p;
+  const p = { id: ticket.id, ws, guest: true, exp: ticket.exp, name: String(ticket.name).slice(0, 40), look: null, room: null, x: START.x, z: START.z, r: 0, s: 0, k: 0, space: 'guest', inArena: false, dirty: false };
+  people.set(p.id, p); send(p, { t: 'welcome', arena: arenaNow() }); return p;
 }
 function arrive(ws, ticket) {
   const old = people.get(ticket.id);
@@ -170,7 +185,7 @@ function arrive(ws, ticket) {
   return p;
 }
 function depart(p) {
-  if (people.get(p.id) !== p) return; if (p.guest) { people.delete(p.id); arena.leave(p.id); return; }
+  if (people.get(p.id) !== p) return; if (p.guest) { people.delete(p.id); if (line.delete(p.id)) seat(); arena.leave(p.id); return; }
   const inGame = p.space === 'arena';
   left.set(p.id, { x: inGame ? START.x : p.x, z: inGame ? START.z : p.z, space: inGame ? 'outside' : p.space, grants: [...grants].filter(([, ids]) => ids.has(p.id)).map(([room]) => room), until: Date.now() + RESUME_MS });
   people.delete(p.id); laser.leave(p.id); arena.leave(p.id);
@@ -209,15 +224,18 @@ const handlers = {
     send(to, { t: 'dm', from: p.id, text }); send(p, { t: 'dm', to: to.id, text });
   },
   meeting(p) { if (p.space !== 'meeting' || Date.now() - (p.called ?? 0) < 10_000) return; p.called = Date.now(); all({ t: 'called', from: p.id }, p); },
-  voice(p, m) { p.ears = m.ears === true; p.inArena = p.guest || m.arena === true; const was = p.mic; p.mic = m.mic === true; if (p.mic) tellHeard(p, !was); },
+  voice(p, m) { p.ears = m.ears === true; if (!p.guest) p.inArena = m.arena === true; const was = p.mic; p.mic = m.mic === true; if (p.mic) tellHeard(p, !was); },
   todos: (p) => { if (Date.now() - (p.told ?? 0) > 500) { p.told = Date.now(); all({ t: 'todos' }, p); } },
   'laser-join': (p) => { arena.leave(p.id); if (!laser.join(p.id, p.name)) send(p, { t: 'full' }); },
   'laser-leave'(p) { if (!laser.has(p.id)) return; laser.leave(p.id); if (p.space === 'arena') Object.assign(p, { x: START.x, z: START.z, space: 'outside', dirty: true }); },
   'laser-again': (p) => { if (laser.has(p.id)) laser.again(); },
   gm: (p, m) => laser.move(p.id, m.x, m.z, m.r, m.l, Date.now()),
   gf: (p, m) => laser.fire(p.id, m.dx, m.dz),
-  'arena-join'(p, m) { if (!p.guest) handlers['laser-leave'](p); if (!arena.join(p.id, p.name, m.look, { bots: m.bots, level: m.level, map: m.map, minutes: m.minutes, guest: p.guest })) send(p, { t: 'arena-full' }); },
-  'arena-leave': (p) => arena.leave(p.id),
+  'arena-join'(p, m) {
+    if (!p.guest) { handlers['laser-leave'](p); if (!enterArena(p, m)) send(p, { t: 'arena-full' }); return; }
+    if (arena.has(p.id)) arena.leave(p.id); p.inArena = false; line.set(p.id, m); seat(); // asking again keeps their place
+  },
+  'arena-leave'(p) { if (line.delete(p.id)) seat(); arena.leave(p.id); },
   'arena-revive': (p) => arena.revive(p.id),
   'arena-bots': (p, m) => arena.setBots(p.id, m.n, m.level),
   ai: (p, m) => arena.input(p.id, m),

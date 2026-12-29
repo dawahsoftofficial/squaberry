@@ -10,6 +10,8 @@ import { loadVoices, play, sound } from './sound.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), any = (l) => l[Math.floor(Math.random() * l.length)];
 /** How close you must be before someone speaks up, and how close to talk to them. */
 const NEAR = 3.2, TALK = 2.4;
+/** The beggar follows you, so he starts from further off and keeps at it, a new line every time. */
+const BEGS = 4.6;
 /** Which lines matter more than which: a reaction cuts off small talk, and only a death cuts off a death. */
 const RANK = { near: 0, bump: 1, talk: 2, film: 2, gone: 2, run: 3, hurt: 3, out: 4 };
 
@@ -27,10 +29,10 @@ export function createVoices() {
   const heard = (l, eye, reach) => { const dx = l.s.x - eye.position.x, dz = l.s.z - eye.position.z, d = Math.hypot(dx, dz, (l.s.y ?? 0) + 1.4 - eye.position.y), a = eye.rotation.y; return [clamp(1.15 - d / reach, 0, 1) ** 1.6, clamp((dx * Math.cos(a) - dz * Math.sin(a)) / (d + 3), -0.8, 0.8)]; };
   const clear = (l, eye) => canSee({ x: eye.position.x, y: eye.position.y, z: eye.position.z }, { x: l.s.x, y: (l.s.y ?? 0) + 1.4, z: l.s.z });
   /** The line of theirs that was said longest ago; the same voice may belong to two people. */
-  const pick = (l, what) => { const all = linesOf(l.f.cast)[what] ?? [], old = Math.min(...all.map((n) => said[n] ?? -99)); return any(all.filter((n) => (said[n] ?? -99) <= old + 0.01)); };
+  const pick = (l, what) => { const own = linesOf(l.f.cast), all = (l.f.beg && what === 'near' ? [...own.near, ...own.talk] : own[what]) ?? [], old = Math.min(...all.map((n) => said[n] ?? -99)); return any(all.filter((n) => (said[n] ?? -99) <= old + 0.01)); };
   const say = (l, what, eye, reach) => {
     const name = pick(l, what); if (!name) return false; if (now && RANK[what] < RANK[now.what]) return false; if (now && RANK[what] === RANK[now.what] && (what === 'near' || clock - now.at < 1.2)) return false;
-    const [v, pan] = heard(l, eye, reach); if (v < 0.01) return false; const h = play.voice(name, v, pan); if (!h) return false; hush(); said[name] = clock; now = { l, h, what, reach, at: clock, wall: 1 }; gap = 3 + Math.random() * 2.5; l.wait = (l.f.beg ? 9 : 14) + Math.random() * 8; return true;
+    const [v, pan] = heard(l, eye, reach); if (v < 0.01) return false; const h = play.voice(name, v, pan); if (!h) return false; hush(); said[name] = clock; now = { l, h, what, reach, at: clock, wall: 1 }; gap = 3 + Math.random() * 2.5; l.wait = l.f.beg ? 8 + Math.random() * 4 : 14 + Math.random() * 8; return true;
   };
   return {
     /** The people of the arena now open, or nothing where there are none. */
@@ -58,10 +60,10 @@ export function createVoices() {
       if (me) pace = Math.max(Math.hypot(me.vx, me.vz), pace - dt * 20); let next = null, best = 99; for (const l of people) {
         l.wait -= dt; l.sore -= dt; if (!me || l.out) continue; const d = Math.hypot(l.s.x - me.x, l.s.z - me.z) + Math.max(0, Math.abs((l.s.y ?? 0) - me.y) - 0.3); // a kerb between you makes no difference
         if (d < 0.72 && l.sore <= 0 && pace > 0.6 && !nearTv(l.s) && !nearTv(me)) { l.sore = 5; l.bumped = 1.6; this.react(l, 'bump', eye); }
-        if (look && d < 18) fetch(l); if (d < best) { best = d; next = l; }
+        if (look && d < 18) fetch(l); if (l.wait <= 0 && d < best && d < (l.f.beg ? BEGS : NEAR)) { best = d; next = l; }
       }
-      // Only whoever is nearest, and not while the shooting has them ducking.
-      if (look && next && !now && !shouts.length && !nearTv(me) && !nearTv(next.s) && gap <= 0 && best < NEAR && next.wait <= 0 && !next.duck && !next.mode && clear(next, eye)) say(next, 'near', eye, 8);
+      // Only whoever is nearest of those with something to say, and not while the shooting has them ducking.
+      if (look && next && !now && !shouts.length && !nearTv(me) && !nearTv(next.s) && gap <= 0 && !next.duck && !next.mode && clear(next, eye)) say(next, 'near', eye, 8);
     },
   };
 }

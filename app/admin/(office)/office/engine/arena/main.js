@@ -49,7 +49,7 @@ export function createArena({ send, clog, me: myId, short, named, mic, leave: to
   const $ = (id) => host.querySelector(`#a-${id}`), body = host, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const team = onTeam ? createTeam({ $, show, put, esc, listen, short, me: myId, closed: () => { if (menuOpen()) { show($('menu'), true); $('resume').focus(); } } }) : null; let menuOpen = () => false;
   if (team) { listen($('scores'), 'click', () => team.scores()); listen($('share'), 'click', () => team.invite()); listen($('menu-share'), 'click', () => { show($('menu'), false); team.invite(); }); }
-  /** 'lobby', 'joining', 'match', 'lost' (no connection), 'over' (the result) or 'closed'. */
+  /** 'lobby', 'waiting' (a guest in line), 'joining', 'match', 'lost' (no connection), 'over' (the result) or 'closed'. */
   let mode = 'lobby', loaded = false, touch = matchMedia('(pointer: coarse)').matches, status = { phase: 'idle', left: 0, ids: [], max: 8 }, statusAt = 0, handle = 0;
   { const style = getComputedStyle(document.documentElement), of = (name) => style.getPropertyValue(name).trim(); fonts.head = `${of('--font-fraunces') || 'Georgia'}, Georgia, serif`; fonts.body = `${of('--font-figtree') || 'system-ui'}, system-ui, sans-serif`; }
 
@@ -58,7 +58,7 @@ export function createArena({ send, clog, me: myId, short, named, mic, leave: to
   const chips = (name, list, on) => list.map(([v, text]) => `<label class="pick"><input type="radio" name="${name}" value="${v}" ${v === on ? 'checked' : ''}><span>${text}</span></label>`).join('');
   /** Once you've chosen who you look like it stays chosen, with a button to change it. */
   const drawLook = () => { $('pick-look').innerHTML = chips('look', LOOKS.map((l) => [l.id, l.name]), look); show($('look'), !chosen); show($('looks-like'), chosen); put($('look-name'), LOOKS.find((l) => l.id === look).name); };
-  const setLook = (id, keep = true) => { if (!LOOKS.some((l) => l.id === id)) return; look = id; saved.set('sq-arena-who', id); if (keep) team?.saveLook(id); onLook(); };
+  const setLook = (id, keep = true) => { if (!LOOKS.some((l) => l.id === id)) return; look = id; saved.set('sq-arena-who', id); if (keep) team?.saveLook(id); if (mode === 'waiting') send({ t: 'arena-join', look }); onLook(); };
   drawLook(); listen($('pick-look'), 'change', (e) => setLook(e.target.value)); listen($('change-look'), 'click', () => { chosen = false; drawLook(); $('pick-look').querySelector(':checked')?.focus(); });
   team?.ready.then((t) => { if (t?.look && t.look !== look) { look = t.look; saved.set('sq-arena-who', look); onLook(); } if (t?.look) chosen = true; drawLook(); show($('scores'), true); show($('share'), true); });
   // What to play. The first person in decides; everyone else sees what was chosen.
@@ -73,12 +73,16 @@ export function createArena({ send, clog, me: myId, short, named, mic, leave: to
   const setTouch = (on) => { touch = on; body.classList.toggle('is-touch', on); drawKeys(); }; setTouch(touch);
   if (!document.fullscreenEnabled) body.classList.add('no-full');
   const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  /** Guests can only play while somebody from the team is in; the live service decides (`arena-wait`). Guests have ids below 0. */
+  const teamIn = () => status.ids.some((id) => id >= 0); let inLine = { place: 1, full: false };
   /** Who else is in, for the start screen and the result. */
   function drawStatus() {
     const others = status.ids.filter((id) => id !== myId()), who = list(status.ids.map((id, i) => [id, status.names?.[i]]).filter(([id]) => id !== myId()).map(([id, n]) => (/ \(guest\)$/.test(n ?? '') ? n : named([id]) || n || 'Someone'))), are = others.length > 1 ? 'are' : 'is', left = Math.max(0, Math.round(status.left - (performance.now() - statusAt) / 1000));
     const game = `${nameOf(status.map)}, ${status.minutes} minutes`;
     const line = !others.length ? '' : status.open ? `${who} ${are} in, waiting for one more.` : status.phase === 'wait' ? `${who} ${are} in. Starts in ${left} seconds.` : status.phase === 'count' ? `${who} ${are} just starting.` : `${who} ${are} playing now, ${mmss(left)} left.`;
-    if (mode === 'lobby') { show($('setup'), !others.length); put($('intro-title'), others.length ? 'Join the match' : 'Start a match'); put($('who'), line ? `${line} ${game}.` : wantBots ? `You against ${bots(wantBots)}, and anyone who joins.` : 'Nobody else is in yet. The round starts when someone joins you.'); if (others.length) onMap(); } if (mode === 'over' && winners) put($('board-sub'), line ? `${placed} ${line}` : placed);
+    if (mode === 'waiting') { put($('intro-title'), 'You’re on the wait list'); put($('who'), `${inLine.full ? 'The match is full. You go in as soon as somebody leaves.' : 'You go in as soon as somebody from the team is playing.'} ${inLine.place > 1 ? `${inLine.place - 1} ahead of you.` : 'You’re first in line.'} Keep this page open.`); }
+    if (mode === 'lobby' && !team && !teamIn()) { show($('setup'), false); put($('play'), 'Join the wait list'); put($('intro-title'), 'Not open yet'); put($('who'), 'Nobody from the team is playing yet. Join the wait list, and you go in when somebody is.'); }
+    else if (mode === 'lobby') { const n = team ? status.waiting ?? 0 : 0, queue = n ? ` ${n === 1 ? 'A guest is' : `${n} guests are`} on the wait list.` : ''; put($('play'), 'Play'); show($('setup'), !others.length); put($('intro-title'), others.length ? 'Join the match' : 'Start a match'); put($('who'), (line ? `${line} ${game}.` : wantBots ? `You against ${bots(wantBots)}, and anyone who joins.` : 'Nobody else is in yet. The round starts when someone joins you.') + queue); if (others.length) onMap(); } if (mode === 'over' && winners) put($('board-sub'), line ? `${placed} ${line}` : placed);
   }
   const list = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
   for (const b of host.querySelectorAll('.step button')) listen(b, 'click', () => { const by = b.dataset.by === '+' ? 1 : -1, n = clamp((status.ids.includes(myId()) ? botsOn : wantBots) + by, 0, MAX - 1); if (status.ids.includes(myId())) send({ t: 'arena-bots', n }); else { wantBots = n; drawBots(n); drawStatus(); } });
@@ -149,9 +153,10 @@ async function run() {
     /** Joined, or a new round: everything is where it starts. */
     all() {
       if (mode === 'closed' || mode === 'lobby') { send({ t: 'arena-leave' }); online.stop(); return; }
-      mode = 'match'; winners = null; stand.visible = false; shown.root.removeFromParent(); body.classList.remove('is-intro', 'is-over'); for (const id of ['intro', 'controls', 'board', 'link', 'best', 'invite']) show($(id), false); show($('hud'), true); show($('touch'), touch);
+      const called = mode === 'waiting'; mode = 'match'; winners = null; stand.visible = false; if (called) { show($('play'), true); play.street(true); play.count(true); } shown.root.removeFromParent(); body.classList.remove('is-intro', 'is-over'); for (const id of ['intro', 'controls', 'board', 'link', 'best', 'invite']) show($(id), false); show($('hud'), true); show($('touch'), touch);
       for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); fx.wipe(); layDrums(); world.extra?.people?.follow(game.crowd.list); voices.use(world.extra?.people, online.tvOff.has(0)); rides.use(); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; ticked = 0; calls.length = 0; mine();
       if (game.state === 'wait') { if (online.end) say('Have a look around while the others join'); } else if (game.state === 'play') say('Press E by a gun to take it');
+      if (called && !touch) { openMenu(); put($('lock-note'), 'You’re in. Press Carry on to play.'); }
     },
     who({ fresh }) {
       if (!fresh && online.bots !== botsOn) say(bots(online.bots)); else if (!fresh && levelOn && online.level !== levelOn) say(`Bots: ${levelOf(online.level).name.toLowerCase()}`); botsOn = online.bots; drawBots(botsOn); if (levelOn !== online.level) { levelOn = online.level; drawLevel(levelOn); }
@@ -223,13 +228,15 @@ async function run() {
   const join = (n) => { online.you = myId(); return send({ t: 'arena-join', look, bots: n, level, map, minutes }); };
   const begin = () => {
     if (!loaded) return; if (!join(wantBots)) return note('You’re not connected yet. Try again in a moment.'); note('');
-    mode = 'joining'; chosen = true; drawLook(); setLook(look); wake(); play.street(true); fx.wipe(); document.activeElement?.blur(); void enter();
+    chosen = true; drawLook(); setLook(look); wake(); if (!team && !teamIn()) return hold({ place: 1, full: false }); mode = 'joining'; play.street(true); fx.wipe(); document.activeElement?.blur(); void enter();
   };
   /** To the start screen, for another look or another match. */
   const lobby = (text = '') => {
     if (inMatch()) send({ t: 'arena-leave' }); navigator.keyboard?.unlock?.(); online.stop(); mode = 'lobby'; drawBots(wantBots); botsOn = 0; levelOn = ''; drawLevel(level); winners = null; calls.length = 0; fx.wipe(); spraying.clear(); stand.visible = false; menu = false; for (const i of [...finds.keys()]) dropItem(i); clearPeople(); me = null; body.classList.add('is-intro'); body.classList.remove('is-over');
-    for (const id of ['hud', 'touch', 'menu', 'board', 'link', 'best', 'invite', 'sounds']) show($(id), false); show($('intro'), true); show($('controls'), true); play.street(false); play.stop(); voices.use(null); tv.stop(); rides.stop(); world.extra?.people?.follow(null); showLook(); $('scope').style.visibility = 'hidden'; $('ouch').style.opacity = 0; note(text); drawStatus(); if (document.pointerLockElement) document.exitPointerLock();
+    for (const id of ['hud', 'touch', 'menu', 'board', 'link', 'best', 'invite', 'sounds']) show($(id), false); show($('intro'), true); show($('play'), true); show($('controls'), true); play.street(false); play.stop(); voices.use(null); tv.stop(); rides.stop(); world.extra?.people?.follow(null); showLook(); $('scope').style.visibility = 'hidden'; $('ouch').style.opacity = 0; note(text); drawStatus(); if (document.pointerLockElement) document.exitPointerLock();
   };
+  /** A guest in line. They go in by themselves (`all`), but the mouse needs a click, so they come in with the menu open. */
+  const hold = (m) => { inLine = m; if (mode !== 'waiting') { mode = 'waiting'; lobby(); mode = 'waiting'; show($('play'), false); show($('setup'), false); } drawStatus(); };
   const quit = () => { lobby(); toOffice(); };
   /** The menu's button for the people of the bazaar who have been killed. */
   const drawDead = () => { const n = game.crowd.list.filter((f) => f.down).length, tvs = online.tvOff?.size ?? 0, b = $('revive'); if (!n && !tvs && document.activeElement === b) $('resume').focus(); show(b, n + tvs > 0); const who = n === 1 ? 'Bring back the person killed' : `Bring back the ${n} people killed`, fix = tvs > 1 ? 'fix the TVs' : 'fix the TV'; put(b, !tvs ? who : n ? `${who} and ${fix}` : fix.replace('f', 'F')); };
@@ -426,7 +433,7 @@ async function run() {
   /** What the service says, in order. A match somewhere else waits until that arena is open. */
   let held2 = null; const message = (m) => { if (held2) { held2.push(m); return; } if (m.t === 'arena' && m.map !== world.id) { held2 = [m]; void openMap(m.map).then(() => { placeRange(); const q = held2; held2 = null; if (q[0].map === world.id) q.forEach(message); else lobby('That arena couldn’t open. Try again in a moment.'); }); return; } online.message(m); };
   const rest = () => { cancelAnimationFrame(handle); handle = 0; }, go = () => { if (!handle) { size(); last = performance.now(); handle = requestAnimationFrame(frame); } };
-  api = { rest, go, lobby, online, tv, rides, voices, lost() { if (mode !== 'match' && mode !== 'joining') return; mode = 'lost'; online.on = false; put($('link'), 'Connection lost. Trying again…'); show($('link'), true); }, back() { if (mode === 'lost') join(botsOn); }, message };
+  api = { rest, go, lobby, hold, online, tv, rides, voices, lost() { if (mode !== 'match' && mode !== 'joining') return; mode = 'lost'; online.on = false; put($('link'), 'Connection lost. Trying again…'); show($('link'), true); }, back() { if (mode === 'lost' || mode === 'waiting') join(botsOn); }, message };
   loaded = true; $('play').disabled = false; note(''); body.classList.add('is-loaded'); if (mode !== 'closed') { go(); $('play').focus({ preventScroll: true }); }
   if (process.env.NODE_ENV !== 'production') window.arena = { world: () => world, tv, rides, voices, online, game, aim, people, renderer, camera, scene, get me() { return me; }, get mode() { return mode; }, get menu() { return menu; } };
 }
@@ -441,7 +448,7 @@ async function run() {
     close,
     status(next) { status = next; statusAt = performance.now(); if (mode === 'lobby' || mode === 'over') drawStatus(); },
     message(m) {
-      if (!api) return; if (m.t === 'arena-full') return api.lobby('The match is full. Try again when someone leaves.');
+      if (!api) return; if (m.t === 'arena-full') return api.lobby('The match is full. Try again when someone leaves.'); if (m.t === 'arena-wait') { if (mode !== 'lobby' && mode !== 'closed') api.hold(m); return; }
       if (m.t === 'arena-out') { if (mode === 'match') api.lobby('You were away for a minute, so you left the match.'); return; }
       api.message(m);
     },
