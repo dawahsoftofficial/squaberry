@@ -4,6 +4,7 @@
 import { DEFAULT_LOOK, HALL, HATS, isRoom, MEETING, ROOMS, SKINS, spaceAt, START, TOPS } from '@/lib/office-live/layout.mjs';
 import { after, el, narrow } from './dom.js';
 import { createLive } from './live.js';
+import { createScreen } from './screen.js';
 import { play, sound } from './sound.js';
 
 const FLAGS = { sit: 1, crown: 2, mug: 4, arm: 8 };
@@ -26,6 +27,8 @@ export async function startOffice({ root, state, url, save, tick }) {
   const subs = new Set(), emit = () => { for (const fn of subs) fn(); };
   function say(text) { const list = $('toasts'), toast = el('div', { class: 'toast' }, text); list.append(toast); after(3800, () => toast.remove()); while (list.children.length > 2) list.firstChild.remove(); }
   const looseMouse = () => { if (document.pointerLockElement) document.exitPointerLock(); };
+  const playing = () => !signal.aborted && Boolean(O.W) && (S.mode === 'game' || (S.fp && S.mode === 'office' && !S.list));
+  const screen = createScreen({ listen, playing, onChange: (on) => { if (!on) { O.halt?.(); looseMouse(); } setKeys(); } });
   const first = (name) => { const words = name.trim().split(/\s+/); return words.length > 1 && /^(mu|mo)hamm?[ae]d$|^md\.?$|^abdul$/i.test(words[0]) ? words[1] : words[0]; };
   /** First name, or the whole name when two people share it. */
   function short(name) { const all = new Set([S.me.name, ...S.state.rooms.flatMap((r) => r.owner?.name ?? []), ...[...S.others.values()].map((n) => n.name)]); const mine = first(name); return [...all].some((other) => other !== name && first(other) === mine) ? name : mine; }
@@ -276,7 +279,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   function onTeam(m) {
     if (!O.W) return live.send({ t: 'laser-leave' });
     if (S.mode !== 'game') {
-      if (S.mode === 'intro') closeIntro(); if (S.list) setList(false); stand(); document.activeElement?.blur(); S.saved = { pos: O.me.av.pos.clone(), rot: O.me.rot }; S.mode = 'game'; cls.add('is-game'); O.me.path = null; O.keys.clear();
+      if (S.mode === 'intro') closeIntro(); if (S.list) setList(false); stand(); document.activeElement?.blur(); S.saved = { pos: O.me.av.pos.clone(), rot: O.me.rot }; S.mode = 'game'; screen.shut = false; if (!cls.contains('is-touch')) void screen.open(); cls.add('is-game'); O.me.path = null; O.keys.clear();
       if ($('games').open) $('games').close(); $('hud').hidden = false; $('fire').hidden = !cls.contains('is-touch'); setKeys(); buildPanel(); refreshPrompt(); say(cls.contains('is-touch') ? 'Stay on your side. Hold Fire.' : 'Stay on your side. Click or F to fire, Space to jump.');
     }
     if (m.reset === 'all' || m.reset === S.me.id) { $('result').hidden = true; $('feed').textContent = ''; }
@@ -286,7 +289,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   }
   function stopGame(tell = true) {
     if (S.mode !== 'game') return; O.game.stop(); S.mode = 'office'; cls.remove('is-game'); $('hud').hidden = true; $('fire').hidden = true; if (tell) live.send({ t: 'laser-leave' });
-    O.me.av.pos.copy(S.saved.pos); O.me.rot = S.saved.rot; O.snap(); setKeys(); buildPanel(); pulse(true); emit();
+    O.me.av.pos.copy(S.saved.pos); O.me.rot = S.saved.rot; O.snap(); screen.settle(); setKeys(); buildPanel(); pulse(true); emit();
   }
   O.hud = {
     onHud(g, line) { $('s0').textContent = g.score[0]; $('s1').textContent = g.score[1]; $('clock').textContent = g.phase === 'play' ? Math.ceil(g.left) : g.phase === 'done' ? 0 : 60; if (line) $('feed').textContent = line; },
@@ -319,7 +322,7 @@ export async function startOffice({ root, state, url, save, tick }) {
   function updateList() { if (!S.list) return; const names = [...S.others.values()].map((n) => short(n.name)); $('list-lead').textContent = `${O.W ? '' : 'This browser can’t show the 3D office, so here is the simple version. '}${names.length ? `In the office now: ${listed(['you', ...names])}.` : 'Nobody else is in the office right now.'}`; for (const card of cards) card(); }
   subs.add(updateList);
   function setList(on) {
-    if (S.mode === 'game') return; if (on) { pulse(); stand(); if (O.me) O.me.path = null; } looseMouse(); S.list = on; cls.toggle('is-list', on); $('list').hidden = !on; for (const b of root.querySelectorAll('.tools [data-act=list]')) b.setAttribute('aria-pressed', on); $('list-label').textContent = on ? '3D view' : 'List view'; $('stage').style.visibility = on ? 'hidden' : '';
+    if (S.mode === 'game') return; if (on) { pulse(); stand(); if (O.me) O.me.path = null; } looseMouse(); S.list = on; screen.settle(); cls.toggle('is-list', on); $('list').hidden = !on; for (const b of root.querySelectorAll('.tools [data-act=list]')) b.setAttribute('aria-pressed', on); $('list-label').textContent = on ? '3D view' : 'List view'; $('stage').style.visibility = on ? 'hidden' : '';
     if (on) { buildList(); $('list').scrollTop = 0; } else O.snap?.(); buildPanel(); promptKey = '-'; refreshPrompt();
   }
 
@@ -349,28 +352,38 @@ export async function startOffice({ root, state, url, save, tick }) {
   }
   listen($('intro'), 'submit', (e) => { e.preventDefault(); void begin(); });
   function openIntro(room) {
-    if (S.mode !== 'office') return; if (S.list && O.W) setList(false); looseMouse(); stand(); S.mode = 'intro'; if (typeof room === 'string') pick.room = room; renderRooms(); cls.add('is-intro'); $('intro').hidden = false; $('intro-title').textContent = 'You and your room'; $('intro-note').textContent = ''; $('enter').textContent = 'Save and carry on';
+    if (S.mode !== 'office') return; if (S.list && O.W) setList(false); looseMouse(); stand(); S.mode = 'intro'; screen.settle(); if (typeof room === 'string') pick.room = room; renderRooms(); cls.add('is-intro'); $('intro').hidden = false; $('intro-title').textContent = 'You and your room'; $('intro-note').textContent = ''; $('enter').textContent = 'Save and carry on';
     refreshPrompt(); $('panel').hidden = true; sheet(); if (O.me) O.me.path = null; $('intro').querySelector('input:checked')?.focus();
   }
   for (const b of root.querySelectorAll('[data-act]')) listen(b, 'click', () => {
     const { act } = b.dataset; if (act === 'sound') { sound.on = !sound.on; b.setAttribute('aria-pressed', sound.on); play.tick(); } if (act === 'look') openIntro(); if (act === 'view') O.setView(!S.fp);
     if (act === 'list') { if (S.mode === 'intro') void begin(true); else if (O.W) setList(!S.list); }
   });
-  function setKeys() { $('keys').textContent = S.fp ? (S.mode === 'game' ? 'Click to aim and fire, Shift to run, Space to jump' : 'Click to look around, Esc for the mouse, V for top view') : S.mode === 'game' ? 'WASD to move, click or F to fire, Shift to run, Space to jump' : 'WASD to walk, Shift to run, Space to jump, V for first person'; }
+  function setKeys() {
+    const game = S.mode === 'game', esc = screen.on ? ', Esc to leave full screen' : '';
+    $('keys').textContent = game && screen.shut ? 'Click to go back to full screen, Esc to leave the game'
+      : S.fp ? (game ? `Click to aim and fire, Shift to run, Space to jump${esc}` : `Click to look around, ${screen.on ? 'Esc to leave full screen' : 'Esc for the mouse'}, V for top view`)
+        : game ? `WASD to move, click or F to fire, Shift to run, Space to jump${esc}` : 'WASD to walk, Shift to run, Space to jump, V for first person';
+  }
 
   // ---------- Keyboard ----------
-  Object.assign(O, { say, arrived, ownerOf, short, roomName, dayOf, looseMouse, stand, refreshPrompt, setKeys, sheet, setList, stopGame, FLAGS, jumped: () => { play.jump(); live.send({ t: 'jump' }); }, send: (m) => live.send(m) });
+  Object.assign(O, { screen, say, arrived, ownerOf, short, roomName, dayOf, looseMouse, stand, refreshPrompt, setKeys, sheet, setList, stopGame, FLAGS, jumped: () => { play.jump(); live.send({ t: 'jump' }); }, send: (m) => live.send(m) });
   const typing = (target) => target.matches?.('input:not([type=checkbox]),textarea');
   listen(window, 'keydown', (e) => {
     if (!O.W) return; if (e.key === 'Escape' && e.target.matches?.('#panel input')) return e.target.blur();
-    if (e.key === 'Escape' && S.mode === 'game' && $('result').hidden) return stopGame(); if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || S.list || S.mode === 'intro' || $('games').open) return;
-    const k = e.key.toLowerCase(), loose = e.target === document.body;
+    if (e.key === 'Escape' && screen.on) return screen.close(); // Chrome closes it by itself; this is for browsers that pass Esc on
+    if (e.key === 'Escape' && S.mode === 'game' && $('result').hidden) return stopGame(); if (typing(e.target) || S.list || S.mode === 'intro' || $('games').open) return;
+    const k = e.key.toLowerCase(), loose = e.target === document.body, held = e.ctrlKey || e.metaKey || e.altKey;
+    if (playing()) { screen.swallow(e); if (S.mode === 'game' && !held && !screen.shut && k !== 'escape') void screen.open(); } else if (held) return; // holding Ctrl by mistake doesn't stop you moving
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { O.keys.add(k); e.preventDefault(); } if (k === 'shift' || k === 'f') O.keys.add(k);
     if (k === ' ' && (loose || !e.target.closest('button,input,a,[tabindex]'))) { e.preventDefault(); if (!e.repeat) O.jump(); }
+    if (held) return;
     if (k === 'v' && !e.repeat) O.setView(!S.fp); if (k === 'q' && !e.repeat && S.mode === 'office') promptActs[1]?.[1]();
     if (k === 'enter' && loose && S.mode === 'office' && !$('panel').hidden) { const input = $('panel').querySelector('.chat:not([hidden]) input'); if (input) { e.preventDefault(); looseMouse(); setPanel(true); input.focus(); return; } }
     if ((k === 'e' || (k === 'enter' && loose)) && !e.repeat && S.mode === 'office') promptActs[0]?.[1]();
   });
+  // A click on the game goes full screen, and back to it after Esc. The mouse is asked for again, in case opening it let go
+  listen(window, 'pointerdown', (e) => { if (e.pointerType === 'mouse' && e.target.id === 'view' && playing()) void screen.open(() => { if (S.fp && !document.pointerLockElement) Promise.resolve(e.target.requestPointerLock?.()).catch(() => {}); }); });
   // After a mouse click, let go of the button, so Space jumps rather than pressing it again
   listen(window, 'click', (e) => { const t = document.activeElement; if (e.detail && S.mode !== 'intro' && !S.list && !$('games').open && $('result').hidden && t?.matches('button,input[type=checkbox]')) t.blur(); });
   const touch = () => { if (cls.contains('is-touch')) return; cls.add('is-touch'); if (S.mode === 'game') $('fire').hidden = false; };
@@ -384,5 +397,5 @@ export async function startOffice({ root, state, url, save, tick }) {
     $('enter').textContent = O.W ? 'Walk to the office' : 'Open the office'; $('enter').disabled = false; cls.add('is-ready');
     if (process.env.NODE_ENV !== 'production') window.office = Object.assign(O, { live });
   }
-  return () => { stopping.abort(); clearInterval(pulsing); clearInterval(counting); live.stop(); stopScene?.(); document.title = S.pageTitle; };
+  return () => { screen.close(); looseMouse(); stopping.abort(); clearInterval(pulsing); clearInterval(counting); live.stop(); stopScene?.(); document.title = S.pageTitle; };
 }
