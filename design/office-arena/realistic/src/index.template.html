@@ -1,0 +1,107 @@
+<!doctype html>
+<!--
+Sources and licences for every model, picture and sound: design/office-arena/realistic/CREDITS.md
+
+People: Microsoft Rocketbox
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Office Arena, realistic (mock-up)</title>
+<link rel="icon" href="data:image/svg+xml;base64,{{ICON}}">
+<!-- Built from design/office-arena/realistic/src by build.mjs: edit those files, not this one. -->
+<style>{{CSS}}</style>
+</head>
+<body class="is-intro">
+<div id="stage"><canvas id="view" aria-hidden="true"></canvas></div>
+<div id="scope" aria-hidden="true"></div><div id="ouch" aria-hidden="true"></div>
+
+<header class="bar">
+  <div class="brand"><span class="mark">{{MARK}}</span><b>Office Arena</b></div>
+  <p id="demo">Demo: the other players are simulated</p>
+  <nav class="tools" aria-label="Game tools">
+    <button type="button" data-act="sound" aria-pressed="true" aria-label="Sound"><i class="on">{{i:volume-2}}</i><i class="off">{{i:volume-x}}</i></button>
+    <button type="button" data-act="full" aria-label="Full screen">{{i:maximize}}</button>
+    <button type="button" data-act="pause" aria-label="Pause">{{i:pause}}</button>
+  </nav>
+</header>
+
+<main>
+  <h1 class="sr">Office Arena</h1>
+  <form id="intro" class="card" autocomplete="off" aria-labelledby="intro-title">
+    <h2 id="intro-title">5-minute tournament</h2>
+    <div class="field"><label for="name">Your name</label><input id="name" name="name" maxlength="14" required value="Shoaib"></div>
+    <fieldset><legend>Who you look like</legend><div class="chips" id="pick-look"></div></fieldset>
+    <fieldset><legend>Demo players</legend><div class="chips" id="pick-level"></div></fieldset>
+    <p class="note" id="goal"></p>
+    <button class="btn" id="play" disabled>Play</button>
+    <div id="loading"><div id="loadbar"><span></span></div><p class="note" id="load" role="status">Loading the street…</p></div>
+    <p class="note" id="goal"></p>
+  </form>
+  <section id="controls" class="card" aria-labelledby="controls-title"><h2 id="controls-title">Controls</h2><dl class="keys"></dl></section>
+
+  <section id="hud" hidden aria-label="Game">
+    <div id="top"><span id="clock">5:00</span><span id="place"></span></div>
+    <ol id="feed" aria-live="off"></ol>
+    <div id="cross" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><div id="mark" aria-hidden="true"></div><div id="dirs" aria-hidden="true"></div>
+    <p id="big" role="status"></p><p id="msg" role="status"></p>
+    <button type="button" id="take" hidden></button>
+    <div id="vitals">
+      <div class="vital hp"><i>{{i:heart}}</i><div class="track" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="hp"><span></span></div><b id="hp-n">100</b></div>
+      <div class="vital st"><i>{{i:zap}}</i><div class="track" role="meter" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="st"><span></span></div></div>
+    </div>
+    <div id="arms"><div id="ammo"><small id="gun-name"></small><p><b id="mag"></b><span id="spare"></span></p></div><div id="slots"></div></div>
+  </section>
+
+  <div id="touch" hidden>
+    <div id="joy" aria-hidden="true"><i></i></div>
+    <button type="button" id="t-fire" aria-label="Fire">{{i:crosshair}}</button>
+    <button type="button" id="t-aim" aria-label="Aim" aria-pressed="false">{{i:scan}}<span>Aim</span></button>
+    <button type="button" id="t-jump" aria-label="Jump">{{i:chevrons-up}}<span>Jump</span></button>
+    <button type="button" id="t-duck" aria-label="Crouch" aria-pressed="false">{{i:arrow-down-to-line}}<span>Duck</span></button>
+    <button type="button" id="t-load" aria-label="Reload">{{i:rotate-cw}}<span>Reload</span></button>
+  </div>
+
+  <div id="paused" class="over" hidden><div class="card" role="dialog" aria-labelledby="paused-title">
+    <h2 id="paused-title">Paused</h2>
+    <dl class="keys"></dl>
+    <div class="field"><label for="speed">Look speed</label><input id="speed" type="range" min="0.3" max="2.5" step="0.1" value="1"></div>
+    <div class="acts"><button type="button" class="btn" id="resume">Carry on</button><button type="button" class="btn ghost" id="quit">Leave round</button></div>
+    <p class="note" id="lock-note" role="status"></p>
+  </div></div>
+
+  <div id="board" class="over" hidden><div class="card" role="dialog" aria-labelledby="board-title">
+    <h2 id="board-title">Scores</h2><p id="board-sub"></p>
+    <table><thead><tr><th scope="col">Player</th><th scope="col">Knock-outs</th><th scope="col">Times out</th></tr></thead><tbody id="rows"></tbody></table>
+    <div class="acts" id="again-row"><button type="button" class="btn" id="again">Play again</button><button type="button" class="btn ghost" id="change">Change person</button></div>
+  </div></div>
+
+  <div id="nogl" class="over" hidden><div class="card"><h2>This game needs 3D graphics</h2><p>Your browser has WebGL switched off or doesn’t support it. Open this page in an up-to-date Chrome, Edge, Firefox or Safari, and check that graphics acceleration is on in its settings.</p></div></div>
+</main>
+<script>window.FILES={{FILES}}</script>
+<script>{{JS}}</script>
+</body>
+</html>
