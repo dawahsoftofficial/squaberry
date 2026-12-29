@@ -47,7 +47,7 @@ export function createGame({ scene, world, still, onHud, onCount, onEnd }) {
       for (const f of S.fighters) {
         f.cool -= dt; f.look -= dt; let vx = 0, vz = 0;
         if (f.out > 0) { f.out -= dt; f.av.shield.visible = true; if (f.out <= 0) f.av.shield.visible = false; } else if (live && f.me) {
-          vx = input.x * SPEED; vz = input.z * SPEED;
+          const sp = SPEED * (input.run ? 1.45 : 1); vx = input.x * sp; vz = input.z * sp;
           if (input.fire && f.cool <= 0) { if (input.aim) fire(f, input.aim.x - f.av.pos.x, input.aim.z - f.av.pos.z); else { const t = foes(f), o = t.find((q) => clearShot(f.av.pos, q.av.pos)) || t[0]; o ? fire(f, o.av.pos.x - f.av.pos.x, o.av.pos.z - f.av.pos.z) : fire(f, 1, 0); } }
         } else if (live) {
           f.next -= dt; if (!f.goal || Math.hypot(f.goal.x - f.av.pos.x, f.goal.z - f.av.pos.z) < 0.4 || (f.think -= dt) < 0) { f.goal = { x: A.cx + (f.team ? 1 : -1) * (1 + Math.random() * 9), z: A.z0 + 1 + Math.random() * 12 }; f.think = 1.4 + Math.random() * 1.6; }
@@ -62,7 +62,7 @@ export function createGame({ scene, world, still, onHud, onCount, onEnd }) {
         for (let s = 0; s < steps && b.on; s++) {
           b.g.position.x += (b.vx * dt) / steps; b.g.position.z += (b.vz * dt) / steps; const { x, z } = b.g.position;
           if (b.life <= 0 || x < A.x0 || x > A.x1 || z < A.z0 || z > A.z1 || solidAt(x, z, 0)) { b.on = false; puff(x, z, b.team); break; }
-          const o = live && S.fighters.find((q) => q.team !== b.team && q.out <= 0 && Math.hypot(q.av.pos.x - x, q.av.pos.z - z) < 0.46);
+          const o = live && S.fighters.find((q) => q.team !== b.team && q.out <= 0 && q.av.lift < 0.62 && Math.hypot(q.av.pos.x - x, q.av.pos.z - z) < 0.46);
           if (o) { b.on = false; o.out = OUT; S.score[b.team]++; puff(x, z, b.team, true); play.tag(b.team === 0); onHud(S, `${b.by.name} tagged ${o.name === 'You' ? 'you' : o.name}`); }
         }
         if (!b.on) b.g.visible = false;

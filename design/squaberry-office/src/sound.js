@@ -16,6 +16,8 @@ export const play = {
   knock() { for (const at of [0, 0.17, 0.34]) { tone(190, 90, 0.09, 'triangle', 0.35, at); } },
   door() { tone(240, 420, 0.22, 'sine', 0.05); },
   pop() { tone(520, 760, 0.09, 'sine', 0.08); },
+  berry(n) { const f = 520 * 2 ** ((n % 8) / 12); tone(f, f * 1.5, 0.12, 'triangle', 0.14); tone(f * 1.5, f * 2, 0.16, 'triangle', 0.1, 0.08); },
+  jump() { tone(260, 520, 0.13, 'sine', 0.06); },
   tick() { tone(660, 990, 0.12, 'sine', 0.08); },
   laser(mine) { tone(mine ? 1250 : 820, mine ? 260 : 190, 0.13, 'sawtooth', mine ? 0.05 : 0.025); },
   tag(good) { good ? (tone(520, 780, 0.1, 'square', 0.05), tone(780, 1170, 0.14, 'square', 0.05, 0.09)) : tone(300, 110, 0.28, 'square', 0.05); },

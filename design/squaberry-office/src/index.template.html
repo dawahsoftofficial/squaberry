@@ -16,7 +16,9 @@
 <header class="bar">
   <div class="brand"><span class="mark">{{MARK}}</span><b>Squaberry Office</b><span class="beta">Beta</span></div>
   <p class="where" id="where"></p>
+  <p class="berries" id="berries" hidden><i></i><span></span></p>
   <nav class="tools" aria-label="Office tools">
+    <button type="button" data-act="view" aria-pressed="false">{{i:eye}}<span id="view-label">First person</span></button>
     <button type="button" data-act="look">{{i:user-round}}<span>Avatar</span></button>
     <button type="button" data-act="list" aria-pressed="false">{{i:list}}<span id="list-label">List view</span></button>
     <button type="button" data-act="sound" aria-pressed="true" aria-label="Sound"><i class="on">{{i:volume-2}}</i><i class="off">{{i:volume-x}}</i></button>
@@ -61,6 +63,8 @@
 </main>
 
 <div id="joy" aria-hidden="true"><i></i></div>
+<p id="aim" aria-hidden="true"></p>
+<button id="jump" type="button">{{i:chevrons-up}}<span>Jump</span></button>
 <button id="fire" type="button" hidden>{{i:crosshair}}<span>Fire</span></button>
 <p id="keys" aria-hidden="true"></p>
 <p id="demo">Beta demo: made-up tasks, pretend colleagues</p>

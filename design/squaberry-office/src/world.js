@@ -96,7 +96,7 @@ export function buildWorld(scene, people, todosOf) {
     const dz = back + 3;
     l.push(box(2.3, 0.1, 0.95, C.wood, cx, 0.72, dz, 0.05), box(0.12, 0.72, 0.8, C.woodDark, cx - 1, 0, dz, 0.03), box(0.12, 0.72, 0.8, C.woodDark, cx + 1, 0, dz, 0.03));
     l.push(box(0.82, 0.5, 0.06, C.dark, cx + 0.42, 0.92, dz + 0.12, 0.04), box(0.1, 0.2, 0.08, C.dark, cx + 0.42, 0.8, dz + 0.14, 0.02), box(0.36, 0.03, 0.2, C.dark, cx + 0.42, 0.82, dz + 0.12, 0.01));
-    lights.push(box(0.74, 0.42, 0.02, mix(a, '#ffffff', 0.45), cx + 0.42, 0.96, dz + 0.085, 0.01));
+    
     l.push(box(0.5, 0.03, 0.18, C.cap, cx + 0.42, 0.82, dz - 0.22, 0.01), cyl(0.07, 0.06, 0.15, a, cx - 0.3, 0.82, dz - 0.1, 14), box(0.34, 0.05, 0.44, C.cream, cx - 0.72, 0.82, dz + 0.05, 0.02));
     l.push(cyl(0.12, 0.14, 0.04, C.metal, cx - 0.95, 0.82, dz + 0.3), cyl(0.02, 0.02, 0.4, C.metal, cx - 0.95, 0.84, dz + 0.3, 8)); lights.push(cyl(0.08, 0.17, 0.18, C.glow, cx - 0.95, 1.2, dz + 0.3));
     nav.add(cx - 1.15, dz - 0.48, cx + 1.15, dz + 0.48);
@@ -123,7 +123,7 @@ export function buildWorld(scene, people, todosOf) {
       list.slice(0, 4).forEach((t, i) => { const y = 190 + i * 104; c.lineWidth = 7; c.strokeStyle = '#7c55f7'; rr(c, 44, y - 27, 54, 54, 14); if (t.done) { c.fillStyle = '#7c55f7'; c.fill(); } c.stroke(); if (t.done) { c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(57, y + 1); c.lineTo(68, y + 12); c.lineTo(86, y - 11); c.stroke(); } c.fillStyle = t.done ? '#8a8794' : '#1c1c1c'; c.fillText(t.text, 124, y + 2, W - 160); });
     });
     const b = plane(3.35, 1.8, tex); b.position.set(cx, 1.28, back + 0.13);
-    l.push(box(3.5, 1.94, 0.05, C.dark, cx, 0.31, back + 0.09, 0.05)); scene.add(b); boards[person.id] = tex;
+    l.push(box(3.5, 1.94, 0.05, C.dark, cx, 0.31, back + 0.09, 0.05)); scene.add(b); boards[person.id] = tex; const mon = plane(0.76, 0.42, tex); mon.position.set(cx + 0.42, 1.17, dz + 0.085); mon.rotation.y = Math.PI; scene.add(mon);
     rooms[person.id] = { id: person.id, person, x0, x1, z0: back, z1: front, seat: { x: cx, z: back + 2.02, rot: 0, stand: { x: cx - 1.55, z: back + 1.8 } }, visit: { x: cx + 0.1, z: dz + 2.05, rot: Math.PI }, desk: { x: cx, z: dz } };
   }
 
@@ -174,6 +174,16 @@ export function buildWorld(scene, people, todosOf) {
   const lintel = new THREE.Group(); lintel.position.set(-2.5, 0, 8.5); lintel.add(mesh([box(2.5, 0.2, 0.3, C.cap, 0, WALL_H - 0.2, 0, 0.04)])); scene.add(lintel); walls.push({ group: lintel, box: { x0: -3.7, x1: -1.3, z0: 8.4, z1: 8.6 }, cur: 1 });
 
   scene.add(mesh(inside)); scene.add(mesh(lights, glowing, false));
+
+  // Ceiling, only there in first person
+  const ceiling = new THREE.Group(), lamps = []; for (const [x, z] of [[-10.5, -5.2], [-3.5, -5.2], [3.5, -5.2], [10.5, -5.2], [-10.5, 5], [-2.5, 5], [5.6, 5], [11, 5], [-9, -0.25], [-2.5, -0.25], [4, -0.25], [10, -0.25]]) lamps.push(box(1.7, 0.05, 0.8, '#fff3df', x, WALL_H - 0.08, z, 0.02));
+  ceiling.add(mesh([box(27.9, 0.06, 16.9, '#efe8f7', 0, WALL_H - 0.04, 0, 0.01)], new THREE.MeshBasicMaterial({ color: '#b9acd2' }), false), mesh(lamps, glowing, false)); ceiling.visible = false; scene.add(ceiling);
+
+  // Berries to collect: soft squares in the logo's colours. The high ones need a jump.
+  const berries = [[-12.6, -0.3], [5, 0.7], [9.3, -1.2, 1], [-3.9, 7.5], [12.6, 4.8], [3, 7.6, 1], [-2.5, 16.6], [-11, 11.6], [-15, 15.5, 1], [-19, 12], [5.8, 12.9, 1], [11.5, 15.6], [17, 17.6], [22, 17, 1], [31, 15.6], [37, 13.6], [42.5, 9.2, 1]].concat(people.map((p) => { const r = rooms[p.id]; return [r.x0 + 5.6, r.z0 + 5.4]; })).map(([x, z, high], i) => {
+    const col = ['#c9c0ff', '#b3a8ff', '#9c8cff', '#ff9ed2', '#ffb38a'][i % 5], leaf = paint(new THREE.SphereGeometry(0.1, 10, 8), '#e8e3ff'); leaf.scale(0.7, 1.1, 0.5); leaf.rotateZ(-0.7);
+    const m = mesh([box(0.34, 0.34, 0.34, col, 0, -0.17, 0, 0.1), place(leaf, 0.11, 0.25, 0)]); m.position.set(x, high ? (x > -14 && x < 14 && z < 8.5 ? 1.9 : 2.15) : 0.75, z); scene.add(m); return { m, x, z, y: m.position.y, got: false };
+  });
 
   // ---- Grounds ----
   const ground = new THREE.Mesh(new THREE.CircleGeometry(120, 48), new THREE.MeshStandardMaterial({ color: C.grass, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.set(10, -0.02, 0); ground.receiveShadow = true; scene.add(ground);
@@ -229,7 +239,7 @@ export function buildWorld(scene, people, todosOf) {
   nav.bake();
 
   const w = {
-    nav, walls, doors, boards, rooms, covers, slide, roof, people, playPad: { x: 23, z: 8.6 }, gamesDoor: { x: 13, z: -0.25 }, coffee: { x: -5.4, z: 4.2 }, start: { x: -2.5, z: 13.2 },
+    nav, berries, walls, doors, boards, rooms, covers, slide, roof, people, playPad: { x: 23, z: 8.6 }, gamesDoor: { x: 13, z: -0.25 }, coffee: { x: -5.4, z: 4.2 }, start: { x: -2.5, z: 13.2 },
     spaceAt(x, z) {
       if (x > A.x0 && x < A.x1 && z > A.z0 && z < A.z1) return 'arena';
       if (x < -14 || x > 14 || z < -8.5 || z > 8.5) return 'outside';
@@ -239,13 +249,13 @@ export function buildWorld(scene, people, todosOf) {
       return 'hall';
     },
     /** cam: camera position; p: the person being followed; near: anyone close to the front doors */
-    update(dt, cam, p, near, still, inGame) {
+    update(dt, cam, p, near, still, inGame, fp) {
       const k = still ? 1 : 1 - Math.exp(-dt * 9), dx = cam.x - p.x, dz = cam.z - p.z, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
       const inb = p.x > -14.1 && p.x < 14.1 && p.z > -8.6 && p.z < 8.6;
       const crosses = (b, reach) => { for (const s of [-2.4, -1.2, 0, 1.2, 2.4]) { const ox = p.x - uz * s, oz = p.z + ux * s; for (let t = 0.1; t < reach; t += 0.18) { const x = ox + ux * t, z = oz + uz * t; if (x > b.x0 - 0.1 && x < b.x1 + 0.1 && z > b.z0 - 0.1 && z < b.z1 + 0.1) return true; } } return false; };
-      const hideRoof = inb || (!inGame && crosses(BUILDING, 7));
+      const hideRoof = !fp && (inb || (!inGame && crosses(BUILDING, 7))); ceiling.visible = !!fp && inb;
       for (const w0 of walls) { const want = hideRoof && crosses(w0.box, 4.6) ? 0.14 : 1; w0.cur += (want - w0.cur) * k; w0.group.scale.y = w0.cur; }
-      roofA += ((hideRoof ? 0 : 1) - roofA) * k; roof.visible = roofA > 0.02; roofMat.opacity = st.material.opacity = roofA; roofMat.depthWrite = roofA > 0.5; roofMesh.castShadow = roofA > 0.5; w.roofOn = roofA > 0.5;
+      roofA += ((hideRoof ? 0 : 1) - roofA) * k; roof.visible = roofA > 0.02; roofMat.opacity = st.material.opacity = roofA; roofMat.depthWrite = roofA > 0.5; roofMesh.castShadow = roofA > 0.5 && !ceiling.visible; w.roofOn = roofA > 0.5;
       const op = near ? 1.05 : 0; for (const m of slide) { const tx = -2.5 + m.userData.s * (0.6 + op); m.position.x += (tx - m.position.x) * k; m.scale.y = lintel.scale.y; m.position.y = 1.07 * lintel.scale.y; }
       for (const d of Object.values(doors)) {
         const o0 = d.open; d.open += Math.sign((d.want ? 1 : 0) - d.open) * Math.min(Math.abs((d.want ? 1 : 0) - d.open), still ? 1 : dt * 3.2);

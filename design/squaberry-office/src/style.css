@@ -31,16 +31,17 @@ kbd{display:none;min-width:24px;padding:3px 7px;border-radius:7px;background:rgb
 
 .bar{position:fixed;z-index:30;top:var(--edge);left:var(--edge);right:var(--edge);display:flex;align-items:center;gap:14px;pointer-events:none}
 .bar>*{pointer-events:auto}
-.brand,.where,.tools{height:52px;border:1px solid var(--border);border-radius:16px;background:rgba(34,34,34,.92)}
+.brand,.where,.berries,.tools{height:52px;border:1px solid var(--border);border-radius:16px;background:rgba(34,34,34,.92)}
 .brand{display:flex;align-items:center;gap:10px;padding:0 14px 0 12px}.brand b{font-size:20px;white-space:nowrap}
 .mark svg{width:27px;height:32px}
 .beta{padding:3px 9px;border-radius:999px;background:var(--grad);font-size:12px;font-weight:700}
 .where{display:flex;align-items:center;padding:0 16px;color:var(--fg-2);font-weight:600;white-space:nowrap}.where:empty,.is-intro .where,.is-list .where,.is-game .where{display:none}
+.berries{display:flex;align-items:center;gap:9px;padding:0 16px;font-weight:700;white-space:nowrap}.berries i{width:17px;height:17px;border-radius:6px;background:linear-gradient(135deg,#c9c0ff,#7c55f7);transform:rotate(-8deg)}.is-intro .berries,.is-list .berries,.is-game .berries{display:none}
 .tools{display:flex;gap:2px;margin-left:auto;padding:3px}
 .tools button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 13px;border:0;border-radius:12px;background:none;font-weight:600;font-size:15px}
 .tools button:hover{background:rgba(255,255,255,.09)}
 .tools .off,.tools [data-act=sound][aria-pressed=false] .on{display:none}.tools [data-act=sound][aria-pressed=false] .off{display:block}
-.is-intro .tools [data-act=look],.is-game .tools [data-act=look],.is-game .tools [data-act=list],.is-nogl .tools [data-act=sound]{display:none}
+.is-intro .tools :is([data-act=look],[data-act=view]),.is-list .tools [data-act=view],.is-nogl .tools [data-act=view],.is-game .tools [data-act=look],.is-game .tools [data-act=list],.is-nogl .tools [data-act=sound]{display:none}
 
 #intro{position:fixed;z-index:20;top:50%;right:clamp(18px,6vw,96px);width:390px;max-height:calc(100dvh - 110px);padding:28px;display:flex;flex-direction:column;gap:18px;transform:translateY(-46%)}
 #intro .scroll{display:grid;gap:18px;min-height:0;margin:-5px;padding:5px;overflow:auto}#intro .btn{flex:none}
@@ -91,6 +92,9 @@ input::placeholder{color:#9b9b96}
 #joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:18px;background:rgba(255,255,255,.88)}
 .is-touch:not(.is-intro):not(.is-list) #joy{display:block}
 #fire{position:fixed;z-index:21;right:26px;bottom:calc(66px + var(--safe-b));display:grid;place-items:center;align-content:center;gap:4px;width:104px;height:104px;border:0;border-radius:34px;background:var(--grad);color:#fff;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none}
+#jump{position:fixed;z-index:21;right:26px;bottom:calc(136px + var(--safe-b));display:none;place-items:center;align-content:center;width:72px;height:72px;border:2px solid rgba(255,255,255,.28);border-radius:24px;background:rgba(28,28,28,.7);font-size:13px;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none}
+.is-touch:not(.is-intro):not(.is-list):not(.has-sheet) #jump{display:grid}.is-touch.is-game #jump{bottom:calc(192px + var(--safe-b))}
+#aim{position:fixed;z-index:12;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2px solid rgba(255,255,255,.9);border-radius:9px;pointer-events:none;display:none}#aim::after{content:'';position:absolute;inset:9px;border-radius:2px;background:#fff}.is-fp:not(.is-intro):not(.is-list) #aim{display:block;opacity:.45}.is-fp.is-game #aim{opacity:1}
 #fire svg{width:30px;height:30px}
 
 #hud{position:fixed;z-index:25;inset:0;pointer-events:none}#hud button,#hud .card{pointer-events:auto}
@@ -123,7 +127,8 @@ input::placeholder{color:#9b9b96}
 
 @media (max-width:760px){
   :root{--edge:12px}
-  .bar{gap:8px;flex-wrap:wrap}.brand{height:48px;padding:0 11px 0 9px;gap:8px}.brand b{font-size:17px}.beta{display:none}.tools{height:48px;padding:1px}.tools button{padding:0 10px}.tools button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .bar{gap:8px;flex-wrap:wrap}.brand{height:48px;padding:0 11px 0 9px;gap:8px}.brand b{font-size:17px}.beta{display:none}.tools{height:48px;padding:1px}.tools button{padding:0 8px}.tools button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .berries{order:4;height:34px;border-radius:11px;padding:0 12px;font-size:14px}
   .where{order:3;height:34px;border-radius:11px;padding:0 12px;font-size:14px}
   #intro{top:auto;left:12px;right:12px;bottom:calc(12px + var(--safe-b));width:auto;max-height:62dvh;padding:18px;gap:12px;transform:none}#intro h2{font-size:28px}#intro .scroll{gap:12px}
   label,legend{margin-bottom:6px}
@@ -134,13 +139,14 @@ input::placeholder{color:#9b9b96}
   .panel-head{padding:14px 18px 10px}#panel-body{padding:0 18px 18px;gap:12px}
   .chat .log{max-height:150px}
   .has-sheet #joy,.has-sheet #demo,.has-sheet #prompt{display:none!important}
-  #prompt{bottom:calc(200px + var(--safe-b));width:calc(100vw - 24px);max-width:460px;justify-content:space-between;gap:12px;padding:11px 11px 11px 16px;flex-wrap:wrap}#prompt b{font-size:18px}#prompt>div:first-child{flex:1 1 150px}
+  #prompt{bottom:calc(216px + var(--safe-b));width:calc(100vw - 24px);max-width:460px;justify-content:space-between;gap:12px;padding:11px 11px 11px 16px;flex-wrap:wrap}#prompt b{font-size:18px}#prompt>div:first-child{flex:1 1 150px}
   #toasts{top:112px}.is-game #demo{max-width:calc(100vw - 170px)}
   .score{top:72px}.team{padding:5px 9px;gap:7px}.team small{font-size:12px;max-width:82px;white-space:normal;line-height:1.1}.team b{font-size:26px}.clock{min-width:42px;font-size:17px}
   #quit{top:auto;bottom:calc(12px + var(--safe-b));right:12px}#feed{top:136px}
   #fire{bottom:calc(74px + var(--safe-b));right:22px}
   #cards,#games-cards{grid-template-columns:1fr}#games{padding:18px}.games-head h2{font-size:28px}.game{padding:16px;gap:9px}.game::before{height:34px}
 }
+@media (max-width:480px){body:not(.is-intro) .brand b{display:none}}
 @media (max-width:350px){.brand b{display:none}}
 @media (max-height:520px) and (min-width:761px){#intro{max-height:calc(100dvh - 90px);transform:translateY(-40%)}#panel{max-height:calc(100dvh - 100px)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

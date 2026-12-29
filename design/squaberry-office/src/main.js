@@ -62,7 +62,7 @@ function doorView(n) {
     default: return { key: 'idle', title: name, text: 'The door is closed.', acts: [['Knock', () => knock(n)]] };
   }
 }
-function enterRoom(n) { if (S.list || !W) return moveMe(n.p.id); const v = W.rooms[n.p.id].visit; walkTo(v.x, v.z, () => { me.rot = v.rot; }); }
+function enterRoom(n) { if (S.list || !W) return moveMe(n.p.id); const v = W.rooms[n.p.id].visit; walkTo(v.x, v.z, () => { me.rot = v.rot; cam.turn = v.rot + Math.PI; }); }
 
 // ---------- Someone knocks on your door ----------
 function tickVisits(sec) {
@@ -152,9 +152,10 @@ $('panel-toggle').onclick = () => { setPanel($('panel').classList.contains('is-s
 
 // ---------- Prompt card ----------
 let promptKey = '', promptActs = [];
+const looseMouse = () => { if (document.pointerLockElement) document.exitPointerLock(); };
 function showPrompt(v) {
   const key = v ? v.title + v.key : ''; if (key === promptKey) return; promptKey = key; const p = $('prompt'); p.hidden = !v; promptActs = v?.acts || []; if (!v) return; const had = p.contains(document.activeElement);
-  p.replaceChildren(el('div', {}, el('b', {}, v.title), v.text ? el('p', {}, v.text) : null), ...(v.acts.length ? [el('div', { class: 'acts' }, ...v.acts.map(([label, fn], i) => el('button', { type: 'button', class: 'btn' + (i ? ' ghost' : ''), onclick: fn }, i ? null : el('kbd', {}, 'E'), label)))] : []));
+  p.replaceChildren(el('div', {}, el('b', {}, v.title), v.text ? el('p', {}, v.text) : null), ...(v.acts.length ? [el('div', { class: 'acts' }, ...v.acts.map(([label, fn], i) => el('button', { type: 'button', class: 'btn' + (i ? ' ghost' : ''), onclick: fn }, i < 2 ? el('kbd', {}, i ? 'Q' : 'E') : null, label)))] : []));
   if (had) p.querySelector('button')?.focus();
 }
 const near = (a, r) => Math.hypot(a.x - me.av.pos.x, a.z - me.av.pos.z) < r;
@@ -171,12 +172,12 @@ function currentPrompt() {
   if (S.here === 'outside' && near(W.playPad, 1.9)) return { key: 'p', title: 'Laser Yard', text: 'Games start here.', acts: [['Pick a game', openGames]] };
   return null;
 }
-function sit(seat) { S.sitting = seat; me.path = null; me.av.pos.set(seat.x, 0.05, seat.z); me.av.sitting = true; me.rot = seat.rot; if (!narrow()) setPanel(true); }
+function sit(seat) { S.sitting = seat; me.path = null; me.av.pos.set(seat.x, 0.05, seat.z); me.av.sitting = true; me.rot = seat.rot; cam.yaw = S.fp ? seat.rot + Math.PI : cam.yaw; cam.look = -0.12; if (!narrow()) setPanel(true); }
 function stand() { if (!S.sitting) return; me.av.pos.set(S.sitting.stand.x, 0.05, S.sitting.stand.z); me.av.sitting = false; S.sitting = null; }
 
 // ---------- Games door ----------
 let joining = null;
-function openGames() { joining = null; keys.clear(); renderGames(); if (!$('games').open) $('games').showModal(); }
+function openGames() { joining = null; keys.clear(); looseMouse(); renderGames(); if (!$('games').open) $('games').showModal(); }
 function renderGames() {
   $('games-cards').replaceChildren(...GAMES.map((g) => {
     const who = g.joined.map((i) => S.others[i].p), mine = joining === g.id, count = who.length + (mine ? 1 : 0);
@@ -196,14 +197,14 @@ let game = null, saved = null;
 function startGame(team) {
   stand(); document.activeElement?.blur(); saved ??= { me: me.av.pos.clone(), others: S.others.map((n) => ({ pos: n.av.pos.clone(), rot: n.av.root.rotation.y, sit: n.av.sitting })), from: S.here }; S.team = team; S.mode = 'game'; body.classList.add('is-game'); me.path = null; keys.clear(); aim = null;
   const watch = S.others.find((n) => !team.includes(n)); if (watch) { watch.av.sitting = false; watch.av.pos.set(ARENA.cx, 0, ARENA.z1 + 0.9); watch.av.root.rotation.y = Math.PI; watch.av.wantArm = 1; }
-  $('hud').hidden = false; $('result').hidden = true; $('fire').hidden = !body.classList.contains('is-touch'); $('feed').textContent = ''; $('t0').textContent = `You and ${team[0].p.first}`; $('t1').textContent = `${team[1].p.first} and ${team[2].p.first}`; setKeys(); buildPanel(); showPrompt(null); snapCam = true; game.start(me.av, team); say(body.classList.contains('is-touch') ? 'Stay on your side. Hold Fire.' : 'Stay on your side. Space or click to fire.');
+  $('hud').hidden = false; $('result').hidden = true; $('fire').hidden = !body.classList.contains('is-touch'); $('feed').textContent = ''; $('t0').textContent = `You and ${team[0].p.first}`; $('t1').textContent = `${team[1].p.first} and ${team[2].p.first}`; setKeys(); buildPanel(); showPrompt(null); snapCam = true; game.start(me.av, team); say(body.classList.contains('is-touch') ? 'Stay on your side. Hold Fire.' : 'Stay on your side. Click or F to fire, Space to jump.');
 }
 function stopGame() {
   game.stop(); S.mode = 'office'; body.classList.remove('is-game'); $('hud').hidden = true; $('fire').hidden = true; S.others.forEach((n, i) => { const o = saved.others[i]; n.av.pos.copy(o.pos); n.av.root.rotation.y = n.rot = o.rot; n.av.sitting = o.sit; n.av.wantArm = 0; });
   me.av.pos.copy(saved.me); saved = null; snapCam = true; setKeys(); buildPanel(); emit();
 }
 const hud = { onHud(g, line) { $('s0').textContent = g.score[0]; $('s1').textContent = g.score[1]; $('clock').textContent = Math.ceil(g.left); if (line) $('feed').textContent = line; }, onCount(n) { $('count').textContent = n > 0 ? n : n === 0 ? 'Go!' : ''; if (n <= 0) after(700, () => { $('count').textContent = ''; }); },
-  onEnd(g) { const [a, b] = g.score; $('result-title').textContent = a > b ? 'You win!' : a < b ? 'They win' : 'A draw'; $('result-text').textContent = `${a} to ${b}. ${a > b ? 'Nice shooting.' : 'One more go?'}`; $('result').hidden = false; $('again').focus(); } };
+  onEnd(g) { const [a, b] = g.score; $('result-title').textContent = a > b ? 'You win!' : a < b ? 'They win' : 'A draw'; $('result-text').textContent = `${a} to ${b}. ${a > b ? 'Nice shooting.' : 'One more go?'}`; looseMouse(); $('result').hidden = false; $('again').focus(); } };
 $('quit').onclick = $('leave').onclick = stopGame; $('again').onclick = () => startGame(S.team);
 
 // ---------- List view: the same office without 3D ----------
@@ -224,7 +225,7 @@ function buildList() {
 }
 subs.add(() => S.list && cards.forEach((f) => f()));
 function setList(on) {
-  if (S.mode === 'game') return; S.list = on; body.classList.toggle('is-list', on); $('list').hidden = !on; for (const b of document.querySelectorAll('.tools [data-act=list]')) b.setAttribute('aria-pressed', on); $('list-label').textContent = on ? '3D view' : 'List view'; $('stage').style.visibility = on ? 'hidden' : '';
+  if (S.mode === 'game') return; looseMouse(); S.list = on; body.classList.toggle('is-list', on); $('list').hidden = !on; for (const b of document.querySelectorAll('.tools [data-act=list]')) b.setAttribute('aria-pressed', on); $('list-label').textContent = on ? '3D view' : 'List view'; $('stage').style.visibility = on ? 'hidden' : '';
   if (on) { buildList(); showPrompt(null); $('list').scrollTop = 0; } else { snapCam = true; for (const n of S.others) if (n.av) n.av.root.rotation.y = n.rot; } buildPanel();
 }
 
@@ -250,22 +251,26 @@ function begin() {
   if (!W || asList) setList(true); else { buildPanel(); if (!again) say(narrow() ? 'Tap the ground to walk there' : 'Walk up the path to the front door'); } asList = false;
 }
 $('intro').onsubmit = (e) => { e.preventDefault(); begin(); };
-function openIntro() { if (S.mode !== 'office') return; if (S.list) setList(false); stand(); S.mode = 'intro'; body.classList.add('is-intro'); $('intro').hidden = false; $('enter').textContent = 'Save and carry on'; showPrompt(null); $('panel').hidden = true; sheet(); if (me) me.path = null; $('name').focus(); }
+function openIntro() { if (S.mode !== 'office') return; if (S.list) setList(false); looseMouse(); stand(); S.mode = 'intro'; body.classList.add('is-intro'); $('intro').hidden = false; $('enter').textContent = 'Save and carry on'; showPrompt(null); $('panel').hidden = true; sheet(); if (me) me.path = null; $('name').focus(); }
 for (const b of document.querySelectorAll('[data-act]')) b.addEventListener('click', () => {
-  const a = b.dataset.act; if (a === 'sound') { sound.on = !sound.on; b.setAttribute('aria-pressed', sound.on); play.tick(); } if (a === 'look') openIntro();
+  const a = b.dataset.act; if (a === 'sound') { sound.on = !sound.on; b.setAttribute('aria-pressed', sound.on); play.tick(); } if (a === 'look') openIntro(); if (a === 'view') setView(!S.fp);
   if (a === 'list') { if (S.mode === 'intro') { asList = true; if (!$('name').value.trim()) $('name').value = person(pick.room).first; begin(); } else if (W) setList(!S.list); }
 });
-const setKeys = () => { $('keys').textContent = S.mode === 'game' ? 'WASD to move, Space or click to fire' : 'WASD or click to walk, drag to look, scroll to zoom'; };
+const setKeys = () => { $('keys').textContent = S.fp ? (S.mode === 'game' ? 'Click to aim and fire, Shift to run, Space to jump' : 'Click to look around, Esc for the mouse, V for top view') : S.mode === 'game' ? 'WASD to move, click or F to fire, Shift to run, Space to jump' : 'WASD to walk, Shift to run, Space to jump, V for first person'; };
 
 // ---------- 3D ----------
-let W = null, me = null, scene, camera, renderer, snapCam = true, aim = null; const keys = new Set(), cam = { yaw: 0, tilt: 0, zoom: 1, pitch: 0.2, dist: 7, x: 0, y: 1.4, z: 0, sx: 0, sy: 0 }, stick = { x: 0, y: 0, fire: false };
+let W = null, me = null, scene, camera, renderer, snapCam = true, aim = null; const keys = new Set(), cam = { yaw: 0, tilt: 0, zoom: 1, pitch: 0.2, look: 0, dist: 7, x: 0, y: 1.4, z: 0, sx: 0, sy: 0 }, stick = { x: 0, y: 0, fire: false };
 function makeTag(name, color, mine) { const b = el('b', { style: `--c:${color}` }, name), bub = el('span'), node = el('div', { class: 'tag' + (mine ? ' is-me' : '') }, bub, b); $('labels').append(node); return { node, name: b, bub }; }
 function walkTo(x, z, cb) { if (S.sitting) stand(); const p = W.nav.path(me.av.pos.x, me.av.pos.z, x, z); if (!p) return; me.path = p; me.done = cb; me.stuck = 0; marker.position.set(p.at(-1).x, 0.07, p.at(-1).z); marker.visible = true; }
 let marker;
+/** Top view or first person. */
+function setView(fp) { S.fp = fp; body.classList.toggle('is-fp', fp); document.querySelector('[data-act=view]').setAttribute('aria-pressed', fp); $('view-label').textContent = fp ? 'Top view' : 'First person'; if (fp) { cam.yaw = S.mode === 'game' ? -Math.PI / 2 : me.av.root.rotation.y + Math.PI; cam.look = 0; } else { looseMouse(); cam.yaw = 0; } snapCam = true; setKeys(); }
+const doJump = () => { if (S.mode === 'intro' || S.list || $('games').open) return; if (S.sitting) stand(); if (me.av.jump()) play.jump(); };
 
 function init3d() {
   const canvas = $('view'); renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
-  scene = new THREE.Scene(); const HZ = '#6d5a94'; scene.fog = new THREE.Fog(HZ, 38, 95); camera = new THREE.PerspectiveCamera(42, 1, 0.3, 260);
+  scene = new THREE.Scene(); const HZ = '#6d5a94'; scene.fog = new THREE.Fog(HZ, 38, 95); camera = new THREE.PerspectiveCamera(42, 1, 0.3, 260); scene.add(camera);
+  const gun = new THREE.Group(), gm = (g, c, x, y, z) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 })); m.position.set(x, y, z); gun.add(m); return m; }; gm(new THREE.BoxGeometry(0.07, 0.09, 0.34), '#fffffd', 0, 0, 0); gm(new THREE.BoxGeometry(0.03, 0.03, 0.2), '#8fb0ff', 0, 0.055, -0.06); gm(new THREE.SphereGeometry(0.06, 12, 10), '#d9a577', 0, -0.07, 0.1); gun.position.set(0.24, -0.2, -0.55); gun.visible = false; camera.add(gun);
   const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); for (const [s, k] of [[0, '#1d1a33'], [0.28, '#3a2f6b'], [0.42, '#7a5aa8'], [0.485, '#e08aa6'], [0.5, '#f5a878'], [0.503, HZ], [1, HZ]]) gr.addColorStop(s, k); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 32), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, fog: false, toneMapped: false })); sky.position.x = 10; scene.add(sky);
   scene.add(new THREE.HemisphereLight('#e6dcff', '#6b5a7e', 1.9)); const sun = new THREE.DirectionalLight('#ffe3c8', 2.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 70 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3; scene.add(sun, sun.target);
@@ -278,41 +283,46 @@ function init3d() {
   // Pointer: drag to look, click or tap to walk, wheel or pinch to zoom
   const pts = new Map(), ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(); let drag = 0, pinch = 0;
   const ground = (e, h = 0) => { floor.constant = -h; ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera); return ray.ray.intersectPlane(floor, hit) ? { x: hit.x, z: hit.z } : null; };
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); drag = 0; document.activeElement?.blur(); if (S.mode === 'game' && e.pointerType === 'mouse') { aim = ground(e, 0.82); stick.mouse = true; } });
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); drag = 0; document.activeElement?.blur(); if (S.fp && e.pointerType === 'mouse' && S.mode !== 'intro') { if (document.pointerLockElement !== canvas) { drag = 99; Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); } else if (S.mode === 'game') stick.mouse = true; return; } if (S.mode === 'game' && e.pointerType === 'mouse') { aim = ground(e, 0.82); stick.mouse = true; } });
   canvas.addEventListener('pointermove', (e) => {
-    if (S.mode === 'game' && e.pointerType === 'mouse') { aim = ground(e, 0.82); return; } const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY;
-    if (pts.size === 2) { pts.set(e.pointerId, e); const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) cam.zoom = clamp((cam.zoom * pinch) / d, 0.55, 1.7); pinch = d; drag = 99; return; }
+    if (document.pointerLockElement === canvas) { turn(e.movementX * 0.0024, e.movementY * 0.0024); return; } if (S.mode === 'game' && e.pointerType === 'mouse' && !S.fp) { aim = ground(e, 0.82); return; } const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY;
+    if (S.fp && S.mode !== 'intro') { drag += Math.abs(dx) + Math.abs(dy); if (drag > 7) turn(dx * -0.006, dy * -0.006); pts.set(e.pointerId, e); return; } if (pts.size === 2) { pts.set(e.pointerId, e); const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) cam.zoom = clamp((cam.zoom * pinch) / d, 0.55, 1.7); pinch = d; drag = 99; return; }
     drag += Math.abs(dx) + Math.abs(dy); if (drag > 7 && S.mode === 'office') { cam.yaw -= dx * 0.006; cam.tilt = clamp(cam.tilt + dy * 0.004, -0.45, 0.4); } pts.set(e.pointerId, e);
   });
+  const turn = (x, y) => { cam.turn = null; cam.yaw -= x; cam.look = clamp(cam.look - y, -1.25, 1.25); };
   const up = (e) => { if (pts.has(e.pointerId) && drag <= 7 && S.mode === 'office' && e.type === 'pointerup') { const g = ground(e); if (g) walkTo(g.x, g.z); } pts.delete(e.pointerId); pinch = 0; stick.mouse = false; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.zoom = clamp(cam.zoom * (1 + e.deltaY * 0.0009), 0.55, 1.7); }, { passive: false }); canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (S.mode === 'game') stopGame(); if (S.mode === 'office') setList(true); }); canvas.addEventListener('webglcontextrestored', () => { lost = false; });
+  addEventListener('mouseup', () => { stick.mouse = false; });
   const size = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, quality)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; snapCam = true; }; addEventListener('resize', () => { size(); sheet(); }); let quality = 1.75, lost = false; size();
 
   // Joystick and fire button
-  const joy = $('joy'), nub = joy.firstElementChild; const mv = (e) => { const r = joy.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } stick.x = x; stick.y = -y; nub.style.transform = `translate(${x * 36}px,${y * 36}px)`; };
-  joy.addEventListener('pointerdown', (e) => { joy.setPointerCapture(e.pointerId); mv(e); }); joy.addEventListener('pointermove', (e) => { if (joy.hasPointerCapture(e.pointerId)) mv(e); }); const off = () => { stick.x = stick.y = 0; nub.style.transform = ''; }; joy.addEventListener('pointerup', off); joy.addEventListener('pointercancel', off);
+  const joy = $('joy'), nub = joy.firstElementChild; const mv = (e) => { const r = joy.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 46, y = (e.clientY - r.top - r.height / 2) / 46; const d = Math.hypot(x, y); stick.run = d > 1.22; if (d > 1) { x /= d; y /= d; } stick.x = x; stick.y = -y; nub.style.transform = `translate(${x * 36}px,${y * 36}px)`; };
+  joy.addEventListener('pointerdown', (e) => { joy.setPointerCapture(e.pointerId); mv(e); }); joy.addEventListener('pointermove', (e) => { if (joy.hasPointerCapture(e.pointerId)) mv(e); }); const off = () => { stick.x = stick.y = 0; stick.run = false; nub.style.transform = ''; }; joy.addEventListener('pointerup', off); joy.addEventListener('pointercancel', off);
+  $('jump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); }); $('jump').addEventListener('click', (e) => { if (!e.detail) doJump(); });
   const f = $('fire'); f.addEventListener('pointerdown', (e) => { f.setPointerCapture(e.pointerId); stick.fire = true; }); for (const t of ['pointerup', 'pointercancel']) f.addEventListener(t, () => { stick.fire = false; }); f.addEventListener('contextmenu', (e) => e.preventDefault());
 
   let last = performance.now(), slow = 0, frames = 0, spent = 0, promptT = 0; const v3 = new THREE.Vector3();
   function step(dt) {
     const p = me.av.pos; let ix = 0, iy = 0;
     if (S.mode !== 'intro' && !S.list && !$('games').open) { ix = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + stick.x; iy = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + stick.y; }
-    const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } const yaw = S.mode === 'game' ? gameYaw() : cam.yaw, sn = Math.sin(yaw), cs = Math.cos(yaw); let vx = ix * cs - iy * sn, vz = -ix * sn - iy * cs;
-    if (S.mode === 'game') game.update(dt, { x: vx, z: vz, fire: keys.has(' ') || stick.fire || stick.mouse, aim: stick.mouse ? aim : null });
+    const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; } const run = keys.has('shift') || stick.run, yaw = S.mode === 'game' && !S.fp ? gameYaw() : cam.yaw, sn = Math.sin(yaw), cs = Math.cos(yaw); let vx = ix * cs - iy * sn, vz = -ix * sn - iy * cs;
+    if (S.mode === 'game') game.update(dt, { x: vx, z: vz, run, fire: keys.has('f') || stick.fire || stick.mouse, aim: S.fp && !stick.fire ? { x: p.x - sn * 10, z: p.z - cs * 10 } : stick.mouse ? aim : null });
     else {
-      let speed = 4.3 * Math.min(1, m);
+      const top = run ? 7 : 4.3; let speed = top * Math.min(1, m);
       if (m > 0.12) { if (S.sitting) stand(); me.path = null; } else if (me.path) {
         const t = me.path[0], dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
-        if (d < 0.09) { me.path.shift(); vx = vz = speed = 0; if (!me.path.length) { me.path = null; me.done?.(); } } else { speed = Math.min(4.3, d / dt); vx = dx / d; vz = dz / d; }
+        if (d < 0.09) { me.path.shift(); vx = vz = speed = 0; if (!me.path.length) { me.path = null; me.done?.(); } } else { speed = Math.min(top, d / dt); vx = dx / d; vz = dz / d; }
       } else vx = vz = 0;
       if (!S.sitting && (vx || vz)) {
         const bx = p.x, bz = p.z; p.x += vx * speed * dt; p.z += vz * speed * dt; W.nav.resolve(p); me.rot = Math.atan2(vx, vz);
         const moved = Math.hypot(p.x - bx, p.z - bz) / dt; me.speed = moved; if (me.path && moved < 0.7 && (me.stuck += dt) > 0.35) me.path = null;
       } else me.speed = 0;
+      if (S.fp && !S.sitting) { if (m > 0.12 || drag > 7) cam.turn = null; const to = me.path && me.speed > 0.3 ? me.rot + Math.PI : cam.turn; if (to != null) { let t = (to - cam.yaw) % (Math.PI * 2); if (t > Math.PI) t -= Math.PI * 2; if (t < -Math.PI) t += Math.PI * 2; cam.yaw += t * (1 - Math.exp(-dt * 6)); if (!me.path && Math.abs(t) < 0.01) cam.turn = null; } if (!me.path) me.rot = cam.yaw + Math.PI; } else cam.turn = null;
       if (!me.path) marker.visible = false; me.av.face(me.rot, dt); me.av.update(dt, me.speed, still());
       if (S.mode === 'office' && !S.list) { const sp = W.spaceAt(p.x, p.z); if (sp !== S.here) arrived(sp, S.here); }
     }
+    if (S.mode === 'office' && !S.list) for (const b of W.berries) if (!b.got && Math.hypot(b.x - p.x, b.z - p.z) < 0.75 && Math.abs(b.y - me.av.lift - 0.8) < 0.95) collect(b);
     for (const n of S.others) {
       if (S.mode === 'game') { if (!S.team.includes(n)) n.av.update(dt, 0, still()); continue; } let sp = 0;
       if (n.path) { const t = n.path[0], q = n.av.pos, dx = t.x - q.x, dz = t.z - q.z, d = Math.hypot(dx, dz), s = 3.4 * dt; if (d <= s) { q.x = t.x; q.z = t.z; n.path.shift(); if (!n.path.length) n.cb?.(); } else { const waits = Object.values(W.doors).some((k) => k.open < 0.55 && Math.hypot(k.x - q.x, k.z - q.z) < 0.75 && k.want); if (!waits) { q.x += (dx / d) * s; q.z += (dz / d) * s; sp = 3.4; } n.rot = Math.atan2(dx, dz); } }
@@ -324,6 +334,10 @@ function init3d() {
       d.lamp.material.color.set(!n || n.door === 'open' || d.permitted ? '#9fe6b8' : n.door === 'busy' || n.door === 'wait' ? '#ffb38a' : n.space === id ? '#b3a8ff' : '#77738a');
     }
   }
+  function collect(b) {
+    b.got = true; const n = W.berries.filter((x) => x.got).length, all = W.berries.length; play.berry(n); $('berries').hidden = false; $('berries').lastChild.textContent = `${n} of ${all}`;
+    if (n === 1) say('A berry! Find them all'); if (n === all) { me.av.crown.visible = true; say('All the berries! Here is your crown'); }
+  }
   const gameYaw = () => (innerWidth < innerHeight ? -Math.PI / 2 : 0);
   function frame() {
     requestAnimationFrame(frame); const now = performance.now(), real = (now - last) / 1000; last = now; if (document.hidden || lost) return; const dt = Math.min(real, 0.1); for (let r = dt; r > 1e-5; r -= 1 / 30) step(Math.min(r, 1 / 30)); if (S.list) return;
@@ -331,12 +345,16 @@ function init3d() {
     const want = intro ? { pitch: 0.13, dist: tall ? 13 : 9.6, y: tall ? 1.5 : 1.75, x: p.x, z: p.z } : inG ? { pitch: 0.95, dist: tall ? 22 : 23, y: 0.4, x: tall ? p.x + 5 : ARENA.cx + (p.x - ARENA.cx) * 0.12, z: tall ? p.z * 0.75 : p.z * 0.2 } : { pitch: (inB ? 0.92 : 0.62) + cam.tilt, dist: (S.sitting ? (S.here === 'meeting' ? 12.5 : 10.5) : inB ? 13.4 : 15.5) * cam.zoom * (tall ? 1.35 : 1), y: 1, x: S.sitting && S.here === 'meeting' ? 8.4 : p.x, z: S.sitting ? (S.here === 'meeting' ? 5 : p.z + 1.2) : p.z };
     const pr = $('panel').getBoundingClientRect(), sx = intro && !tall && innerWidth > 760 ? 225 : !$('panel').hidden && !narrow() && !$('panel').classList.contains('is-shut') ? 180 : 0, sy = intro && narrow() ? $('intro').offsetHeight / 2 - 20 : body.classList.contains('has-sheet') ? pr.height / 2 : 0;
     const k = snapCam ? 1 : 1 - Math.exp(-dt * (still() ? 30 : 6)), kf = snapCam ? 1 : 1 - Math.exp(-dt * 11); cam.pitch += (want.pitch - cam.pitch) * k; cam.dist += (want.dist - cam.dist) * k; cam.y += (want.y - cam.y) * k; cam.x += (want.x - cam.x) * kf; cam.z += (want.z - cam.z) * kf; cam.sx += (sx - cam.sx) * k; cam.sy += (sy - cam.sy) * k; snapCam = false;
+    const fp = !!S.fp && !intro; me.av.root.visible = !fp; gun.visible = fp && inG;
+    for (const b of W.berries) { if (b.got && b.m.visible) { const s = b.m.scale.x - dt * 5; s <= 0.05 || still() ? (b.m.visible = false) : (b.m.scale.setScalar(s), (b.m.position.y += dt * 3)); } else if (!still()) { b.m.rotation.y = now * 0.0016 + b.x; b.m.position.y = b.y + Math.sin(now * 0.002 + b.z) * 0.06; } }
+    const fov = fp ? (tall ? 78 : 66) : 42; if (camera.fov !== fov) { camera.fov = fov; camera.near = fp ? 0.06 : 0.3; }
     if (intro) me.rot = 0.25; const yaw = inG ? gameYaw() : intro ? 0 : cam.yaw; camera.position.set(cam.x + Math.sin(yaw) * Math.cos(cam.pitch) * cam.dist, cam.y + Math.sin(cam.pitch) * cam.dist, cam.z + Math.cos(yaw) * Math.cos(cam.pitch) * cam.dist); camera.lookAt(cam.x, cam.y, cam.z);
-    camera.setViewOffset(innerWidth, innerHeight, cam.sx, cam.sy, innerWidth, innerHeight); sun.target.position.set(cam.x, 0, cam.z - (intro ? 4 : 0)); sun.position.copy(sun.target.position).add(v3.set(-13, 20, 17));
-    const fd = (q) => Math.hypot(q.x + 2.5, q.z - 8.5) < 2.4; W.update(dt, camera.position, p, S.mode !== 'intro' && (fd(p) || S.others.some((n) => n.path && fd(n.av.pos))), still(), inG);
+    if (fp) { const ey = me.av.lift + (S.sitting ? 1.22 : 1.38), cl = Math.cos(cam.look); camera.position.set(p.x, ey, p.z); camera.lookAt(p.x - Math.sin(cam.yaw) * cl, ey + Math.sin(cam.look), p.z - Math.cos(cam.yaw) * cl); }
+    camera.setViewOffset(innerWidth, innerHeight, fp ? 0 : cam.sx, fp ? 0 : cam.sy, innerWidth, innerHeight); sun.target.position.set(cam.x, 0, cam.z - (intro ? 4 : 0)); sun.position.copy(sun.target.position).add(v3.set(-13, 20, 17));
+    const fd = (q) => Math.hypot(q.x + 2.5, q.z - 8.5) < 2.4; W.update(dt, camera.position, p, S.mode !== 'intro' && (fd(p) || S.others.some((n) => n.path && fd(n.av.pos))), still(), inG, fp);
     if ((promptT -= dt) < 0) { promptT = 0.1; showPrompt(currentPrompt()); }
     renderer.render(scene, camera); camera.updateMatrixWorld();
-    for (const n of [me, ...S.others]) { const q = n.av.pos, hide = n !== me && !inG && W.roofOn && W.spaceAt(q.x, q.z) !== 'outside'; v3.set(q.x, q.y + (n.av.sitting ? 1.75 : 1.85), q.z).project(camera); const off = hide || v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.1; n.tag.node.style.display = off ? 'none' : ''; if (!off) n.tag.node.style.transform = `translate(${((v3.x + 1) / 2) * innerWidth}px,${((1 - v3.y) / 2) * innerHeight}px) translate(-50%,-100%)`; }
+    for (const n of [me, ...S.others]) { const q = n.av.pos, at = W.spaceAt(q.x, q.z), hide = fp ? n === me || (!inG && at !== W.spaceAt(p.x, p.z)) : n !== me && !inG && W.roofOn && at !== 'outside'; v3.set(q.x, q.y + n.av.lift + (n.av.sitting ? 1.75 : 1.85), q.z).project(camera); const off = hide || v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.1; n.tag.node.style.display = off ? 'none' : ''; if (!off) n.tag.node.style.transform = `translate(${((v3.x + 1) / 2) * innerWidth}px,${((1 - v3.y) / 2) * innerHeight}px) translate(-50%,-100%)`; }
     // Ease off on slower computers: fewer pixels first, then no shadows
     if (real < 0.5) { spent += real; if (++frames === 60) { if (spent / 60 > 0.027 && ++slow > 1) { slow = 0; if (quality > 1) { quality = Math.max(1, quality - 0.375); size(); snapCam = false; } else if (sun.castShadow) sun.castShadow = false; } frames = spent = 0; } }
     S.frames = (S.frames || 0) + 1;
@@ -345,11 +363,17 @@ function init3d() {
 }
 
 addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && e.target.matches?.('#panel input')) return e.target.blur();
   if (e.key === 'Escape' && S.mode === 'game' && $('result').hidden) return stopGame(); if (e.target.matches?.('input:not([type=checkbox]),textarea') || e.ctrlKey || e.metaKey || e.altKey || S.list || S.mode === 'intro' || $('games').open) return; const k = e.key.toLowerCase();
-  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) || (k === ' ' && S.mode === 'game' && $('result').hidden)) { keys.add(k); e.preventDefault(); }
+  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys.add(k); e.preventDefault(); } if (k === 'shift' || k === 'f') keys.add(k);
+  if (k === ' ' && (e.target === body || !e.target.closest('button,input,a,[tabindex]'))) { e.preventDefault(); if (!e.repeat) doJump(); }
+  if (k === 'v' && !e.repeat) setView(!S.fp); if (k === 'q' && !e.repeat && S.mode === 'office') promptActs[1]?.[1]();
+  if (k === 'enter' && e.target === body && S.mode === 'office' && !$('panel').hidden) { const i = $('panel').querySelector('.chat:not([hidden]) input'); if (i) { e.preventDefault(); looseMouse(); setPanel(true); i.focus(); return; } }
   if ((k === 'e' || (k === 'enter' && e.target === body)) && !e.repeat && S.mode === 'office') promptActs[0]?.[1]();
 });
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => { keys.clear(); stick.x = stick.y = 0; stick.fire = stick.mouse = false; }); document.addEventListener('focusin', (e) => { if (e.target.matches('input:not([type=checkbox])')) keys.clear(); });
+// After a mouse click, let go of the button, so Space jumps rather than pressing it again
+addEventListener('click', (e) => { const t = document.activeElement; if (e.detail && S.mode !== 'intro' && !S.list && !$('games').open && $('result').hidden && t?.matches('button,input[type=checkbox]')) t.blur(); });
 const touch = () => { if (!body.classList.contains('is-touch')) { body.classList.add('is-touch'); if (S.mode === 'game') $('fire').hidden = false; } }; if (matchMedia('(pointer: coarse)').matches) touch(); addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') touch(); }, true);
 setInterval(() => S.me && !document.hidden && tickVisits(1), 1000);
 
@@ -358,6 +382,6 @@ setInterval(() => S.me && !document.hidden && tickVisits(1), 1000);
   const no3d = location.hash === '#no3d' || (() => { const c = document.createElement('canvas'); return !c.getContext('webgl2'); })();
   if (!no3d) { try { init3d(); } catch (e) { console.warn('3D is not available', e); W = null; me = null; } }
   if (!W) { body.classList.add('is-nogl'); $('stage').hidden = true; $('enter').textContent = 'Open the office'; $('intro-note').textContent = 'This browser can’t show 3D, so you’ll get a simple list of rooms.'; document.querySelector('.tools [data-act=list]').hidden = true; }
-  body.classList.add('is-ready'); window.office = { S, get me() { return me; }, get W() { return W; }, get game() { return game; }, walkTo, cam, get gl() { return renderer?.info.render; } };
+  body.classList.add('is-ready'); window.office = { S, get me() { return me; }, get W() { return W; }, get game() { return game; }, walkTo, cam, setView, get gl() { return renderer?.info.render; } };
 })();
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }

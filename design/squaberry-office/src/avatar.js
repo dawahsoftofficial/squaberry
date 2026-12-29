@@ -9,7 +9,7 @@ const G = {
   hair: new RoundedBoxGeometry(0.55, 0.24, 0.5, 4, 0.12), hairBack: new RoundedBoxGeometry(0.53, 0.34, 0.2, 4, 0.09), fringe: new RoundedBoxGeometry(0.42, 0.13, 0.14, 3, 0.06),
   cap: new RoundedBoxGeometry(0.55, 0.22, 0.51, 4, 0.11), peak: new RoundedBoxGeometry(0.42, 0.05, 0.28, 3, 0.025), beanie: new RoundedBoxGeometry(0.55, 0.28, 0.51, 4, 0.13), rim: new RoundedBoxGeometry(0.58, 0.12, 0.54, 3, 0.06), pom: new THREE.SphereGeometry(0.09, 12, 10),
   band: new THREE.TorusGeometry(0.29, 0.035, 8, 24, Math.PI), cup: new THREE.CylinderGeometry(0.11, 0.11, 0.09, 16), mug: new THREE.CylinderGeometry(0.075, 0.06, 0.14, 14), blaster: new RoundedBoxGeometry(0.1, 0.13, 0.4, 2, 0.04),
-  shield: new THREE.SphereGeometry(0.95, 24, 16),
+  shield: new THREE.SphereGeometry(0.95, 24, 16), crown: new THREE.CylinderGeometry(0.27, 0.23, 0.13, 20), spike: new THREE.ConeGeometry(0.07, 0.17, 10),
 };
 const std = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
 
@@ -33,8 +33,10 @@ export class Avatar {
     add(G.cap, m.hat, hats.cap, 0, 0.45, 0); add(G.peak, m.hat, hats.cap, 0, 0.38, 0.35); add(G.hairBack, m.hair, hats.cap, 0, 0.26, -0.17);
     add(G.beanie, m.hat, hats.beanie, 0, 0.46, 0); add(G.rim, m.badge, hats.beanie, 0, 0.36, 0); add(G.pom, m.badge, hats.beanie, 0, 0.64, 0);
     add(G.band, m.badge, hats.headphones, 0, 0.29, 0); for (const s of [-1, 1]) add(G.cup, m.hat, hats.headphones, s * 0.28, 0.26, 0).rotation.z = Math.PI / 2;
+    this.crown = new THREE.Group(); this.crown.position.y = 0.6; this.crown.visible = false; this.head.add(this.crown); const gold = new THREE.MeshStandardMaterial({ color: '#ffc861', roughness: 0.35, emissive: '#6b4300' });
+    add(G.crown, gold, this.crown, 0, 0, 0); for (let i = 0; i < 6; i++) add(G.spike, gold, this.crown, Math.sin(i * 1.047) * 0.21, 0.13, Math.cos(i * 1.047) * 0.21);
     this.shield = new THREE.Mesh(G.shield, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.22, depthWrite: false })); this.shield.position.y = 0.8; this.shield.visible = false; this.root.add(this.shield);
-    this.t = Math.random() * 6; this.walk = 0; this.sit = 0; this.sitting = false; this.armUp = 0; this.wantArm = 0; this.aim = false; this.setLook(look);
+    this.t = Math.random() * 6; this.walk = 0; this.sit = 0; this.sitting = false; this.armUp = 0; this.wantArm = 0; this.vy = 0; this.lift = 0; this.aim = false; this.setLook(look);
   }
   setLook(l) {
     this.look = { ...l }; const top = new THREE.Color(TOPS[l.top].hex);
@@ -43,14 +45,16 @@ export class Avatar {
   }
   get pos() { return this.root.position; }
   face(rot, dt, fast = 12) { let d = (rot - this.root.rotation.y) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.root.rotation.y += d * (1 - Math.exp(-dt * fast)); }
+  jump() { if (this.lift > 0 || this.sitting) return false; this.vy = 5.3; return true; }
   update(dt, speed, still) {
-    const k = 1 - Math.exp(-dt * 12); this.t += dt * (speed > 0.2 ? 9.5 : 1.7);
+    if (this.vy || this.lift > 0) { this.lift += this.vy * dt; this.vy -= 14.5 * dt; if (this.lift <= 0) this.lift = this.vy = 0; } const air = Math.min(1, this.lift * 2.2);
+    const k = 1 - Math.exp(-dt * 12); this.t += dt * (speed > 0.2 ? 5 + Math.min(speed, 7) * 1.1 : 1.7);
     this.walk += (Math.min(1, speed / 3) - this.walk) * k; this.sit += ((this.sitting ? 1 : 0) - this.sit) * (still ? 1 : k); this.armUp += (this.wantArm - this.armUp) * k;
     const s = Math.sin(this.t) * this.walk, bob = still ? 0 : this.walk > 0.1 ? Math.abs(Math.cos(this.t)) * 0.05 * this.walk : Math.sin(this.t) * 0.008;
-    this.body.position.y = bob + this.sit * 0.12;
-    this.legL.rotation.x = s * 0.85 - this.sit * 1.5; this.legR.rotation.x = -s * 0.85 - this.sit * 1.5;
+    this.body.position.y = bob * (1 - air) + this.sit * 0.12 + this.lift;
+    this.legL.rotation.x = s * 0.85 - this.sit * 1.5 - air * 0.9; this.legR.rotation.x = -s * 0.85 - this.sit * 1.5 + air * 0.5;
     const rest = -this.sit * 0.75;
     this.armL.rotation.x = -s * 0.8 + rest - (this.mug.visible ? 0.9 : 0); this.armR.rotation.x = this.aim ? -1.5 : s * 0.8 + rest - this.armUp * 2.0 + (this.armUp > 0.3 && !still ? Math.sin(this.t * 9) * 0.25 : 0);
-    this.armL.rotation.z = 0.12; this.armR.rotation.z = -0.12; this.head.rotation.x = this.sit * 0.12;
+    this.armL.rotation.z = 0.12 + air * 0.9; this.armR.rotation.z = -0.12 - (this.aim ? 0 : air * 0.9); this.head.rotation.x = this.sit * 0.12;
   }
 }
