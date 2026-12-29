@@ -1,4 +1,4 @@
-// The people of the bazaar: shopkeepers, a family, granny on her bed, a beggar who follows you. They are the same
+// The people of the bazaar: shopkeepers, a family, granny on her bed, a beggar who follows you, a little boy who sings. They are the same
 // bodies the players use, in shalwar kameez painted over their clothes. The live service moves the ones who walk and
 // says who has been hit (lib/office-live/arena/crowd.mjs); this file draws them. Loud noises make them duck. What they
 // say is in voices.js.
@@ -9,7 +9,8 @@ import { Person } from './people.js';
 import { folk } from '@/lib/office-live/arena/map.mjs';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), Q = Math.PI / 2, PI2 = Math.PI * 2;
-/** body: whose body it is. vest: a waistcoat over the kameez. beard: 1 moustache, 2 beard, 3 white beard. */
+const goes = (f) => Boolean(f.walk || f.beg || f.follow);
+/** body: whose body it is. vest: a waistcoat over the kameez. bald: no hair. beard: 1 moustache, 2 beard, 3 white beard. */
 const LOOK = {
   chai: { body: '07', kameez: '#e9e4d6', shalwar: '#e4dfd0', vest: '#5a4630', hat: 'pakol', hatColor: '#8d7450', beard: 2 },
   halwai: { body: '08', kameez: '#f0ece1', shalwar: '#ece7da', hat: 'topi', print: 0, beard: 1, cloth: 6 },
@@ -30,6 +31,7 @@ const LOOK = {
   garam: { body: '08', kameez: '#c98f3a', shalwar: '#e8e1cf', vest: '#4a2f22', hat: 'pakol', hatColor: '#6f5a3c', beard: 1, cloth: 9 },
   raddi: { body: '08', kameez: '#7d6a55', shalwar: '#6f5f4d', hat: 'pagri', hatColor: '#8b2f3a', beard: 2 },
   beggar: { body: '07', kameez: '#8c8168', shalwar: '#7c7259', vest: '#6a553c', hat: 'pagri', hatColor: '#a08d6a', beard: 3, cloth: 2 },
+  munda: { body: '10', kameez: '#8fa7b5', shalwar: '#cfc7b4', beard: 0, bald: true, long: 0.5 },
   // Women: a long printed kameez and a dupatta over the head, held across the face when the bullets start.
   dadi: { body: '10', kameez: '#cfd8dc', shalwar: '#e4dfd2', veil: '#e6e0d2', beard: 0, quilt: 12, specs: true, grey: true },
   ammi: { body: '10', kameez: '#b23a6b', shalwar: '#8f2c55', veil: '#e2689a', beard: 0, long: 0.7, print: 12 },
@@ -52,12 +54,32 @@ const clothes = (k, L) => texture(`${k}-body`, `${L.body}-body-c`, detail, (x, n
   x.putImageData(d, 0, 0);
 });
 const face = (k, L) => texture(`${k}-head`, `${L.body}-head-c`, detail, (x, n) => {
-  const d = x.getImageData(0, 0, n, n), p = d.data, skin = SKIN[L.body]; for (let i = 0; i < p.length; i += 4) { if (i / 4 / n > n * 0.6) break; const dark = L.grey && (p[i] + p[i + 1] + p[i + 2]) / 3 < 62; for (let c = 0; c < 3; c++) p[i + c] = dark && i / 4 / n < n * 0.24 ? 150 + p[i + c] : p[i + c] * skin[c]; } x.putImageData(d, 0, 0); if (!L.beard || !/07|08/.test(L.body)) return;
+  const d = x.getImageData(0, 0, n, n), p = d.data, skin = SKIN[L.body]; for (let i = 0; i < p.length; i += 4) { if (i / 4 / n > n * 0.6) break; const dark = L.grey && (p[i] + p[i + 1] + p[i + 2]) / 3 < 62; for (let c = 0; c < 3; c++) p[i + c] = dark && i / 4 / n < n * 0.24 ? 150 + p[i + c] : p[i + c] * skin[c]; } x.putImageData(d, 0, 0); if (L.bald) shave(x, n); if (!L.beard || !/07|08/.test(L.body)) return;
   // Hair by hair: a moustache, and along the jaw for a beard.
   const r = seeded(k.length * 31 + 7), white = L.beard === 3, hair = (u, v, lean) => { const l = (0.008 + r() * 0.012) * n; x.strokeStyle = white ? `rgba(${215 + r() * 35},${210 + r() * 35},${200 + r() * 35},.7)` : `rgba(${22 + r() * 22},${15 + r() * 14},${12 + r() * 10},.62)`; x.lineWidth = 1 + r(); x.beginPath(); x.moveTo(u * n, v * n); x.lineTo(u * n + lean * l, v * n + l); x.stroke(); };
   for (let i = 0; i < 260; i++) { const s = r() * 2 - 1; hair(0.497 + s * 0.068, 0.376 + Math.abs(s) * 0.016 + r() * 0.012, s * 1.4); }
   if (L.beard > 1) for (let i = 0; i < 3400; i++) { const s = r() * 2 - 1, a = Math.abs(s), low = 0.535 - a ** 2.2 * 0.1, top = a > 0.34 ? 0.44 - (a - 0.34) * 0.14 : 0.43; hair(0.497 + s * 0.225, top + (low - top) * r(), s * 0.5); }
 });
+
+/** A shaved head: where the hair is in the head's picture (its hairline, down round the ears to the nape), in soft-edged small squares. */
+const HAIRLINE = [[0, 0], [1, 0], [1, 0.5], [0.91, 0.485], [0.85, 0.47], [0.795, 0.425], [0.786, 0.35], [0.765, 0.33], [0.725, 0.33], [0.69, 0.355], [0.665, 0.29], [0.64, 0.205], [0.605, 0.15], [0.5, 0.125], [0.385, 0.15], [0.355, 0.205], [0.33, 0.29], [0.31, 0.345], [0.275, 0.33], [0.235, 0.33], [0.214, 0.35], [0.205, 0.425], [0.15, 0.47], [0.09, 0.485], [0, 0.5]], SOFT = 48;
+let shaved = null; const hairAt = (u, v) => {
+  if (!shaved) { const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = SOFT; g.fillStyle = '#fff'; g.beginPath(); HAIRLINE.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * SOFT, y * SOFT)); g.fill(); const d = g.getImageData(0, 0, SOFT, SOFT).data; shaved = Float32Array.from({ length: SOFT * SOFT }, (_, i) => d[i * 4 + 3] / 255); }
+  const x = clamp(u * SOFT - 0.5, 0, SOFT - 1.001), y = clamp(v * SOFT - 0.5, 0, SOFT - 1.001), i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, at = (p, q) => shaved[q * SOFT + p]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+};
+/** Skin where the hair was, a touch darker as a shaved head is. */
+const shave = (x, n) => { const d = x.getImageData(0, 0, n, n), p = d.data, skin = [0, 0, 0], r = seeded(5); let many = 0; for (let v = Math.round(n * 0.165); v < n * 0.2; v++) for (let u = Math.round(n * 0.45); u < n * 0.55; u++) { for (let c = 0; c < 3; c++) skin[c] += p[(v * n + u) * 4 + c]; many++; } for (let i = 0; i < n * n * 0.52; i++) { const k = hairAt((i % n) / n, i / n / n); if (!k) continue; const dark = 0.9 + r() * 0.06; for (let c = 0; c < 3; c++) p[i * 4 + c] += (skin[c] / many * dark - p[i * 4 + c]) * k; } x.putImageData(d, 0, 0); };
+/** The same head without its hair: no strands in the light, and the skull itself where the hair stood off it. */
+function bald(o) {
+  const m = o.material, im = m.normalMap?.image; if (im) { m.normalMap = pictures['bald-n'] ??= (() => { const c = document.createElement('canvas'), n = (c.width = c.height = detail), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, n, n); const d = g.getImageData(0, 0, n, n), p = d.data; for (let i = 0; i < n * n * 0.52; i++) { const k = hairAt((i % n) / n, i / n / n); if (k) [128, 128, 255].forEach((q, j) => { p[i * 4 + j] += (q - p[i * 4 + j]) * k; }); } g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.flipY = false; return t; })(); }
+  const g = o.geometry.clone(), at = g.attributes.position, uv = g.attributes.uv, nr = g.attributes.normal, P = new Float32Array(at.count * 3), N = new Float32Array(at.count * 3), v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Vector3(), mid = new THREE.Vector3(-0.002, 0.855, -0.02);
+  for (let i = 0; i < at.count; i++) {
+    v.fromBufferAttribute(at, i); w.fromBufferAttribute(nr, i); const k = uv.getY(i) < 0.52 ? hairAt(uv.getX(i), uv.getY(i)) * clamp((v.y - 0.77) / 0.08, 0, 1) : 0;
+    if (k) { q.copy(v).sub(mid); const rx = 0.084, ry = 0.116, rz = q.z > 0 ? 0.113 : 0.121, s = 1 / Math.hypot(q.x / rx, q.y / ry, q.z / rz); v.lerp(q.multiplyScalar(s).add(mid), k); q.sub(mid); w.lerp(q.set(q.x / rx / rx, q.y / ry / ry, q.z / rz / rz).normalize(), k).normalize(); }
+    v.toArray(P, i * 3); w.toArray(N, i * 3);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); o.geometry = g;
+}
 
 /** What they wear that isn't painted on, built round the standing body and then hung on its bones. */
 function wear(p, L, { meshOf, print }, sits) {
@@ -98,6 +120,7 @@ const ACTS = {
   naan: (t) => { const k = Math.max(0, s(t * 1.3)); return [[-0.14, 1.02 - 0.12 * k, 0.4 + 0.16 * k], [0.14 + 0.05 * s(t * 5), 1.0 + 0.05 * Math.abs(s(t * 5)), 0.4]]; }, call: (t) => { const k = clamp(s(t * 0.9) * 2, 0, 1); return [[-0.3, 1.0 + 0.5 * k + 0.05 * s(t * 6) * k, 0.3], [0.2 - 0.1 * k, 0.96 + 0.42 * k, 0.24]]; },
   laugh: (t) => { const k = clamp(s(t * 0.7) * 2 - 0.4, 0, 1); return [[-0.16 + 0.1 * k * s(t * 9), 0.98 + 0.16 * k, 0.36], [0.16 - 0.1 * k * s(t * 9), 0.98 + 0.12 * k, 0.36]]; }, rest: (t) => [[-0.14, 0.99 + 0.012 * s(t * 1.2), 0.2], [0.14, 0.99 + 0.012 * s(t * 1.2), 0.2]],
   mop: (t) => [[-0.02 + 0.26 * s(t * 1.7), 0.3, 0.56 + 0.05 * c(t * 1.7)], [0.2, 0.62, 0.34]], beg: (t) => [[-0.12, 1.13 + 0.05 * s(t * 2.1), 0.46], [0.27, 0.98, 0.16]], carry: () => [[-0.27, 0.92, 0.2], [0.24, 1.18, 0.34]], sack: () => [null, [0.13, 1.42, 0.13]],
+  sing: (t) => [[-0.27 - 0.08 * s(t * 0.9), 1.16 + 0.16 * s(t * 1.35), 0.34 + 0.05 * c(t * 0.9)], [0.1, 1.17 + 0.012 * s(t * 1.8), 0.36]],
 };
 const TOOL = {
   mop: (m) => m.box(0.3, 0.03, 0.2, { mat: 'cloth', color: '#b9b2a4', at: [0, -0.06, 0.1] }), beg: (m) => { m.lathe([[0, 0], [0.05, 0], [0.085, 0.05], [0.08, 0.05], [0.045, 0.01], [0, 0.008]], { mat: 'metal', color: '#b9bec1', at: [0.02, 0.01, 0.07] }, 14); for (let i = 0; i < 4; i++) m.tube(0.012, 0.004, { mat: 'metal', color: i % 2 ? '#d9b24a' : '#cfd3d6', at: [0.02 + (i % 2) * 0.03, 0.026 + i * 0.003, 0.06 + i * 0.01] }, 0.012, 8); },
@@ -111,13 +134,15 @@ const LEFT = {
   carry: (m) => { const o = { mat: 'metal', color: '#9aa0a2' }; m.ring(0.13, 0.006, { ...o, at: [0, -0.14, 0.05], turn: [Q, 0, 0] }, 5, 18); for (const a of [0, 2.1, 4.2]) m.bar([Math.cos(a) * 0.13, -0.14, 0.05 + Math.sin(a) * 0.13], [0, 0.0, 0.03], 0.005, o, 5); for (let i = 0; i < 6; i++) m.tube(0.026, 0.075, { mat: 'gloss', color: i % 3 ? '#c98a4a' : '#dfe9e4', at: [Math.cos(i * 1.05) * 0.1, -0.14, 0.05 + Math.sin(i * 1.05) * 0.1] }, 0.03, 9); },
   sack: (m) => { const o = { mat: 'cloth', color: '#b79f78' }; m.bar([0, 0, 0.02], [0.04, 0.02, -0.16], 0.03, o, 8); m.ball(0.27, { ...o, at: [0.06, -0.26, -0.4], scale: [0.95, 1.2, 0.82] }, 14, 10); m.box(0.16, 0.12, 0.03, { mat: 'cloth', color: '#4f7a8a', at: [0.1, -0.2, -0.62], turn: [0.1, 0.1, 0.2] }); },
 };
+/** The little singer's phone, with the clip on it: where its screen is in his hand, and how big. */
+const PHONE = { y: 0.05, z: 0.062, w: 0.2, h: 0.1125 }; LEFT.sing = (m) => m.box(PHONE.w + 0.024, PHONE.h + 0.016, 0.014, { mat: 'gloss', color: '#15161a', at: [0, PHONE.y, PHONE.z - 0.009] });
 const SITS = /^(sit|laugh)$/;
 const A = new THREE.Vector3(), F = new THREE.Vector3(), T = new THREE.Vector3(), P = new THREE.Vector3(), X = new THREE.Vector3();
 class Local {
   constructor(f, n, tools) {
     const L = LOOK[f.look]; Object.assign(this, { f, n, L, s: f, t: n * 1.7, duck: 0, low: 0, owed: 0, bumped: 0, look: 0, out: false, mode: 0, speed: 0 }); const p = (this.p = new Person(L.body)); this.shadow = []; p.root.updateMatrixWorld(true); const hip = new THREE.Vector3().setFromMatrixPosition(p.b.Pelvis.matrixWorld).y;
-    p.body.traverse((o) => { if (!o.isMesh) return; const k = o.material.name; if (/body/.test(k)) { o.material.map = clothes(f.look, L); this.shadow.push(o); } else { if (/head/.test(k)) o.material.map = face(f.look, L); if (L.veil && /hair/.test(k)) o.visible = false; o.castShadow = false; } o.material.color.setScalar(f.y > 0 ? 0.86 : 1); });
-    this.sits = SITS.test(f.act); wear(p, L, tools, this.sits || f.act === 'rest'); const small = f.woman ? 0.93 : 1; p.root.scale.setScalar(small); this.up = this.sits ? 0.53 - hip : f.act === 'rest' ? 0.6 - hip * small : 0; this.stand();
+    p.body.traverse((o) => { if (!o.isMesh) return; const k = o.material.name; if (/body/.test(k)) { o.material.map = clothes(f.look, L); this.shadow.push(o); } else { if (/head/.test(k)) { o.material.map = face(f.look, L); if (L.bald) bald(o); } if ((L.veil || L.bald) && /hair/.test(k)) o.visible = false; o.castShadow = false; } o.material.color.setScalar(f.y > 0 ? 0.86 : 1); });
+    this.sits = SITS.test(f.act); wear(p, L, tools, this.sits || f.act === 'rest'); const small = (this.small = f.kid ? 0.68 : f.woman ? 0.93 : 1); p.root.scale.setScalar(small); this.up = this.sits ? 0.53 - hip : f.act === 'rest' ? 0.6 - hip * small : 0; this.stand();
     const held = (set) => { if (!set[f.act]) return null; const m = new Make(), g = new THREE.Group(); set[f.act](m); for (const q of m.parts) g.add(tools.meshOf(q)); p.root.add(g); return g; }; this.tool = held(TOOL); this.left = held(LEFT);
   }
   get x() { return this.p.root.position.x; } get y() { return this.s.y ?? 0; } get z() { return this.p.root.position.z; }
@@ -125,6 +150,8 @@ class Local {
   stand() { const { s: q, p } = this; p.root.position.set(q.x, (q.y ?? 0) + this.up, q.z); p.root.rotation.set(0, q.yaw ?? this.f.turn, 0); }
   fall() { this.out = true; this.duck = 0; if (this.f.act !== 'rest') this.p.fall(); this.show(false); }
   rise() { if (!this.out) return; this.out = false; this.p.stand(); this.low = 0; this.stand(); this.show(true); }
+  /** Where the screen in his hand is, and which way it faces. */
+  get screen() { const r = this.p.root; r.updateWorldMatrix(true, false); const at = r.localToWorld(new THREE.Vector3(this.left.position.x, this.left.position.y + PHONE.y, this.left.position.z + PHONE.z)); return { x: at.x, y: at.y, z: at.z, turn: r.rotation.y, w: PHONE.w * this.small, h: PHONE.h * this.small }; }
   show(on) { if (this.tool) this.tool.visible = on; if (this.left) this.left.visible = on; }
   reach(side, [x, y, z], over) { const p = this.p, e = side === 'R' ? 1 : -1, q = p.root.quaternion; p.root.localToWorld(A.set(x, y, z)); F.set(over ? e * 0.7 : e * 0.25, over ? 0.3 : -0.35, over ? -0.4 : 1).normalize().applyQuaternion(q); T.set(e, 0.5, 0).normalize().applyQuaternion(q); P.set(-e * 0.8, over ? 0.1 : -1, over ? 0.5 : -0.3).applyQuaternion(q); p.arm(side, A, F, T, P); }
   /** Both feet flat and side by side: the animation's own resting pose is a fighter's, one leg back. `k`: how much of it. */
@@ -141,9 +168,9 @@ class Local {
   update(dt, eye) {
     const { p, f, s: q } = this, { act } = f, right = X.set(1, 0, 0); this.t += dt; this.duck = Math.max(0, this.duck - dt); this.bumped = Math.max(0, this.bumped - dt);
     if (this.out && act !== 'rest') { p.root.position.y = Math.max(q.y ?? 0, p.root.position.y - dt * 1.6); p.root.rotation.z *= 1 - Math.min(1, dt * 8); p.update(dt); return; }
-    if (f.walk || f.beg) { const k = 1 - Math.exp(-dt * 14); p.root.position.set(q.x, p.root.position.y + ((q.y ?? 0) - p.root.position.y) * k, q.z); p.root.rotation.y = q.yaw ?? f.turn; }
+    if (goes(f)) { const k = 1 - Math.exp(-dt * 14); p.root.position.set(q.x, p.root.position.y + ((q.y ?? 0) - p.root.position.y) * k, q.z); p.root.rotation.y = q.yaw ?? f.turn; }
     const scared = this.duck > 0 && this.mode !== 1, squat = act === 'mend' ? 0.92 : act === 'mop' ? 1 : 0; this.low += ((scared ? 1 : squat) - this.low) * (1 - Math.exp(-dt * (scared ? 9 : 3))); const still = this.sits || act === 'rest';
-    p.update(dt, { speed: still ? 0 : this.speed, ahead: this.speed, run: this.mode === 1, crouch: still ? 0 : this.low }); right.applyQuaternion(p.root.quaternion); const side = right.clone();
+    const pace = f.kid ? this.speed / this.small : this.speed; p.update(dt, { speed: still ? 0 : pace, ahead: pace, run: this.mode === 1, crouch: still ? 0 : this.low }); if (f.kid) { p.b.Head.scale.setScalar(1.32); p.b.Head.updateWorldMatrix(false, true); } right.applyQuaternion(p.root.quaternion); const side = right.clone();
     const fold = (d, up, down) => { p.spin(p.b[`${d}_Thigh`], side, up); p.b[`${d}_Thigh`].updateWorldMatrix(false, true); p.spin(p.b[`${d}_Calf`], side, down); };
     if (act === 'rest') { // Propped up on her pillows, legs along the bed.
       const to = (x, y, z) => p.root.localToWorld(A.set(x, y, z)).clone(), h = p.root.worldToLocal(A.setFromMatrixPosition(p.b.Pelvis.matrixWorld)).clone(); for (const [d, e] of [['L', 1], ['R', -1]]) { p.point(p.b[`${d}_Thigh`], p.b[`${d}_Calf`], to(h.x + e * 0.1, h.y + 0.02, h.z + 0.6)); p.point(p.b[`${d}_Calf`], p.b[`${d}_Foot`], to(h.x + e * 0.1, h.y - 0.02, h.z + 1.4)); } p.b.Pelvis.updateWorldMatrix(false, true); const back = this.out ? -0.95 : -0.2 - 0.2 * this.low; this.back = (this.back ?? back) + (back - (this.back ?? back)) * (1 - Math.exp(-dt * 5)); p.spin(p.b.Spine, side, this.back); p.b.Spine.updateWorldMatrix(false, true); if (this.out) { p.spin(p.b.Head, F.set(0, 0, 1).applyQuaternion(p.root.quaternion), 0.5); return; }
@@ -156,7 +183,7 @@ class Local {
       if (act !== 'rest') { p.spin(p.b.Spine, side, bend - laughs * 0.22 + laughs * 0.05 * Math.sin(this.t * 11)); p.b.Spine.updateWorldMatrix(false, true); } let to = 0.28 * Math.sin(this.t * 0.45) * (act === 'talk' ? 1.5 : 0.7);
       // They look at you when you come close.
       if (eye && !laughs) { const dx = eye.x - this.x, dz = eye.z - this.z, a = Math.atan2(dx, dz) - p.root.rotation.y, b = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.hypot(dx, dz) < 3.6 && Math.abs(b) < 1.7) to = clamp(b, -1.05, 1.05); } this.look += (to - this.look) * (1 - Math.exp(-dt * 5));
-      p.spin(p.b.Head, side, (act === 'rest' ? 0.12 : 0.1 - bend * 0.5) + 0.05 * Math.sin(this.t * 0.7) - laughs * 0.3); p.spin(p.b.Head, F.set(0, 1, 0), this.look); p.b.Head.updateWorldMatrix(false, true);
+      p.spin(p.b.Head, side, (act === 'rest' ? 0.12 : 0.1 - bend * 0.5) + 0.05 * Math.sin(this.t * 0.7) - laughs * 0.3); p.spin(p.b.Head, F.set(0, 1, 0), this.look); if (act === 'sing') p.spin(p.b.Head, F.set(0, 0, 1).applyQuaternion(p.root.quaternion), 0.13 * Math.sin(this.t * 1.35)); p.b.Head.updateWorldMatrix(false, true);
     }
     const busy = !scared && this.mode !== 1; this.show(busy);
     if (scared) { const h = p.root.worldToLocal(A.setFromMatrixPosition(p.b.Head.matrixWorld)).clone(); this.reach('R', [h.x - 0.11, h.y + 0.13, h.z + 0.03], true); this.reach('L', [h.x + 0.11, h.y + 0.13, h.z + 0.03], true); }
@@ -175,9 +202,9 @@ export function bazaarFolk(group, { calm, small, ...tools }) {
     update(dt, _, camera) {
       turn++; if (camera) view.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       all.forEach((l, i) => {
-        const q = l.s, goes = l.f.walk || l.f.beg, d = camera ? Math.hypot(q.x - camera.position.x, q.z - camera.position.z) : 0; l.speed += ((goes ? q.speed ?? 0 : 0) - l.speed) * Math.min(1, dt * 9); l.mode = q.mode === 1 ? 1 : 0; if (q.mode === 2) l.duck = Math.max(l.duck, 0.2);
-        ball.center.set(q.x, (q.y ?? 0) + 0.9, q.z); const seen = d < FAR && (d < 5 || view.intersectsSphere(ball)); l.p.root.visible = seen; for (const o of l.shadow) o.castShadow = d < 10;
-        l.owed += dt; if (!seen || (calm && !l.out && !l.f.walk && !l.f.beg && !l.duck && l.low < 0.01 && l.t > 1) || (d > 13 && (turn + i) % (d > 20 ? 4 : 3))) { if (!seen) { l.duck = Math.max(0, l.duck - dt); l.owed = Math.min(l.owed, 0.1); } return; } l.update(Math.min(l.owed, 0.1), d < 6 ? camera?.position : null); l.owed = 0;
+        const q = l.s, d = camera ? Math.hypot(q.x - camera.position.x, q.z - camera.position.z) : 0; l.speed += ((goes(l.f) ? q.speed ?? 0 : 0) - l.speed) * Math.min(1, dt * 9); l.mode = q.mode === 1 ? 1 : 0; if (q.mode === 2) l.duck = Math.max(l.duck, 0.2);
+        ball.center.set(q.x, (q.y ?? 0) + 0.9, q.z); const seen = !q.gone && d < FAR && (d < 5 || view.intersectsSphere(ball)); l.p.root.visible = seen; for (const o of l.shadow) o.castShadow = d < 10;
+        l.owed += dt; if (!seen || (calm && !l.out && !goes(l.f) && !l.duck && l.low < 0.01 && l.t > 1) || (d > 13 && (turn + i) % (d > 20 ? 4 : 3))) { if (!seen) { l.duck = Math.max(0, l.duck - dt); l.owed = Math.min(l.owed, 0.1); } return; } l.update(Math.min(l.owed, 0.1), d < 6 ? camera?.position : null); l.owed = 0;
       });
     },
     /** Something loud at x, z: whoever is close covers their head for a few seconds. */

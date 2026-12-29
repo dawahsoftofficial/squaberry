@@ -48,7 +48,7 @@ Everything here may be copied and passed on. Each licence was read on the item's
 - `sound/rocket2.mp3`, `sound/blast1.mp3` (the rocket) and `sound/smash1.mp3` (the TV breaking): made with [Higgsfield](https://higgsfield.ai).
 - `sound/call-*.mp3` (the announcer): made with [ElevenLabs](https://elevenlabs.io), voice “Xavier - Dominating, Metalic Announcer” from its voice library, then cut and strengthened by `tools/announcer.py`.
 - `sound/desi/*.mp3` (the bazaar's people): our own words in Punjabi, spoken by [ElevenLabs](https://elevenlabs.io) voices, some of them through [Higgsfield](https://higgsfield.ai).
-- The bazaar's TVs (three Shorts) and the rakshas' screens (songs from Attaullah Khan Esakhelvi's official channel) play through YouTube's own player; nothing from them is kept here.
+- The bazaar's TVs (three Shorts) and the rakshas' screens (songs from Attaullah Khan Esakhelvi's official channel) and the little singer's phone (a clip from the channel Viral Monde) play through YouTube's own player; nothing from them is kept here.
 - `sound/shotgun3.mp3` and `shotgun4.mp3`: our own mix (`tools/shotgun.py`) of the CC0 shots and bangs above.
 
 ## Code
