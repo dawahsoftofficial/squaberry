@@ -61,6 +61,19 @@ Server > Daemons > New daemon:
 
 `npm run start` listens on 127.0.0.1:3090 (override with a `PORT` environment variable).
 
+### The Squaberry Office's live service
+
+`/admin/office` needs a second daemon, which passes positions, knocks, chat and games between browsers:
+
+- Command: `npm run office`
+- Directory, user and processes: as above (exactly 1 process: everyone has to be on the same one)
+
+It listens on 127.0.0.1:3092 (override with `OFFICE_PORT`, and change nginx to match), reads
+`ADMIN_SESSION_SECRET` from the same `.env`, never touches the database and saves nothing. Restart it after
+a deploy that changes `scripts/office-live.mjs` or `lib/office-live/`; browsers reconnect by themselves.
+Check it with `curl http://127.0.0.1:3092/health`. If it's down, the office still opens, but people can't
+see each other.
+
 ## 5. nginx
 
 The live settings are in Ploi, under Site > Manage > NGINX configuration. Don't paste
@@ -69,7 +82,9 @@ switched off because SSL is on), and replacing it could take the site down. The 
 example for setting the site up on a new server. To change something, edit that one line in Ploi, use its
 test option, then reload nginx.
 
-Every request is proxied to the daemon on port 3090. Task attachments, drive files (up to 20 MB) and
+Every request is proxied to the daemon on port 3090, except `/admin/office/live`, which goes to the office's
+live service on port 3092: add the `location = /admin/office/live` block from `deploy/nginx-ploi.conf` once.
+Task attachments, drive files (up to 20 MB) and
 voice notes need nginx to accept large requests on `/admin/tasks/upload`, `/admin/tasks/transcribe`,
 `/admin/drive/upload` and `/speak/<token>/add`. On 29 December 2026 the live server passed 60 MB to
 `/admin/drive/upload` and 5 MB to `/admin/tasks/upload`, so nothing needed changing. If uploads start

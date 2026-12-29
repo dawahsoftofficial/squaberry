@@ -387,11 +387,11 @@ export default function AiManager({ projects, project, people, me, aiReady, voic
                             team={team}
                             head={title => <h3>{title}</h3>}
                             given={turn.signOff.reasons}
-                            onLoaded={() => window.requestAnimationFrame(() => {
+                            onLoaded={() => {
                               const log = logRef.current;
                               const card = log?.querySelector('.tk-chat-signoff:not(.is-signed)');
                               if (log && card) log.scrollTop += card.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
-                            })}
+                            }}
                             onReasons={reasons => updateTurn(index, item => ({ ...item, signOff: { reasons } }))}
                             onSigned={report => updateTurn(index, item => ({ ...item, signOff: { reasons: {}, report }, sent: `${item.sent ?? item.text}\nThey have now signed off with this report:\n${report}` }))}
                           />

@@ -1,4 +1,4 @@
-import { Bell, Bold, BriefcaseBusiness, Building2, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardCopy, CloudUpload, Copy, Download, ExternalLink, Eye, EyeOff, FileArchive, FileSpreadsheet, FileText, FilePlus2, Film, Folder, FolderCheck, FolderLock, FolderPlus, Globe, GripVertical, HardDrive, Heading2, History, Image, ImagePlus, Inbox, KanbanSquare, LayoutDashboard, List, ListChecks, ListPlus, Lock, LogOut, Maximize2, MessageSquare, Mic, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Plus, Presentation, RotateCcw, Search, Settings2, Share2, ShieldAlert, Sparkles, Square, SquareCheck, StickyNote, Trash2, TriangleAlert, User, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { Bell, Bold, BriefcaseBusiness, Building2, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardCopy, CloudUpload, Copy, DoorOpen, Download, ExternalLink, Eye, EyeOff, FileArchive, FilePlus2, FileSpreadsheet, FileText, Film, Folder, FolderCheck, FolderLock, FolderPlus, Globe, GripVertical, HardDrive, Heading2, History, Image, ImagePlus, Inbox, KanbanSquare, LayoutDashboard, List, ListChecks, ListPlus, Lock, LogOut, Maximize2, MessageSquare, Mic, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Plus, Presentation, RotateCcw, Search, Settings2, Share2, ShieldAlert, Sparkles, Square, SquareCheck, StickyNote, Trash2, TriangleAlert, User, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
 
 // Admin icons, also from Lucide.
 const icons = {
@@ -39,6 +39,7 @@ const icons = {
   left: ChevronLeft,
   logout: LogOut,
   presentation: Presentation,
+  office: DoorOpen,
   users: Users,
   mic: Mic,
   stop: Square,

@@ -38,9 +38,12 @@ export function SignOffSteps({ leads, team, head, given, onReasons, onSigned, on
   const [message, setMessage] = useState('');
   const [copied, setCopied] = useState(false);
   const [finishing, setFinishing] = useState<number | null>(null);
+  // Told once, after the report has been drawn, so the chat can scroll to it.
+  const shown = useRef(false);
+  useEffect(() => { if (step !== 'loading' && !shown.current) { shown.current = true; onLoaded?.(); } }, [step, onLoaded]);
   const run = useRef(0); // answers that arrive after closing, or after switching scope, are ignored
   useEffect(() => {
-    void start(scope).then(onLoaded);
+    void start(scope);
     return () => { run.current += 1; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
