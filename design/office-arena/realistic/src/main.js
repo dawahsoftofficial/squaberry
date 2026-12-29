@@ -116,42 +116,60 @@ async function run() {
   const inRound = () => game.state === 'count' || game.state === 'play';
   const begin = () => {
     if (!loaded) return; wake(); play.street(true); fx.wipe(); const name = $('name').value.trim() || 'You'; body.classList.remove('is-intro', 'is-over'); for (const id of ['intro', 'controls', 'board', 'paused']) show($(id), false); show($('hud'), true); show($('touch'), touch); paused = false; document.activeElement?.blur();
-    const rest = PEOPLE.filter((p) => p.name.toLowerCase() !== name.toLowerCase()).slice(-4), others = LOOKS.map((l) => l.id).filter((i) => i !== look); for (const p of rest) { const at = others.indexOf(p.look); if (at >= 0) others.splice(at, 1); } game.start([{ name, look, me: true }, ...rest.map((p) => ({ ...p, look: p.look === look ? others.shift() ?? PEOPLE[0].look : p.look }))], level); grab();
+    const rest = PEOPLE.filter((p) => p.name.toLowerCase() !== name.toLowerCase()).slice(-4), others = LOOKS.map((l) => l.id).filter((i) => i !== look); for (const p of rest) { const at = others.indexOf(p.look); if (at >= 0) others.splice(at, 1); } game.start([{ name, look, me: true }, ...rest.map((p) => ({ ...p, look: p.look === look ? others.shift() ?? PEOPLE[0].look : p.look }))], level); enter();
   };
-  const leave = () => { game.state = 'intro'; winners = null; stand.visible = false; paused = false; for (const i of [...finds.keys()]) dropItem(i); clearPeople(); bots = []; game.players = []; game.items = []; me = null; body.classList.add('is-intro'); body.classList.remove('is-over'); for (const id of ['hud', 'touch', 'paused', 'board']) show($(id), false); show($('intro'), true); show($('controls'), true); play.street(false); showLook(); $('scope').style.visibility = 'hidden'; $('ouch').style.opacity = 0; $('play').focus(); };
+  const leave = () => { navigator.keyboard?.unlock?.(); game.state = 'intro'; winners = null; stand.visible = false; paused = false; for (const i of [...finds.keys()]) dropItem(i); clearPeople(); bots = []; game.players = []; game.items = []; me = null; body.classList.add('is-intro'); body.classList.remove('is-over'); for (const id of ['hud', 'touch', 'paused', 'board']) show($(id), false); show($('intro'), true); show($('controls'), true); play.street(false); showLook(); $('scope').style.visibility = 'hidden'; $('ouch').style.opacity = 0; $('play').focus(); };
   const pause = () => { if (paused || !inRound()) return; paused = true; for (const k in keys) keys[k] = false; touchReset(); put($('lock-note'), ''); show($('paused'), true); if (document.pointerLockElement) document.exitPointerLock(); $('resume').focus(); };
   const resume = () => { wake(); paused = false; show($('paused'), false); document.activeElement?.blur(); last = performance.now(); };
-  // Chrome refuses to hold the mouse again for about a second after Esc, so ask once more before giving up.
-  const grab = async (again = true) => { if (touch || document.pointerLockElement) return true; try { await $('view').requestPointerLock(); return true; } catch { if (again) { put($('lock-note'), 'One moment…'); await new Promise((r) => setTimeout(r, 1300)); return grab(false); } free = true; return false; } };
+  /* Going in: the mouse, full screen, then the keys. */
+  // Every key the browser might use, so Ctrl+W, Ctrl+T and the like reach the game. Not Esc, so one press still gets you out, nor the Windows key.
+  const HELD = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((k) => 'Key' + k).concat([...'0123456789'].flatMap((n) => ['Digit' + n, 'Numpad' + n]), [...Array(12)].map((_, i) => 'F' + (i + 1)), ['Control', 'Shift', 'Alt', 'Bracket'].flatMap((k) => [k + 'Left', k + 'Right']), ['Up', 'Down', 'Left', 'Right'].map((k) => 'Arrow' + k), 'Tab Space Enter Backspace Insert Delete Home End PageUp PageDown Minus Equal NumpadAdd NumpadSubtract Backquote Backslash Semicolon Quote Comma Period Slash CapsLock'.split(' '));
+  const goFull = async () => {
+    try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* refused: carry on in the window */ }
+    try { if (document.fullscreenElement && inRound()) await navigator.keyboard?.lock?.(HELD); } catch { /* only Chrome and Edge can hold the keys */ }
+  };
+  const grab = async () => { if (touch || document.pointerLockElement) return; try { await $('view').requestPointerLock(); } catch { free = true; } };
+  let dropped = -1e4;
+  /** Call from a click. The mouse goes first: full screen uses the click up, and Chrome then refuses the mouse. It also refuses it for 1.25 seconds after Esc. */
+  const enter = async () => {
+    if (touch) return; const wait = dropped + 1300 - performance.now();
+    if (wait > 0) { put($('lock-note'), 'One moment…'); await new Promise((r) => setTimeout(r, wait)); if (!inRound()) return; }
+    await Promise.all([grab(), goFull()]);
+  };
+  /** The browser let go of the mouse or left full screen, usually because of Esc. */
+  const letGo = () => { if (touch || paused || !inRound()) return; dropped = performance.now(); pause(); };
   const board = (final, rows = game.ranking()) => {
     const b = $('board'); b.classList.toggle('peek', !final); put($('board-title'), !final ? 'Scores' : rows[0].me ? 'You won!' : `${rows[0].name} wins`); put($('board-sub'), final ? (rows[0].me ? 'Nicely done.' : `You came ${rank(rows)}.`) : '');
     $('rows').innerHTML = rows.map((p) => `<tr class="${p.me ? 'me' : ''}"><td style="--c:${colorOf(p)}"><i></i>${esc(p.name)}${p.me ? '' : '<small>Demo</small>'}</td><td>${p.score}</td><td>${p.outs}</td></tr>`).join(''); show(b, true); if (final) $('again').focus();
   };
   const rank = (rows = game.ranking()) => ['1st', '2nd', '3rd', '4th', '5th'][rows.findIndex((p) => p.me)];
   $('intro').addEventListener('submit', (e) => { e.preventDefault(); begin(); }); $('again').onclick = begin; $('change').onclick = leave; $('quit').onclick = leave;
-  $('resume').onclick = async () => { $('resume').disabled = true; await grab(); $('resume').disabled = false; resume(); };
-  const actions = { sound(b) { wake(); sound.set(!sound.on); b.setAttribute('aria-pressed', sound.on); }, async full() { if (document.fullscreenElement) document.exitFullscreen(); else { await document.documentElement.requestFullscreen().catch(() => {}); navigator.keyboard?.lock?.(['ControlLeft', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyR', 'KeyC', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']).catch(() => {}); } }, pause };
+  $('resume').onclick = async () => { $('resume').disabled = true; await enter(); $('resume').disabled = false; if (!inRound()) document.exitPointerLock?.(); else if (touch || document.hasFocus()) resume(); };
+  const actions = { sound(b) { wake(); sound.set(!sound.on); b.setAttribute('aria-pressed', sound.on); }, async full() { if (document.fullscreenElement) document.exitFullscreen(); else await goFull(); }, pause };
   document.querySelector('.tools').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { actions[b.dataset.act](b); if (b.dataset.act !== 'pause') b.blur(); } });
-  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !touch && !free) pause(); if (document.pointerLockElement) free = false; });
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !free) letGo(); if (document.pointerLockElement) free = false; });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) letGo(); });
   addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-  // Ctrl+W (crouch and walk) closes a browser tab, so ask first while a round is on.
-  addEventListener('beforeunload', (e) => { if (inRound()) e.preventDefault(); });
+  // Where the keys can't be held, Ctrl+W (crouch and walk) would close the tab, so ask first while a round is on.
+  addEventListener('beforeunload', (e) => { if (inRound() || ending()) e.preventDefault(); });
 
   /* ---------- Keyboard and mouse ---------- */
   const keys = {}; let mouseFire = false, mouseAim = false, lookSpeed = 1;
   try { lookSpeed = +localStorage.getItem('arena-look') || 1; } catch { /* storage can be off for files */ } $('speed').value = lookSpeed; $('speed').oninput = () => { lookSpeed = +$('speed').value; try { localStorage.setItem('arena-look', lookSpeed); } catch { /* fine */ } };
   const playing = () => inRound() && !paused;
+  const ending = () => game.state === 'over' && ($('board').hidden || $('board').classList.contains('peek')); // "Time!", with keys still held down
   addEventListener('keydown', (e) => {
-    if (!inRound()) return; if (e.code === 'Escape' && !document.pointerLockElement) { if (paused) $('resume').click(); else pause(); return; } if (paused) return;
-    if (e.altKey || e.metaKey) return; e.preventDefault(); if (e.repeat) return; keys[e.code] = true;
+    if (e.key === 'Escape') { if (playing()) { pause(); if (document.fullscreenElement) document.exitFullscreen(); } return; }
+    if (playing() || ending()) e.preventDefault(); // Ctrl+S, Ctrl+F, F5 and so on do nothing in a round
+    if (!playing() || e.repeat || e.metaKey) return; keys[e.code] = true;
     if (e.code === 'Tab') board(false); if (e.code === 'KeyR') game.reload(me); if (e.code === 'KeyE') take(); if (/^Digit[1-5]$/.test(e.code)) game.swap(me, ORDER[e.code.at(-1) - 1]);
   });
-  addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Tab' && $('board').classList.contains('peek')) show($('board'), false); });
+  addEventListener('keyup', (e) => { if (playing()) e.preventDefault(); keys[e.code] = false; if (e.code === 'Tab' && $('board').classList.contains('peek')) show($('board'), false); });
   const view = $('view'), turnBy = (dx, dy, k) => { if (!me?.alive || !playing()) return; k *= lookSpeed * camera.fov / baseFov; me.yaw -= dx * k; me.pitch = clamp(me.pitch - dy * k, -1.5, 1.5); };
   document.addEventListener('mousemove', (e) => { if (!touch && playing() && (document.pointerLockElement || free) && Math.abs(e.movementX) < 400) turnBy(e.movementX, e.movementY, 0.0022); });
-  view.addEventListener('mousedown', (e) => { if (touch || !playing()) return; if (!document.pointerLockElement) grab(false); if (e.button === 0) mouseFire = true; if (e.button === 2) mouseAim = true; });
+  view.addEventListener('mousedown', (e) => { if (touch || !playing()) return; if (!document.pointerLockElement) grab(); if (e.button === 0) mouseFire = true; if (e.button === 2) mouseAim = true; });
   addEventListener('mouseup', (e) => { if (e.button === 0) mouseFire = false; if (e.button === 2) mouseAim = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
-  let wheelAt = 0; addEventListener('wheel', (e) => { if (!playing() || !me.alive) return; if (me.gun === 'sniper' && me.aim > 0.5) { zoom = clamp(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 2.5, 9); return; } if (performance.now() - wheelAt > 90 && Math.abs(e.deltaY) > 3) { wheelAt = performance.now(); game.cycle(me, e.deltaY > 0 ? 1 : -1); } }, { passive: true });
+  let wheelAt = 0; addEventListener('wheel', (e) => { if (!playing()) return; e.preventDefault(); if (!me.alive) return; /* Ctrl and the wheel would zoom the page */ if (me.gun === 'sniper' && me.aim > 0.5) { zoom = clamp(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), 2.5, 9); return; } if (performance.now() - wheelAt > 90 && Math.abs(e.deltaY) > 3) { wheelAt = performance.now(); game.cycle(me, e.deltaY > 0 ? 1 : -1); } }, { passive: false });
   const take = () => { if (me?.alive && !game.pickUp(me)) { const i = game.near(me); if (i) say(game.useless(me, i)); } };
 
   /* ---------- Thumbs ---------- */
