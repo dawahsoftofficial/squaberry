@@ -47,6 +47,7 @@ Everything here may be copied and passed on. Each licence was read on the item's
 ## Made by us
 
 - The bazaar and the house: signs, patterns, vehicles, furniture and garden are our own, drawn in code (`made-bazaar.js`, `made-house.js`) and by `design/office-arena/realistic/tools/bazaar_signs.py`. The lettering painted in `tex/bazaar-signs.webp` uses [Noto Nastaliq Urdu](https://fonts.google.com/noto/specimen/Noto+Nastaliq+Urdu) (Google, SIL Open Font Licence 1.1); the font itself isn't shipped.
+- `sound/call-*.mp3` (the announcer): made with [ElevenLabs](https://elevenlabs.io), voice “Xavier - Dominating, Metalic Announcer” from its voice library, then cut and strengthened by `tools/announcer.py`.
 - `sound/shotgun3.mp3` and `shotgun4.mp3`: our own mix (`tools/shotgun.py`) of the CC0 shots and bangs above.
 
 ## Code

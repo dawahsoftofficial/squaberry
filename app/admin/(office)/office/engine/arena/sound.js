@@ -2,14 +2,14 @@
 // has its own volume (KINDS), set from the sound panel and remembered on this computer.
 import { file } from './assets.js';
 
-const CLIPS = 'ammo boom1 boom2 chip1 chip2 empty fall grab health hurt1 hurt2 hurt3 hurt4 land out1 out2 out3 pistol1 pistol2 reload-pistol reload-rocket reload-shotgun reload-smg reload-sniper rocket1 shotgun3 shotgun4 smg1 smg2 smg3 sniper1 sniper2 step1 step2 step3 step4 step5 step6 street thud1 thud2'.split(' ');
+const CLIPS = 'ammo boom1 boom2 call-double call-triple call-quad call-monster call-spree call-rampage call-unstoppable call-legendary call-shutdown chip1 chip2 empty fall grab health hurt1 hurt2 hurt3 hurt4 land out1 out2 out3 pistol1 pistol2 reload-pistol reload-rocket reload-shotgun reload-smg reload-sniper rocket1 shotgun3 shotgun4 smg1 smg2 smg3 sniper1 sniper2 step1 step2 step3 step4 step5 step6 street thud1 thud2'.split(' ');
 
 const clips = {}, last = {}; let ctx = null, main = null, echo = null, air = null;
 /** What you can turn up and down, and how loud each starts. */
 export const KINDS = [['around', 'Street noise', 0.12], ['guns', 'Guns and explosions', 0.8], ['steps', 'Footsteps and reloading', 0.6], ['shouts', 'Shouts when hit', 0.6], ['calls', 'Kill calls and countdown', 0.8]];
 const bus = {}; let level = Object.fromEntries(KINDS.map(([k, , v]) => [k, v])); try { level = { ...level, ...JSON.parse(localStorage.getItem('sq-arena-sound') ?? '{}') }; } catch { /* start with the usual ones */ }
 export const sound = {
-  on: true, set(on) { this.on = on; if (main) main.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.02); if (!on) speechSynthesis?.cancel?.(); },
+  on: true, set(on) { this.on = on; if (main) main.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.02); },
   level: (kind) => level[kind], setLevel(kind, v) { level[kind] = v; if (bus[kind]) bus[kind].gain.setTargetAtTime(v ** 1.5 * 1.3, ctx.currentTime, 0.02); try { localStorage.setItem('sq-arena-sound', JSON.stringify(level)); } catch { /* storage can be off */ } },
 };
 /** Fetches every recording. This needs no click, only playing does. */
@@ -33,7 +33,7 @@ function run(name, { kind = 'steps', v = 1, pan = 0, rate = 1, wide = 0, room = 
 }
 const any = (n, k, from = 0) => { let i; do i = 1 + from + Math.floor(Math.random() * k); while (k > 1 && i === last[n]); last[n] = i; return n + i; }, often = (k, gap) => { const n = performance.now(); if (n - (last[`t-${k}`] ?? -1e9) < gap) return false; last[`t-${k}`] = n; return true; };
 const beep = (f, d, v) => { if (!ctx || !sound.on) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(bus.calls); o.start(t); o.stop(t + d); };
-const SHOTS = { pistol: [2, 0.8], smg: [3, 0.62], shotgun: [2, 1, 2], sniper: [2, 1], rocket: [1, 0.9] }; let foot = 0, loading = null, fire = 0, blaze = null;
+const SHOTS = { pistol: [2, 0.8], smg: [3, 0.62], shotgun: [2, 1, 2], sniper: [2, 1], rocket: [1, 0.9] }; const SAID = { 'Double kill': 'double', 'Triple kill': 'triple', 'Quad kill': 'quad', 'Monster kill': 'monster', 'Killing spree': 'spree', Rampage: 'rampage', Unstoppable: 'unstoppable', Legendary: 'legendary', 'Shut down': 'shutdown' }; let calling = null, foot = 0, loading = null, fire = 0, blaze = null;
 export const play = {
   shot(gun, v = 1, pan = 0) { if (gun === 'knife') { run('swish', { kind: 'guns', v: 0.7 * v, pan, wide: 0.15 }); return; } if (gun === 'flame') { fire = Math.max(fire, v); return; } const [n, loud, from = 0] = SHOTS[gun]; if (v > 0.02 && often(gun + (v === 1), 40)) run(any(gun, n, from), { kind: 'guns', v: loud * v, pan, wide: 0.05, room: 0.3 + (1 - v) * 0.5, far: v === 1 ? 0 : (1 - v) * 0.75 }); },
   boom(v = 1, pan = 0) { run(any('boom', 2), { kind: 'guns', v, pan, wide: 0.08, room: 0.55, far: (1 - v) * 0.7 }); },
@@ -51,8 +51,8 @@ export const play = {
   /** The last seconds: a tick each, sharper at the end. */
   tick(last) { beep(last ? 1180 : 900, 0.07, last ? 0.2 : 0.13); beep(last ? 590 : 450, 0.05, 0.08); },
   /** "Double kill" and the like: two rising notes, then a voice if the computer has one. */
-  call(words, big = 1) { if (!ctx || !sound.on || level.calls < 0.02) return; [262, 392, 523, 659].slice(0, 1 + Math.min(3, big)).forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.07; o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); const s = ctx.createBiquadFilter(); s.type = 'lowpass'; s.frequency.value = 1500; o.connect(s).connect(g).connect(bus.calls); o.start(t); o.stop(t + 0.55); });
-    try { const u = new SpeechSynthesisUtterance(words), all = speechSynthesis.getVoices(); u.voice = all.find((x) => /^en/i.test(x.lang) && /george|david|ryan|daniel|male/i.test(x.name) && !/female/i.test(x.name)) ?? all.find((x) => /^en/i.test(x.lang)) ?? null; u.lang = 'en-GB'; u.pitch = 0.55; u.rate = 1.02; u.volume = Math.min(1, level.calls); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* no voice: the notes are enough */ } },
+  /** The announcer. One call at a time: a new one cuts the last one short. */
+  call(words) { try { calling?.stop(); } catch { /* already over */ } calling = run(`call-${SAID[words]}`, { kind: 'calls', v: 1.1 }); },
   count(end) { beep(end ? 880 : 520, end ? 0.4 : 0.12, 0.09); },
   street(on) { if (on && !air && ctx && clips.street) { const g = ctx.createGain(), s = ctx.createBufferSource(); s.buffer = clips.street; s.loop = true; g.gain.value = 0.0001; g.gain.setTargetAtTime(0.42, ctx.currentTime, 0.8); s.connect(g).connect(bus.around); s.start(); air = { s, g }; } else if (!on && air) { const a = air; air = null; a.g.gain.setTargetAtTime(0, ctx.currentTime, 0.2); a.s.stop(ctx.currentTime + 1); } },
 };
