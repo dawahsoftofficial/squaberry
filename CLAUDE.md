@@ -121,4 +121,4 @@ The privacy policy (`app/(site)/privacy/page.tsx`, `#form` section) states exact
 
 ## Deployment
 
-Ploi: a daemon runs `npm run start` on 127.0.0.1:3090 and nginx proxies to it. Full steps are in `deploy/ploi-deploy.md`; the live nginx settings are Ploi's own version: never paste `deploy/nginx-ploi.conf` over them, it's only an example for a new server. After deploying, run `npm run db:migrate` and then `npm run db:portfolio` once so production has the showcase projects and their pages. Production's `.env` must set `NEXT_PUBLIC_MEDIA_URL` before the build, or images are served unresized from the server.
+Ploi: a daemon runs `npm run start` on 127.0.0.1:3090 and nginx proxies to it. Full steps are in `deploy/ploi-deploy.md`; the live nginx settings are Ploi's own version: never paste `deploy/nginx-ploi.conf` over them, it's only an example for a new server. Each deploy runs `npm run db:migrate` before the build. After the first deploy, run `npm run db:portfolio` once so production has the showcase projects and their pages. Production's `.env` must set `NEXT_PUBLIC_MEDIA_URL` before the build, or images are served unresized from the server.

@@ -1,8 +1,8 @@
 # Deploying squaberry.co.uk on Ploi
 
 The site is a Next.js app: a Node.js server (kept running by a Ploi daemon) behind nginx, with a
-DigitalOcean managed MySQL database. Paths below assume the site user `squaberry-wzh0k` and the
-repository at `/home/squaberry-wzh0k/squaberry.co.uk`.
+DigitalOcean managed MySQL database. Paths below assume the site user `squaberry-dmitz` and the
+repository at `/home/squaberry-dmitz/squaberry.co.uk`.
 
 ## 1. Node.js
 
@@ -20,7 +20,7 @@ and run time.
 - `ADMIN_SESSION_SECRET`: a different random value of at least 32 characters, for example the
   output of `openssl rand -base64 48`.
 - `DB_CA_CERT_PATH` (recommended): download the CA certificate from the DigitalOcean database
-  page, save it on the server (e.g. `/home/squaberry-wzh0k/.squaberry/do-ca.crt`) and put its path
+  page, save it on the server (e.g. `/home/squaberry-dmitz/.squaberry/do-ca.crt`) and put its path
   here, so the database server's identity is verified as well as encrypted.
 
 In DigitalOcean, add the server's IP address to the database's **Trusted sources**, or the app
@@ -31,14 +31,15 @@ can't connect.
 Site > Deploy script:
 
 ```sh
-cd /home/squaberry-wzh0k/squaberry.co.uk
-git pull origin main
+cd /home/squaberry-dmitz/squaberry.co.uk
+git fetch origin
+git reset --hard origin/main
 npm ci
-npm run db:migrate
+npm run db:migrate || exit 1
 npm run build
 ```
 
-`npm run db:migrate` is safe to run on every deploy: it only creates missing tables and columns. Run it before the new code starts: since the Drive, deleting or moving a task uses the drive's tables.
+`npm run db:migrate` is safe to run on every deploy: it only creates missing tables and columns. It runs before the build, so new code never starts without its tables; if it fails, `|| exit 1` stops the deploy and the current version keeps running.
 
 After each deploy, restart the daemon (step 4) so it serves the new build. Use the restart
 button on Ploi's Daemons page, or add the restart command Ploi shows for that daemon to the end
@@ -54,8 +55,8 @@ than failing a few times and staying down with a 502.
 Server > Daemons > New daemon:
 
 - Command: `npm run start`
-- Directory: `/home/squaberry-wzh0k/squaberry.co.uk`
-- User: `squaberry-wzh0k`
+- Directory: `/home/squaberry-dmitz/squaberry.co.uk`
+- User: `squaberry-dmitz`
 - Processes: 1
 
 `npm run start` listens on 127.0.0.1:3090 (override with a `PORT` environment variable).
