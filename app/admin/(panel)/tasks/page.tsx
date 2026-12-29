@@ -54,7 +54,7 @@ export default async function TasksPage({ searchParams }: Props) {
       {params.done === 'project_deleted' && <p className="admin-flash" role="status">Project deleted, with its tasks and their files.</p>}
       {params.error === 'confirm' && <p className="admin-flash is-error" role="alert">Tick the box to confirm before deleting the project.</p>}
       {params.error === 'name' && <p className="admin-flash is-error" role="alert">Give the project a name.</p>}
-      <TasksApp key={project?.id ?? 0} projects={projects} project={project} initialColumns={columns} initialTasks={tasks} people={[...new Set(people)]} me={await actorName(access)} openTaskId={tasks.some(task => String(task.id) === params.task) ? Number(params.task) : null} aiReady={taskAiReady()} voiceReady={transcribeReady()} />
+      <TasksApp key={project?.id ?? 0} projects={projects} project={project} initialColumns={columns} initialTasks={tasks} people={[...new Set(people)]} me={await actorName(access)} openTaskId={tasks.some(task => String(task.id) === params.task) ? Number(params.task) : null} aiReady={taskAiReady()} voiceReady={transcribeReady()} leads={hasFullAccess(access)} team={access.kind === 'admin'} />
     </>
   );
 }

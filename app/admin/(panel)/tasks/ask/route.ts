@@ -1,4 +1,5 @@
-import { actorName, canOpen, getAdminAccess } from '@/lib/auth';
+import { actorName, canOpen, getAdminAccess, hasFullAccess } from '@/lib/auth';
+import { listSignoffs, signoffFacts } from '@/lib/signoff';
 import { TaskAiError, askManager, type ManagerPicture, type ManagerTurn } from '@/lib/task-ai';
 import { MAX_MANAGER_PICTURES, MAX_NOTE_LENGTH } from '@/lib/task-meta';
 import { listOpenTasks, listWorkload } from '@/lib/tasks';
@@ -55,9 +56,15 @@ export async function POST(request: Request) {
   if (overLimit(speaker)) return fail(429, 'That’s a lot of messages this hour. Try again a little later.');
 
   try {
-    const [{ projects, people, names }, open, workload] = await Promise.all([vocabulary(projectId), listOpenTasks(), listWorkload()]);
+    // The shared Admin login has no tasks of its own, so it signs off for the whole team. Only the site
+    // admin and Administrators see other people's reports.
+    const [{ projects, people, names }, open, workload, day, reports] = await Promise.all([
+      vocabulary(projectId), listOpenTasks(), listWorkload(),
+      signoffFacts(speaker, access.kind === 'admin' ? 'team' : 'mine'), listSignoffs(hasFullAccess(access) ? null : speaker, 60),
+    ]);
+    const signedOff = reports.filter(report => report.day === day.day).map(report => ({ person: report.author, whole_team: report.scope === 'team', report: report.summary }));
     if (!projects.some(project => project.id === projectId)) return fail(404, 'That project no longer exists. Reload the page.');
-    return Response.json(await askManager(said, pictures, turnsFrom(form.get('history')), { projects, people, names, currentProjectId: projectId, speaker, open, workload }), { headers });
+    return Response.json(await askManager(said, pictures, turnsFrom(form.get('history')), { projects, people, names, currentProjectId: projectId, speaker, open, workload, day, signedOff }), { headers });
   } catch (error) {
     if (error instanceof TaskAiError) return fail(502, error.message);
     console.error('The AI manager failed:', error instanceof Error ? error.message : error);

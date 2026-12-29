@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { addSuggestedTasksAction, correctSpeechAction } from '../../ai-manager-actions';
 import AdminIcon from '../AdminIcon';
 import { onQuestion, takeQuestion } from './ask-manager';
+import { SignedReport, SignOffSteps } from './SignOff';
 import { pictureAccept, shrinkPictures, sortPictures, type Picture } from './pictures';
 import { AutoTextarea, dueLabel, Modal, uploadTaskFile, useFileDrag } from './task-ui';
 import { useDictation } from './useDictation';
@@ -24,6 +25,8 @@ type Props = {
   me: string;
   aiReady: boolean;
   voiceReady: boolean;
+  leads: boolean;
+  team: boolean;
   onAdded: (message: string) => void;
   onOpenTask: (id: number) => void;
   onAssign: (id: number, name: string) => void;
@@ -31,11 +34,11 @@ type Props = {
 };
 type Draft = SuggestedTask & { key: number };
 /** `sent` is what Claude is told was said, when that's more than what's on screen. */
-type Turn = { who: 'me' | 'manager'; text: string; sent?: string; next?: NextTask[] };
+type Turn = { who: 'me' | 'manager'; text: string; sent?: string; next?: NextTask[]; signOff?: { reasons: Record<string, string>; report?: string } };
 
 const LANGUAGE_KEY = 'sq-voice-language';
 const MAX_TURNS = 12;
-const starters = ['What should I work on?', 'What’s overdue or due soon?', 'Which tasks has nobody taken?', 'Review the board', 'Suggest due dates'];
+const starters = ['What should I work on?', 'Anything left for me today?', 'Can I sign off?', 'What’s overdue or due soon?', 'Which tasks has nobody taken?', 'Review the board', 'Suggest due dates'];
 const languages = [
   { code: 'en-PK', label: 'English (Pakistan)' },
   { code: 'en-GB', label: 'English (UK)' },
@@ -47,7 +50,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 
 const firstName = (name: string) => name.split(/\s+/)[0];
 
-export default function AiManager({ projects, project, people, me, aiReady, voiceReady, onAdded, onOpenTask, onAssign, onSetDue }: Props) {
+export default function AiManager({ projects, project, people, me, aiReady, voiceReady, leads, team, onAdded, onOpenTask, onAssign, onSetDue }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -95,7 +98,8 @@ export default function AiManager({ projects, project, people, me, aiReady, voic
     if (loaded.current) sessionStorage.setItem(storageKey, JSON.stringify(turns));
     loaded.current = true;
   }, [turns]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const log = logRef.current; if (log) log.scrollTop = log.scrollHeight; }, [turns, busy, open, reviewing]);
+  // (Not when a reason is typed into a report, which also changes the turns.)
+  useEffect(() => { const log = logRef.current; if (log) log.scrollTop = log.scrollHeight; }, [turns.length, turns.at(-1)?.text, busy, open, reviewing]);
   useEffect(() => {
     if (!speech.listening) return;
     setSeconds(0);
@@ -191,9 +195,12 @@ export default function AiManager({ projects, project, people, me, aiReady, voic
       const answer = (await response.json().catch(() => ({}))) as Partial<ManagerReply> & { error?: string };
       if (!response.ok || !answer.tasks || !answer.next) throw new Error(answer.error || 'The AI manager couldn’t be reached. Try again.');
       const { reply = '', next, tasks } = answer;
+      // Reasons typed into the last report carry over; what was just said wins.
+      const typed = turns.findLast(turn => turn.signOff && !turn.signOff.report)?.signOff?.reasons;
+      const signOff = answer.signOff ? { reasons: { ...typed, ...answer.signOff.reasons } } : undefined;
       const shownPictures = pictures.length ? `${said ? ' ' : ''}[${plural(pictures.length, 'picture')}]` : '';
       const details = [next.length && `Tasks shown: ${JSON.stringify(next.map(({ id, title }) => ({ id, title })))}`, tasks.length && `Tasks drafted, not added yet: ${JSON.stringify(tasks)}`].filter(Boolean).join('\n');
-      say({ who: 'me', text: said + shownPictures }, { who: 'manager', text: reply, sent: details ? `${reply}\n${details}` : reply, next });
+      say({ who: 'me', text: said + shownPictures }, { who: 'manager', text: reply, sent: details ? `${reply}\n${details}` : reply, next, signOff });
       if (said === text.trim()) { setText(''); setAsHeard(null); }
       if (tasks.length) {
         setDrafts(tasks.map(task => ({ ...task, key: nextKey.current++ })));
@@ -227,6 +234,7 @@ export default function AiManager({ projects, project, people, me, aiReady, voic
     clearPictures();
   }
 
+  const updateTurn = (index: number, change: (turn: Turn) => Turn) => setTurns(current => current.map((turn, place) => (place === index ? change(turn) : turn)));
   const updateShown = (id: number, fields: Partial<NextTask>) => setTurns(current => current.map(turn => (turn.next ? { ...turn, next: turn.next.map(item => (item.id === id ? { ...item, ...fields } : item)) } : turn)));
   function assign(task: NextTask) {
     onAssign(task.id, task.suggested);
@@ -369,6 +377,25 @@ export default function AiManager({ projects, project, people, me, aiReady, voic
                             );
                           })}
                         </ul>
+                      )}
+                      {turn.signOff?.report && <SignedReport report={turn.signOff.report} />}
+                      {/* Only the latest one can be filled in. */}
+                      {turn.signOff && !turn.signOff.report && index === turns.findLastIndex(item => item.signOff) && (
+                        <div className="tk-chat-signoff">
+                          <SignOffSteps
+                            leads={leads}
+                            team={team}
+                            head={title => <h3>{title}</h3>}
+                            given={turn.signOff.reasons}
+                            onLoaded={() => window.requestAnimationFrame(() => {
+                              const log = logRef.current;
+                              const card = log?.querySelector('.tk-chat-signoff:not(.is-signed)');
+                              if (log && card) log.scrollTop += card.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+                            })}
+                            onReasons={reasons => updateTurn(index, item => ({ ...item, signOff: { reasons } }))}
+                            onSigned={report => updateTurn(index, item => ({ ...item, signOff: { reasons: {}, report }, sent: `${item.sent ?? item.text}\nThey have now signed off with this report:\n${report}` }))}
+                          />
+                        </div>
                       )}
                     </li>
                   ))}

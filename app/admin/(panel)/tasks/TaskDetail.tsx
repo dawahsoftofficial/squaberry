@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { addCommentAction, deleteCommentAction, getTaskDetailAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
 import Attachments, { DropZone, UploadList, useUploads } from './Attachments';
+import ChildTasks, { type Child } from './ChildTasks';
 import CopyPrompt from './CopyPrompt';
 import { AutoTextarea, initials, Linkify, timeAgo, useFileDrag } from './task-ui';
 import { isClientName } from '@/lib/task-meta';
@@ -14,6 +15,9 @@ import type { Task, TaskAttachment, TaskColumn, TaskComment, TaskProject } from 
 
 type Props = {
   task: Task;
+  /** The card this one sits under, if it's a child task. */
+  parent: Task | null;
+  childTasks: Child[];
   project: TaskProject;
   projects: TaskProject[];
   columns: TaskColumn[];
@@ -24,9 +28,12 @@ type Props = {
   onDelete: () => void;
   onCounts: (counts: { comment_count?: number; attachment_count?: number }) => void;
   onClose: () => void;
+  onAddChild: (title: string) => void;
+  onToggleChild: (child: Child) => void;
+  onOpenTask: (id: number) => void;
 };
 
-export default function TaskDetail({ task, project, projects, columns, people, onSave, onMove, onMoveProject, onDelete, onCounts, onClose }: Props) {
+export default function TaskDetail({ task, parent, childTasks, project, projects, columns, people, onSave, onMove, onMoveProject, onDelete, onCounts, onClose, onAddChild, onToggleChild, onOpenTask }: Props) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
   const [editingNotes, setEditingNotes] = useState(false);
@@ -36,6 +43,7 @@ export default function TaskDetail({ task, project, projects, columns, people, o
   const [forClient, setForClient] = useState(false);
   const [posting, setPosting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [addingChild, setAddingChild] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const { uploads, upload, dismiss } = useUploads(task.id, attachment => setAttachments(current => [...current, attachment]));
   const fileDrag = useFileDrag(files => void upload(files));
@@ -99,7 +107,7 @@ export default function TaskDetail({ task, project, projects, columns, people, o
       }}
     >
       <header className="tk-detail-head">
-        <p className="tk-crumb"><span>{project.name}</span><AdminIcon name="right" /><span>{column?.name ?? 'Task'}</span></p>
+        <p className="tk-crumb"><span>{project.name}</span><AdminIcon name="right" />{parent && <><button type="button" className="tk-text-button" onClick={() => onOpenTask(parent.id)}>{parent.title}</button><AdminIcon name="right" /></>}<span>{column?.name ?? 'Task'}</span></p>
         <button type="button" className="tk-icon-button" aria-label="Close" onClick={onClose}><AdminIcon name="close" /></button>
       </header>
 
@@ -146,6 +154,15 @@ export default function TaskDetail({ task, project, projects, columns, people, o
               </div>
             )}
           </section>
+
+          {!parent && (
+            <section className="tk-detail-section" aria-labelledby="detail-children-label">
+              <h3 id="detail-children-label">Child tasks {childTasks.length > 0 && <b>{childTasks.filter(child => child.done).length}/{childTasks.length}</b>}</h3>
+              <ChildTasks items={childTasks} adding={addingChild} setAdding={setAddingChild} onAdd={onAddChild} onToggle={onToggleChild} onOpen={onOpenTask} />
+              {!addingChild && <button type="button" className="tk-tool tk-add-child" onClick={() => setAddingChild(true)}><AdminIcon name="plus" /> Add a child task</button>}
+              {shared && childTasks.length > 0 && <p className="tk-quiet">The client can’t see child tasks.</p>}
+            </section>
+          )}
 
           <section className="tk-detail-section" aria-labelledby="detail-files-label">
             <h3 id="detail-files-label">Attachments {attachments.length > 0 && <b>{attachments.length}</b>}</h3>
@@ -217,14 +234,14 @@ export default function TaskDetail({ task, project, projects, columns, people, o
             <input id="detail-due" type="date" value={task.due_date ?? ''} onChange={event => onSave({ due: event.target.value || null })} />
           </div>
           {task.created_by && <p className="tk-quiet">Added by {task.created_by}{task.created_at ? `, ${timeAgo(task.created_at)}` : ''}</p>}
-          <CopyPrompt task={task} projectName={project.name} labelled />
+          <CopyPrompt task={task} projectName={project.name} childTasks={childTasks} labelled />
           <button
             type="button"
             className={`admin-button is-small is-danger tk-delete${confirmDelete ? ' is-confirm' : ''}`}
             onBlur={() => setConfirmDelete(false)}
             onClick={() => { if (confirmDelete) onDelete(); else setConfirmDelete(true); }}
           >
-            <AdminIcon name="trash" /> {confirmDelete ? 'Click again to delete' : 'Delete task'}
+            <AdminIcon name="trash" /> {confirmDelete ? (childTasks.length ? `Click again to delete it and ${childTasks.length} child ${childTasks.length === 1 ? 'task' : 'tasks'}` : 'Click again to delete') : 'Delete task'}
           </button>
         </aside>
       </div>

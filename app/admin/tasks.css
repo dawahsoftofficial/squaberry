@@ -471,3 +471,29 @@
 .tk-comment-options label{display:inline-flex;align-items:center;gap:8px;min-height:36px;color:var(--fg-2);font-size:14px;cursor:pointer}
 .tk-comment-options input{width:17px;height:17px;margin:0;accent-color:var(--lav)}
 @media(hover:none){.tk-tool,.tk-link-action,.tk-comment-options label{min-height:44px}}
+
+/* Child tasks, under a card and in the task popup */
+.tk-children{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:4px;cursor:default}
+.tk-card-child{position:absolute;top:7px;right:7px}
+.tk-card > :is(.tk-card-title,.tk-inline-title){width:calc(100% - 26px)}
+.tk-children ul{display:grid;gap:2px;width:100%;margin:0;padding:0;list-style:none}
+.tk-children li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:6px;min-height:30px}
+.tk-children li .tk-avatar{width:22px;height:22px;font-size:10px}
+.tk-tick{position:relative;display:grid;place-items:center;width:20px;height:20px;padding:0;border:1.5px solid var(--a-muted);border-radius:6px;background:none;color:#16241c;cursor:pointer}
+.tk-tick::after{content:'';position:absolute;inset:-6px}
+.tk-tick:hover{border-color:#8fe3b5}
+.tk-tick[aria-checked=true]{border-color:#8fe3b5;background:#8fe3b5}
+.tk-tick .admin-icon{width:14px;height:14px;stroke-width:3}
+.tk-child-title{min-width:0;padding:4px;border:0;border-radius:6px;background:none;color:var(--fg-2);font:inherit;font-size:14px;line-height:1.4;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.tk-child-title:hover{background:rgba(255,255,255,.05);color:var(--fg)}
+.tk-children .is-done .tk-child-title{color:var(--a-muted);text-decoration:line-through}
+.tk-child-input{width:100%;font-size:14px}
+.tk-add-child{justify-self:start}
+.tk-crumb .tk-text-button{overflow-wrap:anywhere;text-align:left}
+@media(hover:none){
+  .tk-children li{min-height:44px}
+  .tk-tick{width:24px;height:24px}
+  .tk-tick::after{inset:-10px}
+  .tk-child-title{min-height:44px}
+  .tk-child-input{min-height:44px;font-size:16px}
+}

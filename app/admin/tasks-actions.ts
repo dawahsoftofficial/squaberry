@@ -165,14 +165,15 @@ export async function deleteColumnAction(id: number): Promise<boolean> {
 
 // --- Tasks ---------------------------------------------------------------------------------------
 
-export type NewTask = { columnId: number; title: string; notes?: string; assignee?: string; due?: string };
+export type NewTask = { columnId: number; parentId?: number; title: string; notes?: string; assignee?: string; due?: string };
 
 export async function createTaskAction(input: NewTask): Promise<number | null> {
   const access = await requireAdmin('tasks');
   const title = text(input?.title, 200);
-  if (!isId(input?.columnId) || !title) return null;
+  if (!isId(input?.columnId) || !title || (input.parentId !== undefined && !isId(input.parentId))) return null;
   const id = await createTask({
     columnId: input.columnId,
+    parentId: input.parentId,
     title,
     notes: longText(input.notes, 4000) || null,
     assignee: text(input.assignee, 80) || null,

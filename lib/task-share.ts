@@ -4,7 +4,7 @@ import { isClientName } from './task-meta';
 import { countClientComments, getSharedProject, listTaskColumns, listTaskComments, listTasks } from './tasks';
 
 // What a client sees through a project's link (/project/<token>). Only what's picked out here leaves the
-// server: no files, no comments the team hasn't marked for the client, and no other projects.
+// server: no files, no child tasks, no comments the team hasn't marked for the client, and no other projects.
 
 export type SharedCard = { id: number; columnId: number; title: string; notes: string; due: string | null; person: string; fromClient: boolean; comments: number };
 export type SharedColumn = { id: number; name: string; done: boolean };
@@ -27,7 +27,7 @@ export async function sharedBoard(token: string): Promise<SharedBoard | null> {
     colour: project.colour,
     canEdit: project.share_mode === 'edit',
     columns: columns.map(column => ({ id: column.id, name: column.name, done: Boolean(column.is_done) })),
-    cards: tasks.map(task => ({
+    cards: tasks.filter(task => !task.parent_id).map(task => ({
       id: task.id, columnId: task.column_id, title: task.title, notes: task.notes ?? '', due: task.due_date,
       person: personName(task.assignee), fromClient: isClientName(task.created_by), comments: comments.get(task.id) ?? 0,
     })),

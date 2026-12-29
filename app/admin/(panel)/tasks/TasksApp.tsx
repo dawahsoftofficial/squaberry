@@ -20,6 +20,7 @@ import AiManager from './AiManager';
 import { onOpenTask } from './ask-manager';
 import { ShareProject } from './LinkTools';
 import AddTask, { type TaskDraft } from './AddTask';
+import type { Child } from './ChildTasks';
 import ProjectSidebar, { ColourPicker } from './ProjectSidebar';
 import TaskCard from './TaskCard';
 import TaskDetail from './TaskDetail';
@@ -30,7 +31,7 @@ import type { Task, TaskColumn, TaskProject } from '@/lib/tasks';
 // keeps its own copy of columns and cards so every change shows at once; the server's copy replaces it
 // whenever the page data refreshes and nothing is still saving.
 
-type Props = { projects: TaskProject[]; project: TaskProject | null; initialColumns: TaskColumn[]; initialTasks: Task[]; people: string[]; me: string; openTaskId: number | null; aiReady: boolean; voiceReady: boolean };
+type Props = { projects: TaskProject[]; project: TaskProject | null; initialColumns: TaskColumn[]; initialTasks: Task[]; people: string[]; me: string; openTaskId: number | null; aiReady: boolean; voiceReady: boolean; leads: boolean; team: boolean };
 // The person filter lasts while the tab is open, so it carries over from project to project.
 const PERSON_KEY = 'sq-tasks-person';
 const NOBODY = '';
@@ -125,7 +126,7 @@ function ColumnMenu({ column, columns, onRename, onToggleDone, onDelete, onMove 
   );
 }
 
-export default function TasksApp({ projects, project, initialColumns, initialTasks, people, me, openTaskId, aiReady, voiceReady }: Props) {
+export default function TasksApp({ projects, project, initialColumns, initialTasks, people, me, openTaskId, aiReady, voiceReady, leads, team }: Props) {
   const router = useRouter();
   usePreventFileNavigation();
   const [columns, setColumns] = useState(initialColumns);
@@ -196,8 +197,15 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   const run = (work: () => Promise<unknown>) => startTransition(async () => { await work(); });
   const detail = tasks.find(task => task.id === detailId) ?? null;
   const doneIds = new Set(columns.filter(column => column.is_done).map(column => column.id));
-  const shownTasks = person === null ? tasks : tasks.filter(task => (task.assignee ?? NOBODY) === person);
-  const openCount = shownTasks.filter(task => !doneIds.has(task.column_id)).length;
+  // Child tasks sit under their card instead of being cards. Filtered to one person, a card also shows when
+  // one of its children is theirs.
+  const isTheirs = (task: Task) => person === null || (task.assignee ?? NOBODY) === person;
+  const childrenOf = (id: number): Child[] => tasks.filter(task => task.parent_id === id).map(task => ({ ...task, done: doneIds.has(task.column_id) }))
+    .sort((a, b) => (a.id < 0 ? 1 : 0) - (b.id < 0 ? 1 : 0) || Math.abs(a.id) - Math.abs(b.id));
+  const theirTasks = tasks.filter(isTheirs);
+  const cardsWithTheirs = new Set(theirTasks.map(task => task.parent_id ?? task.id));
+  const shownTasks = tasks.filter(task => !task.parent_id && cardsWithTheirs.has(task.id));
+  const openCount = theirTasks.filter(task => !doneIds.has(task.column_id)).length;
 
   // --- Cards -------------------------------------------------------------------------------------
   function patch(id: number, changes: Partial<Task>) {
@@ -217,17 +225,46 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   function move(id: number, columnId: number, index: number) {
     setTasks(current => moved(current, id, columnId, index));
     run(() => moveTaskAction(id, columnId, index));
+    const left = doneIds.has(columnId) ? childrenOf(id).filter(child => !child.done).length : 0;
+    if (left) say(`${left} child ${left === 1 ? 'task is' : 'tasks are'} still open on that card.`);
+  }
+
+  function say(message: string) {
+    setNotice(message);
+    window.setTimeout(() => setNotice(current => (current === message ? null : current)), 5000);
+  }
+
+  /** A child starts with its card's person, in the first column that isn't for finished work. */
+  function addChild(card: Task, title: string) {
+    const column = columns.find(item => !item.is_done && item.id > 0) ?? columns[0];
+    if (!column) return;
+    const temp: Task = {
+      id: -Date.now(), project_id: card.project_id, column_id: column.id, parent_id: card.id, title, notes: null, position: 0,
+      assignee: card.assignee, due_date: null, created_by: '', created_at: '', comment_count: 0, attachment_count: 0,
+    };
+    setTasks(current => [...current, temp]);
+    run(async () => {
+      const id = await createTaskAction({ columnId: column.id, parentId: card.id, title, assignee: card.assignee ?? '' }).catch(() => null);
+      if (id) patch(temp.id, { id });
+      else { setTasks(current => current.filter(task => task.id !== temp.id)); say('That child task couldn’t be added. Try again.'); }
+    });
+  }
+
+  function toggleChild(child: Child) {
+    const column = columns.find(item => item.id > 0 && Boolean(item.is_done) !== child.done);
+    if (column) move(child.id, column.id, 0);
+    else say('This project has no column for finished work.');
   }
 
   function remove(id: number) {
     closeDetail();
-    setTasks(current => current.filter(task => task.id !== id));
+    setTasks(current => current.filter(task => task.id !== id && task.parent_id !== id));
     run(() => deleteTaskAction(id));
   }
 
   function moveToProject(id: number, target: TaskProject) {
     closeDetail();
-    setTasks(current => current.filter(task => task.id !== id));
+    setTasks(current => current.filter(task => task.id !== id && task.parent_id !== id));
     run(async () => {
       const done = await moveTaskToProjectAction(id, target.id).catch(() => false);
       setNotice(done ? `Moved to ${target.name}.` : 'That task couldn’t be moved. Try again.');
@@ -265,7 +302,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
 
   async function createFromDraft(value: TaskDraft): Promise<number | null> {
     const temp: Task = {
-      id: -Date.now(), project_id: project?.id ?? 0, column_id: value.columnId, title: value.title.trim(), notes: value.notes.trim() || null, position: 0,
+      id: -Date.now(), project_id: project?.id ?? 0, column_id: value.columnId, parent_id: null, title: value.title.trim(), notes: value.notes.trim() || null, position: 0,
       assignee: value.assignee || null, due_date: value.due || null, created_by: '', created_at: '', comment_count: 0, attachment_count: 0,
     };
     setTasks(current => {
@@ -402,7 +439,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
               <div className="tk-board-title">
                 <i style={{ background: project.colour }} aria-hidden="true" />
                 <h2>{project.name}</h2>
-                <span className="tk-quiet">{openCount} open · {shownTasks.length - openCount} done</span>
+                <span className="tk-quiet">{openCount} open · {theirTasks.length - openCount} done</span>
                 <PersonFilter tasks={tasks} doneIds={doneIds} people={people} person={person} onChange={choosePerson} />
               </div>
               <div className="tk-board-actions">
@@ -474,6 +511,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                         <TaskCard
                           key={task.id}
                           task={task}
+                          childTasks={childrenOf(task.id)}
                           projectName={project.name}
                           done={Boolean(column.is_done)}
                           people={people}
@@ -494,6 +532,9 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                           onMove={direction => { const target = direction < 0 ? left : right; if (target) move(task.id, target.id, 0); }}
                           onFiles={files => void attach(task.id, files)}
                           onDelete={() => remove(task.id)}
+                          onAddChild={title => addChild(task, title)}
+                          onToggleChild={toggleChild}
+                          onOpenTask={setDetailId}
                         />
                       ))}
                       {dragging !== null && spot?.columnId === column.id && spot.index >= visible.length && <li className="tk-drop-end" aria-hidden="true" />}
@@ -543,6 +584,8 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
           me={me}
           aiReady={aiReady}
           voiceReady={voiceReady}
+          leads={leads}
+          team={team}
           onAdded={message => { setNotice(message); window.setTimeout(() => setNotice(null), 8000); router.refresh(); }}
           onOpenTask={setDetailId}
           onAssign={(id, name) => save(id, { assignee: name })}
@@ -555,6 +598,8 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
           <TaskDetail
             key={detail.id}
             task={detail}
+            parent={tasks.find(task => task.id === detail.parent_id) ?? null}
+            childTasks={childrenOf(detail.id)}
             project={project}
             projects={projects}
             columns={columns.filter(column => column.id > 0)}
@@ -565,6 +610,9 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
             onDelete={() => remove(detail.id)}
             onCounts={counts => patch(detail.id, counts)}
             onClose={closeDetail}
+            onAddChild={title => addChild(detail, title)}
+            onToggleChild={toggleChild}
+            onOpenTask={setDetailId}
           />
         )}
       </Modal>

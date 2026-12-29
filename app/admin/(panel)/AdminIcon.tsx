@@ -1,4 +1,4 @@
-import { Bell, BriefcaseBusiness, Building2, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardCopy, CloudUpload, Copy, Download, ExternalLink, Eye, FileText, Globe, GripVertical, ImagePlus, Inbox, KanbanSquare, LayoutDashboard, ListChecks, Lock, LogOut, Maximize2, MessageSquare, Mic, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Plus, Presentation, Settings2, Share2, Sparkles, Square, Trash2, TriangleAlert, User, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { Bell, BriefcaseBusiness, Building2, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardCopy, CloudUpload, Copy, Download, ExternalLink, Eye, FileText, Globe, GripVertical, ImagePlus, Inbox, KanbanSquare, LayoutDashboard, ListChecks, ListPlus, Lock, LogOut, Maximize2, MessageSquare, Mic, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Plus, Presentation, Settings2, Share2, Sparkles, Square, Trash2, TriangleAlert, User, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
 
 // Admin icons, also from Lucide.
 const icons = {
@@ -15,6 +15,7 @@ const icons = {
   tasks: ListChecks,
   settings: Settings2,
   plus: Plus,
+  addChild: ListPlus,
   more: MoreHorizontal,
   grip: GripVertical,
   close: X,

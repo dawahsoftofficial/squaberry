@@ -16,6 +16,8 @@ export type Task = {
   id: number;
   project_id: number;
   column_id: number;
+  /** Set on a child task: the card it sits under. Children never have children. */
+  parent_id: number | null;
   title: string;
   notes: string | null;
   position: number;
@@ -204,7 +206,7 @@ export async function deleteTaskColumn(id: number): Promise<boolean> {
 
 export async function listTasks(projectId: number): Promise<Task[]> {
   const [rows] = await db().execute<Row<Task>[]>(
-    `SELECT t.id, t.project_id, t.column_id, t.title, t.notes, t.position, t.assignee, DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date,
+    `SELECT t.id, t.project_id, t.column_id, t.parent_id, t.title, t.notes, t.position, t.assignee, DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date,
        t.created_by, t.created_at,
        (SELECT COUNT(*) FROM task_comments m WHERE m.task_id = t.id) AS comment_count,
        (SELECT COUNT(*) FROM task_attachments a WHERE a.task_id = t.id) AS attachment_count
@@ -214,12 +216,12 @@ export async function listTasks(projectId: number): Promise<Task[]> {
   return rows.map(row => ({ ...row, comment_count: Number(row.comment_count), attachment_count: Number(row.attachment_count) }));
 }
 
-export type OpenTask = { id: number; project_id: number; title: string; notes: string | null; column_name: string; assignee: string | null; due_date: string | null; created_at: string; started: boolean; idle_days: number };
+export type OpenTask = { id: number; project_id: number; parent_title: string | null; title: string; notes: string | null; column_name: string; assignee: string | null; due_date: string | null; created_at: string; started: boolean; idle_days: number };
 
 /** Every unfinished task on every board, soonest due first (the AI manager's view of the work). */
 export async function listOpenTasks(limit = 300): Promise<OpenTask[]> {
   const [rows] = await db().query<Row<OpenTask>[]>(
-    `SELECT t.id, t.project_id, t.title, LEFT(t.notes, 240) AS notes, c.name AS column_name, t.assignee,
+    `SELECT t.id, t.project_id, (SELECT o.title FROM tasks o WHERE o.id = t.parent_id) AS parent_title, t.title, LEFT(t.notes, 240) AS notes, c.name AS column_name, t.assignee,
        DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date, DATE_FORMAT(t.created_at, '%Y-%m-%d') AS created_at,
        c.sort_order > (SELECT MIN(f.sort_order) FROM task_columns f WHERE f.project_id = t.project_id) AS started,
        DATEDIFF(CURRENT_TIMESTAMP, t.updated_at) AS idle_days
@@ -245,15 +247,22 @@ export async function getTaskProjectId(taskId: number): Promise<number | null> {
   return rows[0]?.project_id ?? null;
 }
 
-export async function createTask(input: { columnId: number; title: string; notes: string | null; assignee: string | null; dueDate: string | null; createdBy: string }): Promise<number | null> {
+/** True for a card on the board, false for a child task (clients aren't shown those). */
+export async function isCard(taskId: number): Promise<boolean> {
+  const [rows] = await db().execute<RowDataPacket[]>('SELECT 1 FROM tasks WHERE id = ? AND parent_id IS NULL', [taskId]);
+  return rows.length > 0;
+}
+
+export async function createTask(input: { columnId: number; parentId?: number | null; title: string; notes: string | null; assignee: string | null; dueDate: string | null; createdBy: string }): Promise<number | null> {
   const column = await getColumn(input.columnId);
   if (!column) return null;
+  if (input.parentId && (!(await isCard(input.parentId)) || (await getTaskProjectId(input.parentId)) !== column.project_id)) return null;
   // New cards go to the top of their column.
   await db().execute('UPDATE tasks SET position = position + 1 WHERE column_id = ?', [column.id]);
   const [result] = await db().execute<ResultSetHeader>(
-    `INSERT INTO tasks (project_id, column_id, title, notes, status, position, assignee, due_date, created_by, completed_at)
-     VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ${column.is_done ? 'CURRENT_TIMESTAMP' : 'NULL'})`,
-    [column.project_id, column.id, input.title, input.notes, statusFor(column), input.assignee, input.dueDate, input.createdBy],
+    `INSERT INTO tasks (project_id, column_id, title, notes, status, position, assignee, due_date, created_by, parent_id, completed_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ${column.is_done ? 'CURRENT_TIMESTAMP' : 'NULL'})`,
+    [column.project_id, column.id, input.title, input.notes, statusFor(column), input.assignee, input.dueDate, input.createdBy, input.parentId ?? null],
   );
   return result.insertId;
 }
@@ -269,9 +278,9 @@ export async function updateTask(id: number, fields: { title?: string; notes?: s
   await db().execute(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
 }
 
-/** Deletes a task (comments and attachment rows cascade). Returns the attachments' object keys. */
+/** Deletes a task (its child tasks, comments and attachment rows cascade). Returns the attachments' object keys. */
 export async function deleteTask(id: number): Promise<string[]> {
-  const [files] = await db().execute<Row<{ object_key: string }>[]>('SELECT object_key FROM task_attachments WHERE task_id = ?', [id]);
+  const [files] = await db().execute<Row<{ object_key: string }>[]>('SELECT a.object_key FROM task_attachments a JOIN tasks t ON t.id = a.task_id WHERE t.id = ? OR t.parent_id = ?', [id, id]);
   await db().execute('DELETE FROM tasks WHERE id = ?', [id]);
   return files.map(file => file.object_key);
 }
@@ -304,7 +313,10 @@ export async function moveTask(id: number, columnId: number, index: number): Pro
   }
 }
 
-/** Moves a task to the top of another project: its first open column, or its done one if the task is finished. */
+/**
+ * Moves a task to the top of another project: its first open column, or its done one if the task is finished.
+ * Its child tasks go with it; a child moved by itself becomes a card of its own.
+ */
 export async function moveTaskToProject(id: number, projectId: number): Promise<boolean> {
   await ensureColumns(projectId);
   const [rows] = await db().execute<Row<{ project_id: number; is_done: number | null }>[]>(
@@ -312,11 +324,27 @@ export async function moveTaskToProject(id: number, projectId: number): Promise<
     [id],
   );
   const columns = await listTaskColumns(projectId);
-  const column = columns.find(item => Boolean(item.is_done) === Boolean(rows[0]?.is_done)) ?? columns[0];
+  const columnFor = (isDone: unknown) => columns.find(item => Boolean(item.is_done) === Boolean(isDone)) ?? columns[0];
+  const column = columnFor(rows[0]?.is_done);
   if (!rows[0] || !column) return false;
   if (rows[0].project_id === projectId) return true;
-  await db().execute('UPDATE tasks SET position = position + 1 WHERE column_id = ?', [column.id]);
-  await db().execute('UPDATE tasks SET project_id = ?, column_id = ?, status = ?, position = 0 WHERE id = ?', [projectId, column.id, statusFor(column), id]);
+  const [children] = await db().execute<Row<{ id: number; is_done: number | null }>[]>('SELECT t.id, c.is_done FROM tasks t LEFT JOIN task_columns c ON c.id = t.column_id WHERE t.parent_id = ?', [id]);
+  const connection = await db().getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute('UPDATE tasks SET position = position + 1 WHERE column_id = ?', [column.id]);
+    await connection.execute('UPDATE tasks SET project_id = ?, column_id = ?, status = ?, position = 0, parent_id = NULL WHERE id = ?', [projectId, column.id, statusFor(column), id]);
+    for (const child of children) {
+      const target = columnFor(child.is_done);
+      await connection.execute('UPDATE tasks SET project_id = ?, column_id = ?, status = ? WHERE id = ?', [projectId, target.id, statusFor(target), child.id]);
+    }
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
   return true;
 }
 

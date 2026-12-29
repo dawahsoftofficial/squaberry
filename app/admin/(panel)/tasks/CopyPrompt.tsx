@@ -8,9 +8,9 @@ import type { Task } from '@/lib/tasks';
 
 // Copies a prompt for the task (title, details, comments and file names) to paste into an AI.
 
-async function build(task: Task, projectName: string): Promise<string> {
+async function build(task: Task, projectName: string, children?: { title: string; done: boolean }[]): Promise<string> {
   const extras = task.comment_count || task.attachment_count ? await getTaskDetailAction(task.id) : { comments: [], attachments: [] };
-  return taskPrompt(task, projectName, extras);
+  return taskPrompt(task, projectName, { ...extras, children });
 }
 
 async function copy(text: Promise<string>) {
@@ -20,7 +20,7 @@ async function copy(text: Promise<string>) {
   } else await navigator.clipboard.writeText(await text);
 }
 
-export default function CopyPrompt({ task, projectName, labelled = false }: { task: Task; projectName: string; labelled?: boolean }) {
+export default function CopyPrompt({ task, projectName, childTasks, labelled = false }: { task: Task; projectName: string; childTasks?: { title: string; done: boolean }[]; labelled?: boolean }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   useEffect(() => {
     if (state === 'idle') return;
@@ -34,7 +34,7 @@ export default function CopyPrompt({ task, projectName, labelled = false }: { ta
       className={labelled ? 'admin-button is-small tk-copy-prompt' : `tk-icon-button tk-copy-prompt${state === 'copied' ? ' is-copied' : ''}`}
       aria-label={labelled ? undefined : `${label}: “${task.title}”`}
       title={labelled ? undefined : label}
-      onClick={() => copy(build(task, projectName)).then(() => setState('copied'), () => setState('failed'))}
+      onClick={() => copy(build(task, projectName, childTasks)).then(() => setState('copied'), () => setState('failed'))}
     >
       <AdminIcon name={state === 'copied' ? 'check' : 'copyPrompt'} />
       {labelled && ` ${label}`}

@@ -54,6 +54,7 @@ const addedColumns = {
   ],
   tasks: [
     ['column_id', 'INT UNSIGNED NULL AFTER status'],
+    ['parent_id', 'INT UNSIGNED NULL AFTER completed_at'],
   ],
   task_projects: [
     ['is_inbox', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER sort_order'],
@@ -89,6 +90,14 @@ for (const [table, columns] of Object.entries(addedColumns)) {
     await connection.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${name}\` ${definition}`);
     console.log(`Added ${table}.${name}`);
   }
+}
+// Child tasks go when the task above them is deleted.
+const [parentKey] = await connection.query(
+  "SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tasks' AND CONSTRAINT_NAME = 'fk_tasks_parent'",
+);
+if (!parentKey.length) {
+  await connection.query('ALTER TABLE tasks ADD CONSTRAINT fk_tasks_parent FOREIGN KEY (parent_id) REFERENCES tasks (id) ON DELETE CASCADE');
+  console.log('Added fk_tasks_parent');
 }
 // Team roles added after team_users was created: widen the ENUM (existing values keep their meaning).
 const [roleColumn] = await connection.query(

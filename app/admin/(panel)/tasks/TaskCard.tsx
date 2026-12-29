@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import AdminIcon from '../AdminIcon';
+import ChildTasks, { type Child } from './ChildTasks';
 import CopyPrompt from './CopyPrompt';
 import { AutoTextarea, dueLabel, initials, Linkify, useFileDrag, useMenu } from './task-ui';
 import { isClientName } from '@/lib/task-meta';
@@ -13,6 +14,7 @@ import type { Task } from '@/lib/tasks';
 
 type Props = {
   task: Task;
+  childTasks: Child[];
   projectName: string;
   done: boolean;
   people: string[];
@@ -29,6 +31,9 @@ type Props = {
   onMove: (direction: -1 | 1) => void;
   onFiles: (files: File[]) => void;
   onDelete: () => void;
+  onAddChild: (title: string) => void;
+  onToggleChild: (child: Child) => void;
+  onOpenTask: (id: number) => void;
 };
 
 function Assign({ task, people, onSave }: Pick<Props, 'task' | 'people' | 'onSave'>) {
@@ -65,7 +70,7 @@ function Assign({ task, people, onSave }: Pick<Props, 'task' | 'people' | 'onSav
 }
 
 /** Two clicks: the bin turns into "Delete?" and goes back by itself if it isn't pressed again. */
-function QuickDelete({ title, onDelete }: { title: string; onDelete: () => void }) {
+function QuickDelete({ title, childCount, onDelete }: { title: string; childCount: number; onDelete: () => void }) {
   const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (!asking) return;
@@ -76,20 +81,21 @@ function QuickDelete({ title, onDelete }: { title: string; onDelete: () => void 
     <button
       type="button"
       className={`tk-icon-button tk-card-delete${asking ? ' is-confirm' : ''}`}
-      aria-label={asking ? `Delete “${title}” for good` : `Delete “${title}”`}
+      aria-label={asking ? `Delete “${title}”${childCount ? ` and its ${childCount} child ${childCount === 1 ? 'task' : 'tasks'}` : ''} for good` : `Delete “${title}”`}
       title={asking ? 'Click again to delete for good' : 'Delete'}
       onClick={() => { if (asking) onDelete(); else setAsking(true); }}
       onBlur={() => setAsking(false)}
     >
-      {asking ? 'Delete?' : <AdminIcon name="trash" />}
+      {asking ? (childCount ? `Delete all ${childCount + 1}?` : 'Delete?') : <AdminIcon name="trash" />}
     </button>
   );
 }
 
 export default function TaskCard(props: Props) {
-  const { task, done, people, dragging, dropBefore, onOpen, onSave, onFiles } = props;
+  const { task, childTasks, done, people, dragging, dropBefore, onOpen, onSave, onFiles } = props;
   const [editing, setEditing] = useState<'title' | 'notes' | null>(null);
   const [draft, setDraft] = useState('');
+  const [addingChild, setAddingChild] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
   const notesRef = useRef<HTMLParagraphElement>(null);
@@ -133,7 +139,7 @@ export default function TaskCard(props: Props) {
       data-card
       data-dragging={dragging ? '' : undefined}
       className={`tk-card${saving ? ' is-saving' : ''}${dropBefore ? ' has-drop-before' : ''}${fileOver ? ' is-file-over' : ''}${editing ? ' is-editing' : ''}`}
-      draggable={!editing && !saving}
+      draggable={!editing && !addingChild && !saving}
       onDragStart={props.onDragStart}
       onDragEnd={props.onDragEnd}
       {...fileDrag.props}
@@ -143,6 +149,7 @@ export default function TaskCard(props: Props) {
         onOpen();
       }}
     >
+      {!saving && <button type="button" className="tk-icon-button tk-card-child" aria-label={`Add a child task to “${task.title}”`} title="Add a child task" onClick={() => setAddingChild(true)}><AdminIcon name="addChild" /></button>}
       {editing === 'title' ? (
         <AutoTextarea
           className="tk-inline-input tk-inline-title"
@@ -188,6 +195,8 @@ export default function TaskCard(props: Props) {
         </div>
       ) : null}
 
+      <ChildTasks items={childTasks} limit={5} adding={addingChild} setAdding={setAddingChild} onAdd={props.onAddChild} onToggle={props.onToggleChild} onOpen={props.onOpenTask} />
+
       <div className="tk-card-foot">
         {due && <span className={`tk-due ${done ? '' : due.tone}`}>{due.text}</span>}
         {isClientName(task.created_by) && <span className="tk-client-tag" title={`Added by ${task.created_by}`}>From client</span>}
@@ -195,8 +204,8 @@ export default function TaskCard(props: Props) {
         {task.attachment_count > 0 && <span className="tk-count-chip" title={`${task.attachment_count} attachments`}><AdminIcon name="paperclip" />{task.attachment_count}</span>}
         {!task.notes && !saving && editing !== 'notes' && <button type="button" className="tk-add-notes" onClick={() => start('notes')}>+ Description</button>}
         <span className="tk-foot-space" />
-        {!saving && <QuickDelete title={task.title} onDelete={props.onDelete} />}
-        {!saving && <CopyPrompt task={task} projectName={props.projectName} />}
+        {!saving && <QuickDelete title={task.title} childCount={childTasks.length} onDelete={props.onDelete} />}
+        {!saving && <CopyPrompt task={task} projectName={props.projectName} childTasks={childTasks} />}
         {!saving && <Assign task={task} people={people} onSave={onSave} />}
         {!saving && <button type="button" className="tk-icon-button" aria-label={`Open “${task.title}”`} title="Open" onClick={onOpen}><AdminIcon name="open" /></button>}
       </div>

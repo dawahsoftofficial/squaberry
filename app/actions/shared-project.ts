@@ -3,7 +3,7 @@
 import { linkBusy } from '@/lib/task-links';
 import { clientName } from '@/lib/task-meta';
 import { openSharedProject, sharedComments, type SharedComment } from '@/lib/task-share';
-import { addTaskComment, createTask, getTaskProjectId, listTaskColumns, moveTask, updateTask } from '@/lib/tasks';
+import { addTaskComment, createTask, getTaskProjectId, isCard, listTaskColumns, moveTask, updateTask } from '@/lib/tasks';
 
 // Changes a client makes through a project's link. There's no sign-in, so every action looks the link up
 // again: it must still be open, allow changes, and own the task being touched. Clients can add, edit, move
@@ -26,7 +26,7 @@ function date(value: unknown): string | null {
 async function editable(token: string, taskId?: number) {
   const project = await openSharedProject(token);
   if (project?.share_mode !== 'edit') return null;
-  if (taskId !== undefined && (!isId(taskId) || (await getTaskProjectId(taskId)) !== project.id)) return null;
+  if (taskId !== undefined && (!isId(taskId) || (await getTaskProjectId(taskId)) !== project.id || !(await isCard(taskId)))) return null;
   return project;
 }
 
@@ -79,6 +79,6 @@ export async function addSharedCommentAction(token: string, id: number, input: {
 /** The comments a client can see on a task. Works on view-only links too. */
 export async function getSharedCommentsAction(token: string, id: number): Promise<SharedComment[]> {
   const project = await openSharedProject(token);
-  if (!project || !isId(id) || (await getTaskProjectId(id)) !== project.id) return [];
+  if (!project || !isId(id) || (await getTaskProjectId(id)) !== project.id || !(await isCard(id))) return [];
   return sharedComments(id);
 }
