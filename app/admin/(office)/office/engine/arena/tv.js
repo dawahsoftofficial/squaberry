@@ -53,7 +53,7 @@ function cracks() {
 /** The television. */
 export function createTv(stage, scene) {
   let glass = null;
-  const p = player(stage, scene, { title: 'Television', W: 640, H: 480, list: CLIPS.join(','), loud: 70, reach: 11 }); let on = false;
+  const p = player(stage, scene, { title: 'Television', W: 640, H: 480, list: CLIPS.join(','), loud: 84, reach: 11 }); let on = false;
   return {
     stop: p.stop, get playing() { return p.playing; }, close() { p.close(); if (glass) { glass.removeFromParent(); glass.geometry.dispose(); glass.material.map.dispose(); glass.material.dispose(); } },
     /** `broken`: somebody has shot it. After the camera has moved for this frame. `near`: somebody is in a match and could see it. */
