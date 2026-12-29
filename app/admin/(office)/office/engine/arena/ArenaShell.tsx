@@ -24,7 +24,8 @@ function ArenaShell() {
         <h2 id="a-intro-title" tabIndex={-1}>5-minute match</h2>
         <p id="a-who" role="status" />
         <fieldset><legend>Who you look like</legend><div className="chips" id="a-pick-look" /></fieldset>
-        <p className="ar-note" id="a-goal">The most knock-outs wins. Walk over a gun to pick it up. Bots fill the empty places.</p>
+        <div className="chips" id="a-bots-pick"><label className="pick"><input type="checkbox" id="a-with-bots" /><span>Add bots</span></label></div>
+        <p className="ar-note" id="a-goal">The most knock-outs wins. Walk over a gun to pick it up.</p>
         <div className="acts"><button className="ar-btn" id="a-play" disabled>Play</button><button type="button" className="ar-btn ghost" id="a-back">Back</button></div>
         <div id="a-loading"><div id="a-loadbar"><span /></div><p className="ar-note" id="a-load" role="status">Loading the street…</p></div>
       </form>
@@ -58,7 +59,7 @@ function ArenaShell() {
           <p>The match carries on without you, and people can still hit you.</p>
           <dl className="keys" />
           <div className="ar-field"><label htmlFor="a-speed">Look speed</label><input id="a-speed" type="range" min="0.3" max="2.5" step="0.1" defaultValue="1" /></div>
-          <div className="acts"><button type="button" className="ar-btn" id="a-resume">Carry on</button><button type="button" className="ar-btn ghost" id="a-quit">Leave the match</button></div>
+          <div className="acts"><button type="button" className="ar-btn" id="a-resume">Carry on</button><button type="button" className="ar-btn ghost" id="a-bots">Add bots</button><button type="button" className="ar-btn ghost" id="a-quit">Leave the match</button></div>
           <p className="ar-note" id="a-lock-note" role="status" />
         </div>
       </div>

@@ -47,9 +47,10 @@ export function createArena({ send, clog, me: myId, short, named, leave: toOffic
   /** Who else is in, for the start screen and the result. */
   function drawStatus() {
     const others = status.ids.filter((id) => id !== myId()), who = named(others), are = others.length > 1 ? 'are' : 'is', left = Math.max(0, Math.round(status.left - (performance.now() - statusAt) / 1000));
-    const line = !others.length ? '' : status.phase === 'wait' ? `${who} ${are} in. Starts in ${left} seconds.` : status.phase === 'count' ? `${who} ${are} just starting.` : `${who} ${are} playing now, ${minutes(left)} left.`;
-    if (mode === 'lobby') put($('who'), line || 'Nobody else is in yet.'); if (mode === 'over' && winners) put($('board-sub'), line ? `${placed} ${line}` : placed);
+    const line = !others.length ? '' : status.open ? `${who} ${are} in, waiting for one more.` : status.phase === 'wait' ? `${who} ${are} in. Starts in ${left} seconds.` : status.phase === 'count' ? `${who} ${are} just starting.` : `${who} ${are} playing now, ${minutes(left)} left.`;
+    if (mode === 'lobby') { show($('bots-pick'), !others.length); put($('who'), line || ($('with-bots').checked ? 'Nobody else is in yet. Bots will play too.' : 'Nobody else is in yet. The round starts when someone joins you.')); } if (mode === 'over' && winners) put($('board-sub'), line ? `${placed} ${line}` : placed);
   }
+  listen($('with-bots'), 'change', () => drawStatus());
   let winners = null, placed = '';
   const beat = setInterval(() => { if (mode === 'lobby' || mode === 'over') drawStatus(); }, 1000);
   const note = (text) => { show($('loading'), Boolean(text) || !loaded); show($('loadbar'), !loaded); put($('load'), text); };
@@ -101,7 +102,7 @@ async function run() {
   /* ---------- What happens when the game says so ---------- */
   let me = null, overAt = 0, kick = 0, kickYaw = 0, shake = 0, eyeY = 1.5, bob = 0, stepAt = 0, deathCam = null, dip = 0, drawn = 0, lastPing = 0, cycle = 1, sunlit = 1;
   const dropPerson = (p) => { const a = people.get(p); if (a.tag) { a.tag.material.map.dispose(); a.tag.material.dispose(); } a.dispose(); people.delete(p); }, clearPeople = () => { for (const p of [...people.keys()]) dropPerson(p); };
-  let counted = 0, worn = '';
+  let counted = 0, worn = '', botsOn = false;
   const v3 = new THREE.Vector3(), muzzleOf = (a, gun) => (a?.guns[gun] ? a.guns[gun].localToWorld(v3.set(...HOLD[gun].muzzle)) : null);
   const events = {
     /** Joined, or a new round: everything is where it starts. */
@@ -109,9 +110,10 @@ async function run() {
       if (mode === 'closed' || mode === 'lobby') { send({ t: 'arena-leave' }); online.stop(); return; }
       mode = 'match'; winners = null; stand.visible = false; shown.root.removeFromParent(); body.classList.remove('is-intro', 'is-over'); for (const id of ['intro', 'controls', 'board', 'link']) show($(id), false); show($('hud'), true); show($('touch'), touch);
       for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; mine();
-      if (game.state === 'wait') say('Have a look around while the others join'); else if (game.state === 'play') say('Walk over a gun to pick it up');
+      if (game.state === 'wait') { if (online.end) say('Have a look around while the others join'); } else if (game.state === 'play') say('Walk over a gun to pick it up');
     },
-    who() {
+    who({ fresh }) {
+      if (!fresh && online.bots !== botsOn) say(online.bots ? 'Bots added' : 'Bots removed'); botsOn = online.bots; put($('bots'), botsOn ? 'Remove bots' : 'Add bots');
       for (const p of [...people.keys()]) if (!game.players.includes(p) || people.get(p).id !== p.look) dropPerson(p);
       for (const p of game.players) { if (!p.bot) p.name = short(p.name); if (people.has(p)) continue; const a = new Person(p.look); a.walked = 0; if (!p.me) { a.tag = tag(p.name); a.tag.position.y = 1.92; a.root.add(a.tag); } scene.add(a.root); a.root.visible = false; people.set(p, a); }
       me = online.me; if (worn !== me.look) { worn = me.look; wear(worn); } drawBoard();
@@ -142,7 +144,7 @@ async function run() {
     reload({ p }) { const [v, s] = p.me ? [1, 0] : where(p); play.reload(p.gun, p.me ? 1 : v * 0.7, s); }, swap({ p }) { if (p.me) { drawn = 0; cycle = 1; play.stop(); play.swap(); zoom = GUNS.sniper.zoom; } }, empty({ p }) { if (p.me) play.empty(); },
     jump({ p }) { const [v, s] = p.me ? [1, 0] : where(p); play.jump(v, s); }, land({ p, hard }) { const [v, s] = p.me ? [1, 0] : where(p); play.land(v, s); if (p.me && !calm) dip = Math.min(0.16, hard * 0.014); },
     over({ rows }) {
-      mode = 'over'; for (const k in keys) keys[k] = false; touchReset(); closeMenu(); show($('board'), false); body.classList.add('is-over'); $('big').className = ''; put($('big'), 'Time!'); play.count(true); for (const r of rows) if (!r.bot) r.name = short(r.name);
+      mode = 'over'; $('with-bots').checked = false; for (const k in keys) keys[k] = false; touchReset(); closeMenu(); show($('board'), false); body.classList.add('is-over'); $('big').className = ''; put($('big'), 'Time!'); play.count(true); for (const r of rows) if (!r.bot) r.name = short(r.name);
       setTimeout(() => { if (mode !== 'over') return; document.exitPointerLock?.(); put($('big'), ''); crown(rows); board(true, rows); }, 1100);
     },
   };
@@ -155,19 +157,20 @@ async function run() {
   /* ---------- Joining, the menu and scores ---------- */
   let menu = false, free = false;
   const inMatch = () => mode === 'joining' || mode === 'match' || mode === 'lost';
-  const join = () => { online.you = myId(); return send({ t: 'arena-join', look }); };
+  const join = (bots) => { online.you = myId(); return send({ t: 'arena-join', look, bots }); };
   const begin = () => {
-    if (!loaded) return; if (!join()) return note('You’re not connected yet. Try again in a moment.'); note('');
+    if (!loaded) return; if (!join($('with-bots').checked)) return note('You’re not connected yet. Try again in a moment.'); note('');
     mode = 'joining'; wake(); play.street(true); fx.wipe(); document.activeElement?.blur(); void enter();
   };
   /** To the start screen, for another look or another match. */
   const lobby = (text = '') => {
-    if (inMatch()) send({ t: 'arena-leave' }); navigator.keyboard?.unlock?.(); online.stop(); mode = 'lobby'; winners = null; stand.visible = false; menu = false; for (const i of [...finds.keys()]) dropItem(i); clearPeople(); me = null; body.classList.add('is-intro'); body.classList.remove('is-over');
+    if (inMatch()) send({ t: 'arena-leave' }); navigator.keyboard?.unlock?.(); online.stop(); mode = 'lobby'; $('with-bots').checked = false; winners = null; stand.visible = false; menu = false; for (const i of [...finds.keys()]) dropItem(i); clearPeople(); me = null; body.classList.add('is-intro'); body.classList.remove('is-over');
     for (const id of ['hud', 'touch', 'menu', 'board', 'link']) show($(id), false); show($('intro'), true); show($('controls'), true); play.street(false); play.stop(); showLook(); $('scope').style.visibility = 'hidden'; $('ouch').style.opacity = 0; note(text); drawStatus(); if (document.pointerLockElement) document.exitPointerLock();
   };
   const quit = () => { lobby(); toOffice(); };
   const openMenu = () => { if (menu || !inMatch()) return; menu = true; for (const k in keys) keys[k] = false; touchReset(); put($('lock-note'), ''); show($('menu'), true); if (document.pointerLockElement) document.exitPointerLock(); $('resume').focus(); };
   const closeMenu = () => { menu = false; show($('menu'), false); };
+  const setBots = (on) => send({ t: 'arena-bots', on }), alone = () => game.state === 'wait' && !online.end; // `alone`: nobody to play against yet
   const resume = () => { wake(); closeMenu(); document.activeElement?.blur(); };
   /* Going in: the mouse, full screen, then the keys. */
   // Every key the browser might use, so Ctrl+W, Ctrl+T and the like reach the game. Not Esc, so one press still gets you out, nor the Windows key.
@@ -192,6 +195,7 @@ async function run() {
     $('rows').innerHTML = rows.map((p) => `<tr class="${p.me ? 'me' : ''}"><td style="--c:${colorOf(p)}"><i></i>${esc(p.name)}</td><td>${p.score}</td><td>${p.outs}</td></tr>`).join(''); show(b, true); if (final) $('again').focus();
   };
   listen($('intro'), 'submit', (e) => { e.preventDefault(); begin(); }); listen($('again'), 'click', begin); for (const id of ['quit', 'done']) listen($(id), 'click', quit);
+  listen($('bots'), 'click', () => setBots(!botsOn));
   listen($('resume'), 'click', async () => { $('resume').disabled = true; await enter(); $('resume').disabled = false; if (!inMatch()) document.exitPointerLock?.(); else if (touch || document.hasFocus()) resume(); });
   const actions = { sound(b) { wake(); sound.set(!sound.on); b.setAttribute('aria-pressed', sound.on); }, async full() { if (document.fullscreenElement) document.exitFullscreen(); else await goFull(); }, menu: openMenu };
   if (quiet) { sound.set(false); host.querySelector('[data-act=sound]').setAttribute('aria-pressed', false); }
@@ -212,7 +216,7 @@ async function run() {
     if (e.key === 'Escape') { if (playing()) { openMenu(); if (document.fullscreenElement) document.exitFullscreen(); } return; }
     if (playing() || ending()) e.preventDefault(); // Ctrl+S, Ctrl+F, F5 and so on do nothing in a round
     if (!playing() || e.repeat || e.metaKey) return; keys[e.code] = true;
-    if (e.code === 'Tab') board(false); if (e.code === 'KeyR') online.reload(); if (e.code === 'KeyE') take(); if (/^Digit[1-5]$/.test(e.code)) online.hold(ORDER[e.code.at(-1) - 1]);
+    if (e.code === 'Tab') board(false); if (e.code === 'KeyR') online.reload(); if (e.code === 'KeyE') take(); if (e.code === 'KeyB' && alone()) setBots(true); if (/^Digit[1-5]$/.test(e.code)) online.hold(ORDER[e.code.at(-1) - 1]);
   });
   listen(window, 'keyup', (e) => { if (playing()) e.preventDefault(); keys[e.code] = false; if (e.code === 'Tab' && $('board').classList.contains('peek')) show($('board'), false); });
   const view = $('view'), turnBy = (dx, dy, k) => { if (!alive()) return; k *= lookSpeed * camera.fov / baseFov; aim.yaw -= dx * k; aim.pitch = clamp(aim.pitch - dy * k, -1.5, 1.5); };
@@ -304,11 +308,11 @@ async function run() {
     const g = GUNS[me.gun], a = me.guns[me.gun], hp = Math.ceil(me.hp), playOn = game.state === 'play', left = mode === 'over' ? 0 : game.state === 'count' ? ROUND : Math.max(0, Math.ceil(online.end - online.now));
     if (game.state === 'count') { const n = clamp(Math.ceil(online.end - online.now), 1, 3); if (n !== counted) { counted = n; $('big').className = 'is-num'; put($('big'), String(n)); play.count(false); } }
     $('hp').firstElementChild.style.transform = `scaleX(${me.hp / 100})`; put($('hp-n'), String(hp)); $('hp').setAttribute('aria-valuenow', hp); $('hp').parentNode.classList.toggle('is-low', hp <= 35); $('st').firstElementChild.style.transform = `scaleX(${me.stam / 100})`; $('st').setAttribute('aria-valuenow', Math.round(me.stam)); $('st').parentNode.classList.toggle('is-tired', me.tired);
-    put($('clock'), minutes(left)); $('clock').classList.toggle('is-late', playOn && left <= 30); put($('place'), game.state === 'wait' ? 'until it starts' : `${rank()} · ${me.score} knock-out${me.score === 1 ? '' : 's'}`); if (warned !== (playOn && left <= 60)) { warned = playOn && left <= 60; if (warned && left > 50) { say('One minute left'); play.count(true); } }
+    put($('clock'), alone() ? 'Waiting' : minutes(left)); $('clock').classList.toggle('is-late', playOn && left <= 30); put($('place'), alone() ? 'for someone to join' : game.state === 'wait' ? 'until it starts' : `${rank()} · ${me.score} knock-out${me.score === 1 ? '' : 's'}`); if (warned !== (playOn && left <= 60)) { warned = playOn && left <= 60; if (warned && left > 50) { say('One minute left'); play.count(true); } }
     put($('gun-name'), me.reload ? 'Reloading' : g.name); put($('mag'), String(a.mag)); put($('spare'), a.spare === Infinity ? '/ ∞' : `/ ${a.spare}`); $('ammo').classList.toggle('is-dry', a.mag <= g.mag * 0.2);
     const have = me.gun + ORDER.filter((k) => me.guns[k]).join(); if (have !== shownGun) { shownGun = have; for (const b of $('slots').children) { b.disabled = !me.guns[b.dataset.gun]; b.setAttribute('aria-pressed', b.dataset.gun === me.gun); } }
     const i = me.alive && playOn ? game.near(me) : null; show($('take'), !!i); if (i) { const no = game.useless(me, i), text = no || (i.kind === 'gun' ? (me.guns[i.gun] ? `${GUNS[i.gun].name} ammo` : GUNS[i.gun].name) : i.kind === 'health' ? 'Health' : 'Ammo'); if ($('take').dataset.t !== text) { $('take').dataset.t = text; $('take').className = no ? 'no' : ''; $('take').innerHTML = no ? text : `<kbd>${touch ? 'Take' : 'E'}</kbd>${text}`; } }
-    if ((sayT -= dt) <= 0) put($('msg'), ''); mark = Math.max(0, mark - dt * 5); $('mark').style.opacity = mark; ouch = Math.max(0, ouch - dt * 1.4); $('ouch').style.opacity = me.alive ? Math.max(ouch, me.hp < 35 ? 0.28 : 0) * (calm ? 0.6 : 1) : 0; show($('cross'), me.alive);
+    if ((sayT -= dt) <= 0) put($('msg'), !alone() ? '' : touch ? 'You can add bots from the menu' : 'Press B to play with bots'); mark = Math.max(0, mark - dt * 5); $('mark').style.opacity = mark; ouch = Math.max(0, ouch - dt * 1.4); $('ouch').style.opacity = me.alive ? Math.max(ouch, me.hp < 35 ? 0.28 : 0) * (calm ? 0.6 : 1) : 0; show($('cross'), me.alive);
     for (const q of [...hits]) { q.life -= dt * 1.1; if (q.life <= 0 || !me.alive) { q.i.remove(); hits.splice(hits.indexOf(q), 1); continue; } const ang = Math.atan2(q.by.x - me.x, -(q.by.z - me.z)) + aim.yaw; q.i.style.transform = `rotate(${ang}rad) translateY(-${Math.min(150, h * 0.24)}px)`; q.i.style.opacity = q.life; }
     if (!$('board').hidden && $('board').classList.contains('peek')) { const s = game.ranking().map((p) => p.score + '-' + p.outs).join(); if ($('board').dataset.s !== s) { $('board').dataset.s = s; board(false); } }
   }
@@ -334,7 +338,7 @@ async function run() {
   }
   screenBoard.draw([]); tell(0.95, 'Nearly there…'); warm(renderer); wear(look); worn = look; for (const k of ORDER) held[k].visible = true; await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(hand, handCam)]); await rehearse(); if (signal.aborted) return;
   const rest = () => { cancelAnimationFrame(handle); handle = 0; }, go = () => { if (!handle) { size(); last = performance.now(); handle = requestAnimationFrame(frame); } };
-  api = { rest, go, lobby, online, lost() { if (mode !== 'match' && mode !== 'joining') return; mode = 'lost'; online.on = false; put($('link'), 'Connection lost. Trying again…'); show($('link'), true); }, back() { if (mode === 'lost') join(); } };
+  api = { rest, go, lobby, online, lost() { if (mode !== 'match' && mode !== 'joining') return; mode = 'lost'; online.on = false; put($('link'), 'Connection lost. Trying again…'); show($('link'), true); }, back() { if (mode === 'lost') join(botsOn); } };
   loaded = true; $('play').disabled = false; note(''); body.classList.add('is-loaded'); if (mode !== 'closed') { go(); $('play').focus(); }
   if (process.env.NODE_ENV !== 'production') window.arena = { online, game, aim, people, renderer, camera, scene, get me() { return me; }, get mode() { return mode; }, get menu() { return menu; } };
 }

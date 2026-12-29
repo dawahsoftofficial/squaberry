@@ -148,8 +148,9 @@ const handlers = {
   'laser-again': (p) => { if (laser.has(p.id)) laser.again(); },
   gm: (p, m) => laser.move(p.id, m.x, m.z, m.r, m.l, Date.now()),
   gf: (p, m) => laser.fire(p.id, m.dx, m.dz),
-  'arena-join'(p, m) { handlers['laser-leave'](p); if (!arena.join(p.id, p.name, m.look)) send(p, { t: 'arena-full' }); },
+  'arena-join'(p, m) { handlers['laser-leave'](p); if (!arena.join(p.id, p.name, m.look, m.bots === true)) send(p, { t: 'arena-full' }); },
   'arena-leave': (p) => arena.leave(p.id),
+  'arena-bots': (p, m) => arena.setBots(p.id, m.on === true),
   ai: (p, m) => arena.input(p.id, m),
 };
 

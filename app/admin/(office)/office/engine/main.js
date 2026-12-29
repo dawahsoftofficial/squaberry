@@ -10,7 +10,7 @@ import { play, sound } from './sound.js';
 const FLAGS = { sit: 1, crown: 2, mug: 4, arm: 8 };
 const GAMES = [
   { id: 'laser', name: 'Laser Yard', line: 'Laser tag, two against two. One minute. Bots fill any empty places.', max: 4, c: ['#3d72f5', '#7c55f7'] },
-  { id: 'arena', name: 'Office Arena', line: 'Everyone for themselves, with five guns. Five minutes. Bots fill the empty places.', max: 8, c: ['#d4479c', '#f58a3d'] },
+  { id: 'arena', name: 'Office Arena', line: 'Everyone for themselves, with five guns. Five minutes. Add bots only if you want them.', max: 8, c: ['#d4479c', '#f58a3d'] },
 ];
 
 const nobody = (id) => ({ phase: 'idle', left: 0, ids: [], max: GAMES.find((g) => g.id === id).max, at: 0 });
@@ -273,8 +273,8 @@ export async function startOffice({ root, state, url, save, tick }) {
   function renderGames() {
     const focused = $('games-cards').contains(document.activeElement);
     $('games-cards').replaceChildren(...GAMES.map((g) => {
-      const { phase, ids, max, left: secs, at } = S.games[g.id], mine = ids.includes(S.me.id), full = ids.length >= max, wait = Math.max(0, Math.ceil(secs - (Date.now() - at) / 1000));
-      const status = phase === 'wait' ? `${ids.length} of ${max} joined. Starts in ${wait}.` : ids.length ? `${ids.length} of ${max} playing now` : `0 of ${max} joined`;
+      const { phase, ids, max, left: secs, at, open } = S.games[g.id], mine = ids.includes(S.me.id), full = ids.length >= max, wait = Math.max(0, Math.ceil(secs - (Date.now() - at) / 1000));
+      const status = open ? `${ids.length} of ${max} joined. Waiting for one more.` : phase === 'wait' ? `${ids.length} of ${max} joined. Starts in ${wait}.` : ids.length ? `${ids.length} of ${max} playing now` : `0 of ${max} joined`;
       return el('section', { class: 'game', style: `--c1:${g.c[0]};--c2:${g.c[1]}` }, el('h3', {}, g.name), el('p', {}, g.line),
         el('div', { class: 'who' }, ...ids.map((id) => short(nameOf(id))).map((name) => el('i', { style: '--c:#b3a8ff', title: name }, name[0].toUpperCase())), ...Array.from({ length: Math.max(0, max - ids.length) }, () => el('i', { class: 'free' })), el('span', {}, status)),
         el('button', { type: 'button', class: 'of-btn', disabled: mine || S.link !== 'on' || full, onclick: () => join(g.id) }, S.link !== 'on' ? 'Not connected' : mine ? 'You’re in' : full ? 'Full' : phase === 'idle' || phase === 'wait' ? 'Join' : 'Join in'));

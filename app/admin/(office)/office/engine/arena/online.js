@@ -31,16 +31,16 @@ export class Online {
   // ---------- Messages ----------
   message(m) {
     if (m.t === 'arena') this.all(m); else if (!this.on) return;
-    else if (m.t === 'arena-who') this.who(m.players); else if (m.t === 'arena-now') this.snapshot(m); else if (m.t === 'arena-over') this.over(m.rows);
+    else if (m.t === 'arena-who') this.who(m.players, m.bots); else if (m.t === 'arena-now') this.snapshot(m); else if (m.t === 'arena-over') this.over(m.rows);
     else if (m.t === 'arena-did') { this.clock(m.at); for (const e of m.e) if ([e.p, e.q, e.by].includes(this.me.id)) this.did(e, m.at); else this.later.push({ e, at: m.at }); }
   }
   /** `you` is set by the page before joining. */
   all(m) {
     const { game } = this; this.on = true; this.clock(m.at); this.view = this.now - 0.1; this.later = []; this.waiting = []; this.acts = []; this.flying.clear(); this.mine = []; game.state = m.state; this.end = m.end; game.t = m.at; game.items = m.items;
-    this.who(m.players, true); this.start(m.yaw); readOwn(this.me, m.me); this.tell('all', {});
+    this.who(m.players, m.bots, true); this.start(m.yaw); readOwn(this.me, m.me); this.tell('all', {});
   }
-  who(cards, reset = false) {
-    const { game } = this, was = game.players;
+  who(cards, bots, reset = false) {
+    this.bots = bots === true; const { game } = this, was = game.players;
     game.players = cards.map((c, seat) => { const p = was.find((q) => q.id === c.id) ?? { id: c.id, past: [], ...fresh() }, isNew = !was.includes(p); Object.assign(p, { name: c.name, look: c.look, bot: c.bot, score: c.score, outs: c.outs, seat, me: c.id === this.you }); if (isNew || reset) Object.assign(p, fresh(), { alive: c.alive, x: c.x, y: c.y, z: c.z, yaw: c.yaw, gun: c.gun, past: [], wait: RESPAWN }); return p; });
     this.me = game.players.find((p) => p.me); this.tell('who', { fresh: reset });
   }
