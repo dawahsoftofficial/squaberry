@@ -1,4 +1,4 @@
-// The two screens in the bazaar: the television in the tea place, and the little one on the back of a raksha that plays
+// The screens in the bazaar: the televisions in the tea place and in the family's sitting room, and the little one on the back of a raksha that plays
 // its song. Both use YouTube's own player, in a frame that lies under the game's picture: the screen in the 3D world is
 // a hole you see it through, so people and walls in front still hide it. A player is only fetched when somebody comes
 // near, and stops when they leave. The security policy (next.config.ts) allows frames from this one address for it.
@@ -6,7 +6,9 @@ import * as THREE from 'three';
 import { place, props } from '@/lib/office-live/arena/map.mjs';
 import { sound } from './sound.js';
 
-const FROM = 'https://www.youtube-nocookie.com', CLIPS = ['G2Fix71Pisg', 'JLhRZx1omVs'];
+const FROM = 'https://www.youtube-nocookie.com', TURN = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 };
+/** What each television shows, in the order of `place.tvs`: its clips, how loud, how far it is heard, and from how near it plays. */
+const SETS = [{ clips: ['G2Fix71Pisg', 'JLhRZx1omVs'], loud: 84, reach: 11, near: 22 }, { clips: ['aZsNsV91e48'], loud: 70, reach: 8, near: 11 }];
 /** Attaullah Khan Esakhelvi, from his own channel: [clip, seconds in]. Each raksha has its own. */
 const SONGS = [['fFM7gq5IAiM', 45], ['ItGJWOz29jk', 30], ['x4S1MSVgESI', 30], ['nY2VCqnyheI', 45]];
 
@@ -50,16 +52,18 @@ function cracks() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t }));
 }
 
-/** The television. */
-export function createTv(stage, scene) {
-  let glass = null;
-  const p = player(stage, scene, { title: 'Television', W: 640, H: 480, list: CLIPS.join(','), loud: 84, reach: 11 }); let on = false;
+/** The televisions. */
+export function createTvs(stage, scene) {
+  const sets = SETS.map((s) => ({ ...s, p: player(stage, scene, { title: 'Television', W: 640, H: 480, list: s.clips.join(','), loud: s.loud, reach: s.reach }), on: false, glass: null }));
   return {
-    stop: p.stop, get playing() { return p.playing; }, close() { p.close(); if (glass) { glass.removeFromParent(); glass.geometry.dispose(); glass.material.map.dispose(); glass.material.dispose(); } },
-    /** `broken`: somebody has shot it. After the camera has moved for this frame. `near`: somebody is in a match and could see it. */
+    stop() { for (const s of sets) s.p.stop(); }, get playing() { return sets.some((s) => s.p.playing); }, close() { for (const { p, glass } of sets) { p.close(); if (glass) { glass.removeFromParent(); glass.geometry.dispose(); glass.material.map.dispose(); glass.material.dispose(); } } },
+    /** `broken`: the numbers of those somebody has shot. After the camera has moved for this frame. `near`: somebody is in a match and could see them. */
     update(dt, camera, w, h, near, soft, broken) {
-      const t = place.tv; if (glass) glass.visible = Boolean(t && broken); if (t && broken) { p.stop(); on = false; if (!glass) scene.add(glass = cracks()); const a = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[t.side]; glass.position.set(t.x + Math.sin(a) * 0.012, t.y, t.z + Math.cos(a) * 0.012); glass.rotation.y = a; glass.scale.set(t.w, t.h, 1); return; } if (!t || !near) { p.stop(); on = false; return; } const d = Math.hypot(t.x - camera.position.x, t.z - camera.position.z, t.y - camera.position.y); on = d < (on ? 30 : 22);
-      p.update(dt, camera, w, h, { ...t, turn: { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[t.side], clip: CLIPS[0] }, on, soft);
+      for (const [n, s] of sets.entries()) {
+        const t = place.tvs?.[n], off = Boolean(t && broken?.has(n)); if (s.glass) s.glass.visible = off; if (!t || !near || off) { s.p.stop(); s.on = false; } if (!t) continue; const turn = TURN[t.side];
+        if (off) { if (!s.glass) scene.add(s.glass = cracks()); s.glass.position.set(t.x + Math.sin(turn) * 0.012, t.y, t.z + Math.cos(turn) * 0.012); s.glass.rotation.y = turn; s.glass.scale.set(t.w, t.h, 1); continue; }
+        if (!near) continue; const d = Math.hypot(t.x - camera.position.x, t.z - camera.position.z, t.y - camera.position.y); s.on = d < s.near * (s.on ? 1.35 : 1); s.p.update(dt, camera, w, h, { ...t, turn, clip: s.clips[0] }, s.on, soft);
+      }
     },
   };
 }
@@ -72,7 +76,7 @@ export function createRides(stage, scene) {
     stop: p.stop, close: p.close, get playing() { return p.playing ? now : null; }, get clip() { return p.clip; },
     /** The arena has changed, or a new match begins. */
     use() {
-      p.stop(); now = null; off = new Set(); rides = props.filter((r) => /^raksha/.test(r.m) && Math.abs(r.x) < 36 && !(place.tv && Math.hypot(r.x - place.tv.x, r.z - place.tv.z) < 9))
+      p.stop(); now = null; off = new Set(); rides = props.filter((r) => /^raksha/.test(r.m) && Math.abs(r.x) < 36 && !(place.tvs?.[0] && Math.hypot(r.x - place.tvs[0].x, r.z - place.tvs[0].z) < 9))
         .map((r, n) => ({ x: r.x, y: r.y, z: r.z, ahead: r.turn, turn: r.turn + Math.PI, clip: SONGS[n % SONGS.length][0], from: SONGS[n % SONGS.length][1] }));
     },
     /** The raksha right in front of you. */

@@ -14,7 +14,7 @@ const NEAR = 3.2, TALK = 2.4;
 const RANK = { near: 0, bump: 1, talk: 2, film: 2, gone: 2, run: 3, hurt: 3, out: 4 };
 
 /** The place where people watch TV: nobody chats there unless you press E, and the men watching only talk about the film. */
-const nearTv = (q, r = 8) => Boolean(place.tv) && Math.hypot(q.x - place.tv.x, q.z - place.tv.z) < r && Math.abs((q.y ?? 0) - (place.tv.y - 1.7)) < 2;
+const nearTv = (q, r = 8) => { const t = place.tvs?.[0]; return Boolean(t) && Math.hypot(q.x - t.x, q.z - t.z) < r && Math.abs((q.y ?? 0) - (t.y - 1.7)) < 2; };
 const watching = (l) => !l.f.walk && !l.f.beg && nearTv(l.f, 6.5);
 
 export function createVoices() {
@@ -36,6 +36,8 @@ export function createVoices() {
     /** The people of the arena now open, or nothing where there are none. */
     use(next, tvOff) { broken = Boolean(tvOff); hush(); still(); people = next?.all ?? null; people?.forEach((l) => { l.wait = 0; l.sore = 0; }); },
     hush,
+    /** The TV works again. */
+    mended() { broken = false; still(); },
     /** Who is speaking just now, and why. */
     get talking() { return now && { name: now.l.f.name, what: now.what }; },
     react(l, what, eye) { if (!l || !people || !sound.voices) return; if (what === 'out' && now?.l === l) hush(); say(l, what, eye, what === 'bump' ? 9 : 17); },

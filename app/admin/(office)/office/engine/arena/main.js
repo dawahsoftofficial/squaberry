@@ -16,7 +16,7 @@ import { Online } from './online.js';
 import { Person, loadPeople } from './people.js';
 import { KINDS, loadSounds, loadVoices, play, sound, wake } from './sound.js';
 import { createTeam, keepResult } from './team.js';
-import { createRides, createTv } from './tv.js';
+import { createRides, createTvs } from './tv.js';
 import { createVoices } from './voices.js';
 import { daylight, ScoreScreen, SUN } from './world-view.js';
 import { air, forgetWorlds, nameOf, openWorld } from './worlds.js';
@@ -101,7 +101,7 @@ async function run() {
   const [kitFile] = await Promise.all([model('kit'), loadTextures(small, Math.min(8, renderer.capabilities.getMaxAnisotropy()), (k) => tell(0.04 + k * 0.7, 'Loading the street…')), loadSounds()]); tell(0.78, 'Loading people and guns…'); await Promise.all([loadPeople(), loadGuns()]); tell(0.86, 'Building the street…'); await new Promise((r) => setTimeout(r, 30));
   const { sky, light } = await loadSky(renderer, small); scene.background = sky; scene.environment = light; scene.environmentIntensity = 0.95; scene.backgroundIntensity = 1.05;
   const sun = new THREE.DirectionalLight('#fff1dc', 3.6); sun.position.copy(SUN).multiplyScalar(60); sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -33, right: 33, top: 30, bottom: -30, near: 10, far: 110 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 1.6; scene.add(sun);
-  if (signal.aborted) return; const firstMap = status.ids.length ? status.map : map; let world = await openWorld(firstMap, kitFile, { calm, small }); scene.add(world.group); air({ scene, sun, renderer }); const screenBoard = new ScoreScreen(), fx = new Effects(scene, calm, small ? 450 : 1000), voices = createVoices(), tv = createTv($('stage'), scene), rides = createRides($('stage'), scene); scene.add(screenBoard.mesh); const shadeAt = shadeFollower(sun);
+  if (signal.aborted) return; const firstMap = status.ids.length ? status.map : map; let world = await openWorld(firstMap, kitFile, { calm, small }); scene.add(world.group); air({ scene, sun, renderer }); const screenBoard = new ScoreScreen(), fx = new Effects(scene, calm, small ? 450 : 1000), voices = createVoices(), tv = createTvs($('stage'), scene), rides = createRides($('stage'), scene); scene.add(screenBoard.mesh); const shadeAt = shadeFollower(sun);
   /** Changes the arena. One at a time, and only the last one asked for matters. */
   let opening = Promise.resolve(), wanted = firstMap; const openMap = (id) => { wanted = id; return (opening = opening.then(async () => { if (id !== wanted || world.id === id) return; note(`Opening ${nameOf(id)}…`); await new Promise((r) => setTimeout(r, 40)); const next = await openWorld(id, kitFile, { calm, small }); scene.remove(world.group); world = next; scene.add(world.group); air({ scene, sun, renderer }); screenBoard.move(); fx.wipe(); layDrums(); sun.shadow.needsUpdate = true; await renderer.compileAsync(scene, camera); if (id === wanted) note(''); }).catch((error) => { console.warn('That arena could not open:', error); note('That arena couldn’t open. Try another.'); })); };
 
@@ -150,7 +150,7 @@ async function run() {
     all() {
       if (mode === 'closed' || mode === 'lobby') { send({ t: 'arena-leave' }); online.stop(); return; }
       mode = 'match'; winners = null; stand.visible = false; shown.root.removeFromParent(); body.classList.remove('is-intro', 'is-over'); for (const id of ['intro', 'controls', 'board', 'link', 'best', 'invite']) show($(id), false); show($('hud'), true); show($('touch'), touch);
-      for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); fx.wipe(); layDrums(); world.extra?.people?.follow(game.crowd.list); voices.use(world.extra?.people, online.tvOff); rides.use(); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; ticked = 0; calls.length = 0; mine();
+      for (const i of [...finds.keys()]) dropItem(i); game.items.forEach(addItem); fx.wipe(); layDrums(); world.extra?.people?.follow(game.crowd.list); voices.use(world.extra?.people, online.tvOff.has(0)); rides.use(); for (const a of people.values()) a.stand(); $('feed').innerHTML = ''; put($('big'), ''); $('big').className = ''; counted = 0; ticked = 0; calls.length = 0; mine();
       if (game.state === 'wait') { if (online.end) say('Have a look around while the others join'); } else if (game.state === 'play') say('Press E by a gun to take it');
     },
     who({ fresh }) {
@@ -195,7 +195,8 @@ async function run() {
     },
     /** Somebody who lives there was hit, fell, got up again, or (the beggar) finds his leg cured. */
     folk({ f, what, by }) { if (menuOpen()) drawDead(); const crowd = world.extra?.people; if (!crowd) return; crowd.hit(f.n, what); if (what !== 'up') voices.react(crowd.all[f.n], what, camera); if (what === 'out' && by.me) say(`${f.name} is down. Shame on you!`); },
-    tv({ by }) { const t = place.tv; if (!t) return; const [v, s] = where(t); play.smash(v, s); fx.burn(t.x, t.y, t.z, { size: 0.2, time: 5, smoke: 0.8 }); voices.uproar(); say(by.me ? 'You broke the TV!' : `${by.name} broke the TV`); },
+    tv({ n, by }) { if (menuOpen()) drawDead(); const t = place.tvs?.[n]; if (!t) return; const [v, s] = where(t); play.smash(v, s); fx.burn(t.x, t.y, t.z, { size: 0.2, time: 5, smoke: 0.8 }); if (!n) voices.uproar(); say(by.me ? 'You broke the TV!' : `${by.name} broke the TV`); },
+    mend() { voices.mended(); if (menuOpen()) drawDead(); },
     door({ d }) { const [v, s] = where({ x: d.x, y: d.y + 1, z: d.z }); play.door(d.open, v, s); },
     drop({ i }) { addItem(i); }, gone({ i }) { dropItem(i); },
     pick({ p, i }) { if (p.me) { play.pick(i.kind); say(i.kind === 'health' ? '+50 health' : i.kind === 'ammo' ? 'Ammo' : i.kind === 'boots' ? 'Jump boots: press jump again in the air' : GUNS[i.gun].name); } },
@@ -231,7 +232,7 @@ async function run() {
   };
   const quit = () => { lobby(); toOffice(); };
   /** The menu's button for the people of the bazaar who have been killed. */
-  const drawDead = () => { const n = game.crowd.list.filter((f) => f.down).length, b = $('revive'); if (!n && document.activeElement === b) $('resume').focus(); show(b, n > 0); put(b, n === 1 ? 'Bring back the person killed' : `Bring back the ${n} people killed`); };
+  const drawDead = () => { const n = game.crowd.list.filter((f) => f.down).length, tvs = online.tvOff?.size ?? 0, b = $('revive'); if (!n && !tvs && document.activeElement === b) $('resume').focus(); show(b, n + tvs > 0); const who = n === 1 ? 'Bring back the person killed' : `Bring back the ${n} people killed`, fix = tvs > 1 ? 'fix the TVs' : 'fix the TV'; put(b, !tvs ? who : n ? `${who} and ${fix}` : fix.replace('f', 'F')); };
   listen($('revive'), 'click', () => send({ t: 'arena-revive' }));
   const openMenu = () => { if (menu || !inMatch()) return; menu = true; show($('menu-share'), Boolean(team)); drawDead(); for (const k in keys) keys[k] = false; touchReset(); put($('lock-note'), ''); show($('menu'), true); if (document.pointerLockElement) document.exitPointerLock(); $('resume').focus(); };
   const closeMenu = () => { menu = false; show($('menu'), false); show($('sounds'), false); show($('invite'), false); };

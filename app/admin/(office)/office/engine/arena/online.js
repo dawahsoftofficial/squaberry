@@ -43,7 +43,7 @@ export class Online {
   /** `you` is set by the page before joining, and the page changes the map to `m.map` first. */
   all(m) {
     const { game } = this; this.on = true; this.clock(m.at); this.view = this.now - 0.1; this.later = []; this.waiting = []; this.acts = []; this.flying.clear(); this.mine = []; game.state = m.state; this.end = m.end; this.minutes = m.minutes; game.t = m.at; game.items = m.items; game.barrels = barrels.map((b, n) => { const gone = m.gone.includes(n); b.solid.off = gone; return { ...b, n, gone, lit: m.lit.includes(n) }; });
-    this.tvOff = Boolean(m.tv); game.doors = doors.map((d, n) => { const open = (m.open ?? []).includes(n); d.solid.off = open; return { ...d, n, open }; }); game.crowd.layOut(); for (const n of m.down ?? []) { const f = game.crowd.list[n]; if (f) { f.down = 1; game.crowd.solid(f, true); } } this.locals(m.folk, m.at);
+    this.tvOff = new Set(m.tvs); game.doors = doors.map((d, n) => { const open = (m.open ?? []).includes(n); d.solid.off = open; return { ...d, n, open }; }); game.crowd.layOut(); for (const n of m.down ?? []) { const f = game.crowd.list[n]; if (f) { f.down = 1; game.crowd.solid(f, true); } } this.locals(m.folk, m.at);
     this.who(m.players, m.bots, m.level, true); this.start(m.yaw); readOwn(this.me, m.me); this.tell('all', {});
   }
   /** The locals who walk about: number, place, way they face, speed, running (1) or frozen (2). */
@@ -78,7 +78,8 @@ export class Online {
     else if (e.e === 'lit' || e.e === 'burst') { const b = game.barrels[e.n]; if (!b) return; if (e.e === 'lit') b.lit = true; else { b.gone = true; b.solid.off = true; } this.tell(e.e, { b }); }
     else if ((e.e === 'reload' || e.e === 'jump' || e.e === 'land') && p) this.tell(e.e, { p, gun: e.gun, hard: e.hard, twice: e.twice });
     else if (e.e === 'folk') { const f = game.crowd.list[e.n]; if (!f) return; if (e.what === 'out') { f.down = 1; game.crowd.solid(f, true); } else if (e.what === 'up') game.crowd.back(f); this.tell('folk', { f, what: e.what, by }); }
-    else if (e.e === 'tv') { this.tvOff = true; this.tell('tv', { by }); }
+    else if (e.e === 'tv') { this.tvOff.add(e.n); this.tell('tv', { n: e.n, by }); }
+    else if (e.e === 'mend') { this.tvOff.clear(); this.tell('mend', {}); }
     else if (e.e === 'door') { const d = game.doors[e.n]; if (!d) return; d.open = d.solid.off = e.open; this.tell('door', { d }); }
     else if (e.e === 'drop') { game.items.push(e.i); this.tell('drop', { i: e.i }); }
     else { const i = game.items.find((o) => o.n === e.n); if (!i) return; if (e.e === 'pick' && p) this.tell('pick', { p, i }); if (e.e === 'gone') { game.items = game.items.filter((o) => o !== i); this.tell('gone', { i }); } }
