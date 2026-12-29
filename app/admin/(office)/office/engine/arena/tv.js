@@ -26,7 +26,7 @@ export function createTv(stage, scene) {
     close() { stop(); removeEventListener('message', heard); hole.removeFromParent(); hole.geometry.dispose(); hole.material.dispose(); },
     /** After the camera has moved for this frame. `near`: somebody is in a match and could see it. */
     update(dt, camera, w, h, near) {
-      const t = place.tv; if (!t || !near) { if (box) stop(); return; }
+      const t = place.tv; if (!t || !near || !sound.voices) { if (box) stop(); return; }
       const d = Math.hypot(t.x - camera.position.x, t.z - camera.position.z, t.y - camera.position.y); if (!box && d < NEAR) start(); if (!box) return; if (d > FAR && on) { on = false; tell('pauseVideo'); } else if (d < NEAR && !on) { on = true; tell('playVideo'); }
       const turn = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[t.side]; hole.position.set(t.x, t.y, t.z); hole.rotation.y = turn; hole.scale.set(t.w, t.h, 1); hole.updateMatrixWorld(); hole.visible = up; out.set(Math.sin(turn), 0, Math.cos(turn)); v.copy(camera.position).sub(hole.position); const front = v.dot(out) > 0.05; v.copy(hole.position).applyMatrix4(camera.matrixWorldInverse); const seen = up && on && front && v.z < 0.6;
       if (seen) { // Page pixels to the screen's corners, the way the camera sees them.
