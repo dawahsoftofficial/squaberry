@@ -9,6 +9,7 @@ C = {
   'smg1': [[G + 'AK-47/C_28P.wav', .59, 1.1]], 'smg2': [[G + 'AK-47/C_28P.wav', 3.23, 1.1]], 'smg3': [[G + 'AK-47/C_28P.wav', 6.0, 1.1]],
   'shotgun1': [[G + 'Mossberg/N_30P.wav', 1.67, 2], [S + 'Rack.mp3', .6, .5, .42, .3]], 'shotgun2': [[G + 'Mossberg/N_30P.wav', 4.94, 2], [S + 'Rack.mp3', .6, .5, .42, .3]],
   'sniper1': [[G + 'Mosin Nagant/M_26P.wav', 1.11, 2.8], [T + 'mosin.wav', 2.5, .8, .5, .8]], 'sniper2': [[G + 'Mosin Nagant/M_26P.wav', 6.08, 2.8], [T + 'mosin.wav', 2.5, .8, .5, .8]],
+  # The game now uses rocket2 and blast1 (Higgsfield) in place of rocket1, boom1 and boom2.
   'rocket1': [['snd/bang/x/cannon_02.ogg', 0, 1.6, 0, .7], ['snd/launch/x/launch/launch.wav', 1.75, 2.2, 0, .8]],
   'boom1': [['snd/chunky/chunky.mp3', 0, 3], ['snd/bang/x/cannon_02.ogg', 0, 1.8, 0, .8, 'asetrate=30000,aresample=44100']], 'boom2': [['snd/chunky/chunky.mp3', 0, 3, 0, 1, 'asetrate=39000,aresample=44100'], [G + 'Mossberg/N_30P.wav', 1.67, 2, 0, .6, 'asetrate=30000,aresample=44100,lowpass=900']],
   'reload-pistol': [['snd/reload/reload.wav', .5, .9]],

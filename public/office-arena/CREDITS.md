@@ -32,9 +32,7 @@ Everything here may be copied and passed on. Each licence was read on the item's
 | --- | --- | --- |
 | Pistol, machine gun, shotgun and sniper shots | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney; posted by bart) | CC0 |
 | Sniper bolt | [Gunshot Sounds](https://opengameart.org/content/gunshot-sounds), Tabasco | CC0 |
-| Rocket launch | [Rocket launch](https://opengameart.org/content/rocket-launch), qubodup (made on a computer, not recorded) | CC0 |
-| Rocket launch, explosions, bullets landing | [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx), rubberduck | CC0 |
-| Explosions | [Chunky Explosion](https://opengameart.org/content/chunky-explosion), Joth | CC0 |
+| Bullets landing | [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx), rubberduck | CC0 |
 | Reloads and picking up guns | [Handgun Reload](https://opengameart.org/content/handgun-reload-sound-effect) and [Shotgun Reload](https://opengameart.org/content/shotgun-reload-sound-effects), zer0_sol | CC0 |
 | Reloads and ammunition | [Gun reload sound effects](https://opengameart.org/content/gun-reload-sound-effects), BMacZero | CC0 |
 | Clicks | [Equipment Clicks II](https://opengameart.org/content/equipment-clicks-ii), LFA | CC0 |
@@ -47,6 +45,7 @@ Everything here may be copied and passed on. Each licence was read on the item's
 ## Made by us
 
 - The bazaar and the house: signs, patterns, vehicles, furniture and garden are our own, drawn in code (`made-bazaar.js`, `made-house.js`) and by `design/office-arena/realistic/tools/bazaar_signs.py`. The lettering painted in `tex/bazaar-signs.webp` and `tex/bazaar-more.webp` uses [Noto Nastaliq Urdu](https://fonts.google.com/noto/specimen/Noto+Nastaliq+Urdu) (Google, SIL Open Font Licence 1.1); the font itself isn't shipped.
+- `sound/rocket2.mp3` and `sound/blast1.mp3` (the rocket): made with [Higgsfield](https://higgsfield.ai).
 - `sound/call-*.mp3` (the announcer): made with [ElevenLabs](https://elevenlabs.io), voice “Xavier - Dominating, Metalic Announcer” from its voice library, then cut and strengthened by `tools/announcer.py`.
 - `sound/desi/*.mp3` (the bazaar's people): our own words in Punjabi, spoken by [ElevenLabs](https://elevenlabs.io) voices, some of them through [Higgsfield](https://higgsfield.ai).
 - The bazaar's TV (two Shorts) and the rakshas' screens (songs from Attaullah Khan Esakhelvi's official channel) play through YouTube's own player; nothing from them is kept here.
