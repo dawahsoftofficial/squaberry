@@ -4,7 +4,7 @@
 export const teamRoles = ['administrator', 'business_developer', 'hr_finance', 'presentations'] as const;
 export type TeamRole = (typeof teamRoles)[number];
 
-export const adminSections = ['dashboard', 'enquiries', 'queries', 'products', 'clients', 'tasks', 'portfolio', 'users', 'presentations'] as const;
+export const adminSections = ['dashboard', 'enquiries', 'queries', 'products', 'clients', 'tasks', 'drive', 'portfolio', 'users', 'presentations'] as const;
 export type AdminSection = (typeof adminSections)[number];
 
 export const teamRoleLabels: Record<TeamRole, string> = {
@@ -16,16 +16,16 @@ export const teamRoleLabels: Record<TeamRole, string> = {
 
 export const teamRoleSummaries: Record<TeamRole, string> = {
   administrator: 'Everything, including team logins.',
-  business_developer: 'Tasks and nothing else.',
-  hr_finance: 'Clients (billing and invoices), Tasks, team logins and the presentations.',
+  business_developer: 'Tasks and the Drive (not its locked folders), and nothing else.',
+  hr_finance: 'Clients (billing and invoices), Tasks, the Drive, team logins and the presentations.',
   presentations: 'The presentations and nothing else.',
 };
 
 /** Sections each role opens, home section first. */
 export const roleSections: Record<TeamRole, readonly AdminSection[]> = {
   administrator: adminSections,
-  business_developer: ['tasks'],
-  hr_finance: ['clients', 'tasks', 'users', 'presentations'],
+  business_developer: ['tasks', 'drive'],
+  hr_finance: ['clients', 'tasks', 'drive', 'users', 'presentations'],
   presentations: ['presentations'],
 };
 
@@ -36,6 +36,7 @@ export const sectionPaths: Record<AdminSection, string> = {
   products: '/admin/products',
   clients: '/admin/clients',
   tasks: '/admin/tasks',
+  drive: '/admin/drive',
   portfolio: '/admin/portfolio',
   users: '/admin/users',
   presentations: '/admin/presentations',
@@ -56,3 +57,6 @@ export function sectionForPath(path: string): AdminSection {
 export function roleCanOpen(role: TeamRole, section: AdminSection): boolean {
   return roleSections[role].includes(section);
 }
+
+/** Locked drive folders (contracts, for example) are for the site admin, Administrators, HR and Finance. */
+export const roleOpensLocked = (role: TeamRole) => role === 'administrator' || role === 'hr_finance';

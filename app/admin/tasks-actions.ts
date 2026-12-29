@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { actorName, hasFullAccess, requireAdmin } from '@/lib/auth';
 import { listTeamUsers } from '@/lib/data';
 import { getSignoff, saveSignoff, signoffFacts, type Signoff, type SignoffAnswers, type SignoffFacts, type SignoffScope } from '@/lib/signoff';
-import { deletePrivateObject } from '@/lib/spaces';
+import { attachmentNames, listTaskNotes } from '@/lib/drive';
 import { plainSignoff, TaskAiError, writeSignoff } from '@/lib/task-ai';
 import { projectColours, shareModes, type ShareMode } from '@/lib/task-meta';
 import { linkBusy, newLinkToken } from '@/lib/task-links';
@@ -51,10 +51,6 @@ function refresh() {
   revalidatePath('/admin/tasks');
 }
 
-async function removeFiles(keys: string[]) {
-  await Promise.all(keys.map(key => deletePrivateObject(key).catch(error => console.error('Could not delete task file:', key, error instanceof Error ? error.message : error))));
-}
-
 // --- Projects ------------------------------------------------------------------------------------
 
 export async function createProjectAction(formData: FormData): Promise<void> {
@@ -76,20 +72,20 @@ export async function saveProjectAction(formData: FormData): Promise<void> {
 }
 
 export async function deleteProjectAction(formData: FormData): Promise<void> {
-  await requireAdmin('tasks');
+  const access = await requireAdmin('tasks');
   const id = Number(formData.get('id'));
   if (!isId(id)) redirect('/admin/tasks');
   if (formData.get('confirm') !== 'yes') redirect(`/admin/tasks?project=${id}&error=confirm`);
-  await removeFiles(await deleteTaskProject(id));
+  await deleteTaskProject(id, await actorName(access));
   refresh();
   redirect('/admin/tasks?done=project_deleted');
 }
 
 /** Deletes a project from the list beside the board (its confirmation is on the page). */
 export async function removeProjectAction(id: number): Promise<void> {
-  await requireAdmin('tasks');
+  const access = await requireAdmin('tasks');
   if (!isId(id)) return;
-  await removeFiles(await deleteTaskProject(id));
+  await deleteTaskProject(id, await actorName(access));
   refresh();
 }
 
@@ -223,19 +219,26 @@ export async function moveTaskToProjectAction(id: number, projectId: number): Pr
 }
 
 export async function deleteTaskAction(id: number): Promise<void> {
-  await requireAdmin('tasks');
+  const access = await requireAdmin('tasks');
   if (!isId(id)) return;
-  await removeFiles(await deleteTask(id));
+  await deleteTask(id, await actorName(access));
   refresh();
 }
 
 // --- Comments and attachments ----------------------------------------------------------------------
 
-export async function getTaskDetailAction(id: number): Promise<{ comments: TaskComment[]; attachments: TaskAttachment[] }> {
+export async function getTaskDetailAction(id: number): Promise<{ comments: TaskComment[]; attachments: TaskAttachment[]; driveNotes: { id: number; title: string; by: string; at: string }[] }> {
   await requireAdmin('tasks');
-  if (!isId(id)) return { comments: [], attachments: [] };
-  const [comments, attachments] = await Promise.all([listTaskComments(id), listTaskAttachments(id)]);
-  return { comments, attachments };
+  if (!isId(id)) return { comments: [], attachments: [], driveNotes: [] };
+  const [comments, attachments, driveNotes] = await Promise.all([listTaskComments(id), listTaskAttachments(id), listTaskNotes(id)]);
+  const names = attachments.length ? await attachmentNames(id) : new Map<number, string>();
+  return { comments, attachments: attachments.map(file => ({ ...file, drive_name: names.get(file.id) })), driveNotes };
+}
+
+/** The attachments' names in the drive, which follow the task's title and project. */
+export async function attachmentNamesAction(id: number): Promise<Record<number, string>> {
+  await requireAdmin('tasks');
+  return isId(id) ? Object.fromEntries(await attachmentNames(id)) : {};
 }
 
 export async function addCommentAction(taskId: number, body: string, forClient = false): Promise<TaskComment | null> {
@@ -255,10 +258,9 @@ export async function deleteCommentAction(id: number): Promise<void> {
 }
 
 export async function deleteAttachmentAction(id: number): Promise<void> {
-  await requireAdmin('tasks');
+  const access = await requireAdmin('tasks');
   if (!isId(id)) return;
-  const key = await deleteTaskAttachment(id);
-  if (key) await removeFiles([key]);
+  await deleteTaskAttachment(id, await actorName(access));
   refresh();
 }
 

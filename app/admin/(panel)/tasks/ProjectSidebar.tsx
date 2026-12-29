@@ -278,7 +278,7 @@ export default function ProjectSidebar({ projects, currentId, people }: { projec
             )}
             {!collapsed && deleting?.id === project.id && (
               <div className="tk-project-confirm" role="group" aria-label={`Delete ${project.name}`} onPointerDown={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape' && deleting.state !== 'busy') setDeleting(null); }}>
-                <p>{deleting.state === 'failed' ? 'It couldn’t be deleted. Try again?' : project.total_tasks === 0 ? `Delete “${project.name}”? It has no tasks.` : `Delete “${project.name}” with its ${project.total_tasks} ${project.total_tasks === 1 ? 'task' : 'tasks'} and every file attached? This can’t be undone.`}</p>
+                <p>{deleting.state === 'failed' ? 'It couldn’t be deleted. Try again?' : project.total_tasks === 0 ? `Delete “${project.name}”? It has no tasks.` : `Delete “${project.name}” with its ${project.total_tasks} ${project.total_tasks === 1 ? 'task' : 'tasks'}? The tasks go for good. Files and notes wait in the drive’s bin for 30 days.`}</p>
                 <div>
                   <button type="button" className="tk-confirm-delete" disabled={deleting.state === 'busy'} onClick={() => void remove(project.id)}>{deleting.state === 'busy' ? 'Deleting…' : 'Delete'}</button>
                   <button type="button" className="tk-text-button" autoFocus disabled={deleting.state === 'busy'} onClick={() => setDeleting(null)}>Cancel</button>

@@ -6,6 +6,7 @@ import '../admin.css';
 import '../onboarding.css';
 import '../tasks.css';
 import '../dashboard.css';
+import '../drive.css';
 import { AdminHeader, AdminSidebar } from './AdminNavigation';
 import TaskNudge from './TaskNudge';
 import { ADMIN_NAV_COOKIE } from '@/lib/admin-prefs';

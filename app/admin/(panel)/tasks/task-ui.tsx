@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { MAX_TASK_FILE_BYTES, taskFileExtension } from '@/lib/task-files';
+import { refusal } from '@/lib/drive-rules';
 import type { TaskAttachment } from '@/lib/tasks';
+
+export { timeAgo } from './task-ui-text';
 
 // Small building blocks shared by the task board, card and dialogs.
 
@@ -80,21 +82,10 @@ export function dueLabel(due: string): { text: string; tone: string } {
   return { text: new Date(`${due}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), tone: '' };
 }
 
-export function timeAgo(value: string): string {
-  const date = new Date(value);
-  const minutes = Math.round((Date.now() - date.getTime()) / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 60 * 24) return `${Math.round(minutes / 60)} h ago`;
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-}
-
 /** Checks a file before uploading; returns a reason it can't be attached, or null. */
 export function fileProblem(file: File): string | null {
-  if (!file.size) return `${file.name} is empty.`;
-  if (file.size > MAX_TASK_FILE_BYTES) return `${file.name} is over 20 MB.`;
-  if (!taskFileExtension(file.name || 'pasted.png')) return `${file.name} can’t be attached. Images, PDFs, Word, Excel, PowerPoint, text, CSV, ZIP and video files work.`;
-  return null;
+  const reason = refusal(file.name || 'pasted.png', file.size);
+  return reason && `Not added. ${reason}`;
 }
 
 /** Pasted images arrive as "image.png"; give them a clearer, unique name. */

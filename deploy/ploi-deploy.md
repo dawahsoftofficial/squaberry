@@ -38,7 +38,7 @@ npm run db:migrate
 npm run build
 ```
 
-`npm run db:migrate` is safe to run on every deploy: it only creates missing tables.
+`npm run db:migrate` is safe to run on every deploy: it only creates missing tables and columns. Run it before the new code starts: since the Drive, deleting or moving a task uses the drive's tables.
 
 After each deploy, restart the daemon (step 4) so it serves the new build. Use the restart
 button on Ploi's Daemons page, or add the restart command Ploi shows for that daemon to the end
@@ -62,7 +62,7 @@ Server > Daemons > New daemon:
 
 ## 5. nginx
 
-Paste `deploy/nginx-ploi.conf` into Site > Manage > NGINX configuration and save. It includes a `location ~ ^/admin/tasks/(upload|transcribe)$` block that allows 25 MB requests, so task attachments (up to 20 MB) and voice notes can be uploaded; everything else stays at 1 MB. Task attachments are stored privately in the same Spaces bucket as the media, so production's `.env` also needs `SPACES_ENDPOINT`, `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_PREFIX`, `SPACES_KEY` and `SPACES_SECRET`. It proxies
+Paste `deploy/nginx-ploi.conf` into Site > Manage > NGINX configuration and save. It includes a `location` block for the upload routes (`/admin/tasks/upload`, `/admin/tasks/transcribe`, `/admin/drive/upload` and the speak links) that allows 25 MB requests, so task attachments, drive files (up to 20 MB) and voice notes can be uploaded; everything else stays at 1 MB. Task attachments and drive files are stored privately in the same Spaces bucket as the media, so production's `.env` also needs `SPACES_ENDPOINT`, `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_PREFIX`, `SPACES_KEY` and `SPACES_SECRET`. It proxies
 every request to the daemon on port 3090.
 
 ## 6. Check

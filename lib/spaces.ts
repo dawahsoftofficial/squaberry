@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash, createHmac } from 'node:crypto';
 
-// DigitalOcean Spaces (the S3 API) for private files: task attachments. Objects are uploaded without a
+// DigitalOcean Spaces (the S3 API) for private files: task attachments and the drive's files. Objects are uploaded without a
 // public ACL, so they are private; the admin hands out short-lived signed links to open them.
 // Uses the same SPACES_* settings as scripts/upload-media.mjs.
 
@@ -66,6 +66,13 @@ export async function putPrivateObject(key: string, body: Buffer, contentType: s
 
 export async function deletePrivateObject(key: string): Promise<void> {
   await send('DELETE', key, Buffer.alloc(0), {});
+}
+
+/** Reads a private object back (Claude's connection to the drive shows it text and images). */
+export async function getPrivateObject(key: string): Promise<Buffer> {
+  const response = await fetch(signedObjectUrl(key, { seconds: 60, fileName: 'file', contentType: 'application/octet-stream', inline: false }));
+  if (!response.ok) throw new Error(`Spaces GET failed: ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
 }
 
 /** A signed GET link that works for `seconds` (inline for images and PDFs, a download otherwise). */

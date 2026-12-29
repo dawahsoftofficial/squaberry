@@ -1,10 +1,10 @@
-# Squaberry Drive: proposed design
+# Squaberry Drive: design
 
-Status: **mock-up only, waiting for approval** (29 December 2026). Nothing here is built. The mock-up is `drive-mockup.html`: one self-contained page with made-up data; nothing is uploaded or saved.
+Status: **approved and built** (29 December 2026); how the code works is in `CLAUDE.md`. The mock-up is `drive-mockup.html`: one self-contained page with made-up data; nothing is uploaded or saved.
 
 **Aim:** each project's notes, folders and files in one place in the admin, filed and named without anyone doing it by hand, and readable by Claude when it works on that project.
 
-## How it works today
+## How it worked before
 
 Task attachments are private objects in the Spaces bucket (`<prefix>/private/tasks/<task id>/<uuid>.<ext>`), listed in `task_attachments` with their original name, and opened through `/admin/tasks/files/<id>`, which checks access and redirects to a five-minute signed link. Deleting an attachment, task or project deletes the objects at once.
 
@@ -68,13 +68,15 @@ This matches today: anyone who can open Tasks already sees every project's attac
 
 **Cost:** nothing extra for a long time. Spaces is $5 a month including 250 GiB, shared with the website's images; past that, $0.02 per GiB a month. A thousand 2 MB files is about 2 GB.
 
-## If approved
+## How it was built
+
+A file on a task stays an ordinary task attachment; only files that belong to no task have their own table. Still to do when it goes live: run `npm run db:migrate` before the new code starts, and paste the new `deploy/nginx-ploi.conf` into Ploi.
 
 1. Tables (`drive_files`, `drive_folders`, `drive_notes` and versions, `drive_bin`, `drive_keys`) in `db/schema.sql` and `scripts/migrate.mjs`; naming, refusals and access in `lib/`.
 2. The drive pages and notes; attachments listed in it; the bin.
-3. The task popup's list. Agree this with the other developer working in Tasks first.
+3. The task popup's list.
 4. The Claude connection and keys.
-5. nginx: the 25 MB limit for the drive's upload route. Privacy policy: check whether it needs a line.
+5. nginx: the 25 MB limit for the drive's upload route. Privacy policy: a paragraph under shared project pages.
 
 ## Sources checked, 29 December 2026
 

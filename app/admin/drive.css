@@ -1,0 +1,199 @@
+/* The drive (/admin/drive) and its parts in the task popup. Popups and the tray sit inside .admin,
+   where the --a- colours are defined. */
+.dv .admin-head{margin-bottom:22px}
+.dv-lead{margin-top:10px;color:var(--a-muted);font-size:15px;max-width:60ch}
+.dv-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--a-muted);font-size:14px;font-weight:600}
+.dv-crumb a:hover{color:var(--fg);text-decoration:underline;text-underline-offset:4px}
+.dv-crumb .admin-icon{width:14px;height:14px}
+.dv-title{display:flex;align-items:center;gap:14px}
+.dv-title i{flex:none;width:16px;height:16px;border-radius:5px;background:var(--swatch)}
+.dv-title .admin-icon{width:34px;height:34px;color:var(--swatch,var(--lav))}
+.admin .admin-head .dv-title h1{margin-top:0;font-size:clamp(30px,3.4vw,44px)}
+.admin .button.dv-btn,.admin .admin-button.dv-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;white-space:nowrap}
+.dv-btn .admin-icon{width:17px;height:17px}
+.dv-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+/* search + Claude */
+.dv-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:20px}
+.dv-search{position:relative;flex:1 1 280px}
+.dv-search .admin-icon{position:absolute;top:50%;left:15px;width:18px;height:18px;color:var(--a-muted);transform:translateY(-50%);pointer-events:none}
+.dv-search input{width:100%;min-height:46px;padding:0 16px 0 44px;border:1px solid var(--a-border-2);border-radius:14px;background:var(--a-field);color:var(--fg);font:inherit;font-size:15px}
+.dv-search input::placeholder{color:var(--a-muted);opacity:1}
+.dv-search input:hover{border-color:var(--a-muted)}
+.dv-search input:focus{outline:none;border-color:var(--lav);box-shadow:0 0 0 4px rgba(179,168,255,.22)}
+.dv-claude{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0 16px 0 13px;border:1px solid rgba(196,155,255,.3);border-radius:14px;background:rgba(196,155,255,.08);font-size:14px;font-weight:600;transition:border-color .2s,background .2s}
+.dv-claude:hover{border-color:var(--spark);background:rgba(196,155,255,.14)}
+.dv-claude .admin-icon{width:18px;height:18px;color:var(--spark)}
+
+/* project folders */
+.dv-folders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.dv-project{position:relative;display:grid;align-content:start;gap:4px;margin-top:12px;padding:22px 20px 18px;border:1px solid var(--admin-border);border-radius:4px 20px 20px 20px;background:var(--a-card);transition:background .2s,border-color .2s}
+.dv-project::before{content:'';position:absolute;bottom:100%;left:-1px;width:84px;height:12px;border-radius:10px 14px 0 0;background:var(--swatch)}
+.dv-project:hover{border-color:var(--a-border-2);background:var(--surface-2)}
+.dv-project h2{font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+.dv-project p{color:var(--fg-2);font-size:14px}
+.dv-project small{margin-top:12px;color:var(--a-muted);font-size:13px}
+
+/* groups of rows */
+.dv-cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:start;gap:18px}
+.dv-cols > .dv-notes{grid-column:2;grid-row:1}
+.dv-cols > .dv-stack{grid-column:1;grid-row:1}
+.dv-stack{display:grid;gap:18px;min-width:0}
+.dv-group{min-width:0;border:1px solid var(--admin-border);border-radius:20px;background:var(--a-card);overflow:hidden}
+.dv-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 10px 8px 20px;border-bottom:1px solid var(--admin-border)}
+.dv-group-head h2{font-size:19px}
+.dv-group-head h2 small{margin-left:6px;color:var(--a-muted);font-family:var(--font-body);font-size:13.5px;font-weight:500;letter-spacing:0}
+.dv-rows > li + li{border-top:1px solid var(--admin-border)}
+.dv-rows > li{position:relative;transition:background .15s}
+.dv-rows > li:hover{background:rgba(255,255,255,.03)}
+.dv-empty{padding:20px;color:var(--a-muted);font-size:14.5px}
+.dv-folder{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:64px;padding:10px 20px}
+.dv-folder > .admin-icon{width:24px;height:24px;color:var(--swatch)}
+.dv-folder strong{display:block;font-size:15.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.dv-folder small{color:var(--a-muted);font-size:13px}
+.dv-chip{padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--fg-2);font-size:12px;font-weight:600;white-space:nowrap}
+.dv-chip.is-done{background:rgba(143,227,181,.13);color:#8fe3b5}
+.dv-chip.is-first{background:rgba(196,155,255,.14);color:var(--spark)}
+.dv-file{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:68px;padding:10px 12px 10px 16px}
+.dv-thumb{display:grid;place-items:center;width:44px;height:44px;overflow:hidden;border-radius:11px;background:var(--surface-2);color:var(--lav)}
+.dv-thumb img{width:100%;height:100%;object-fit:cover}
+.dv-open{display:block;width:100%;padding:0;border:0;background:none;text-align:left}
+.dv-open::after{content:'';position:absolute;inset:0}
+.dv-file-actions{position:relative;z-index:1;display:flex;gap:2px}
+.dv-name{display:block;color:var(--fg);font-size:14.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.dv-name i{color:var(--a-muted);font-style:normal;font-weight:500}
+.dv-meta{display:block;margin-top:1px;color:var(--a-muted);font-size:13px;line-height:1.45}
+.dv-file .tk-icon-button{width:38px;height:38px;border-radius:10px}
+.dv-file .is-hidden-from{color:#ffd28a}
+.dv-note{display:block;padding:14px 20px}
+.dv-note strong{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:15.5px;font-weight:600;line-height:1.35}
+.dv-note p{display:-webkit-box;margin-top:3px;overflow:hidden;color:var(--fg-2);font-size:14px;line-height:1.5;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dv-note small{color:var(--a-muted);font-size:13px}
+.dv mark{padding:0 2px;border-radius:4px;background:rgba(196,155,255,.3);color:inherit}
+.dv-foot{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:22px;color:var(--a-muted);font-size:14px}
+.dv-foot a{color:var(--fg-2);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.dv-gap{margin-top:22px}
+
+.dv-group a:focus-visible,.dv-group button:focus-visible{outline-offset:-2px}
+
+/* dropping files */
+.is-target{background:rgba(179,168,255,.12)!important;box-shadow:inset 0 0 0 2px var(--lav)}
+.dv-droparea{margin:14px 16px 16px}
+.dv-dragging .dv-droparea{border-color:var(--lav);background:rgba(179,168,255,.07);color:var(--fg)}
+
+/* the tray: a file gets its name */
+.dv-tray{position:fixed;z-index:40;right:22px;bottom:22px;display:grid;width:min(460px,calc(100vw - 24px));max-height:min(70dvh,560px);overflow-y:auto;border:1px solid var(--a-border-2);border-radius:20px;background:var(--surface-2);box-shadow:0 30px 80px -10px rgba(0,0,0,.75)}
+.dv-tray-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:12px 10px 8px 18px;background:var(--surface-2);font-size:15px;font-weight:600}
+.dv-tray li{display:grid;gap:10px;padding:14px 18px 18px;border-top:1px solid var(--admin-border)}
+.dv-was{color:var(--a-muted);font-size:13.5px;overflow-wrap:anywhere}
+.dv-parts{display:flex;flex-wrap:wrap;gap:8px 3px}
+.dv-parts span{display:grid;gap:3px;max-width:100%;animation:dv-part .45s var(--ease-soft) both}
+.dv-parts span:nth-of-type(2){animation-delay:.28s}.dv-parts span:nth-of-type(3){animation-delay:.56s}
+.dv-parts b{padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.08);font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.dv-parts .is-project b{background:color-mix(in srgb,var(--swatch) 24%,transparent)}
+.dv-parts .is-place b{background:rgba(196,155,255,.2)}
+.dv-parts small{padding-left:10px;color:var(--a-muted);font-size:12px}
+.dv-parts em{align-self:flex-start;padding-top:6px;color:var(--a-muted);font-style:normal;font-size:14px;line-height:1.35}
+@keyframes dv-part{from{opacity:0;transform:translateY(8px)}}
+.dv-tray{scrollbar-width:thin;scrollbar-color:var(--a-border-2) transparent}
+.dv-tray li.is-older{display:flex;align-items:flex-start;gap:10px;padding:12px 18px}
+.is-older .admin-icon{width:17px;height:17px;margin-top:2px;color:#8fe3b5}
+.dv-tray .tk-progress{flex:none}
+.dv-tray .tk-progress i{transition:width .2s}
+.dv-into{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--fg-2)}
+.dv-select{min-height:38px;max-width:100%;padding:0 32px 0 12px;border:1px solid var(--a-border-2);border-radius:10px;appearance:none;background:var(--surface) linear-gradient(45deg,transparent 50%,var(--fg-2) 50%) calc(100% - 17px) 50%/5px 5px no-repeat;background-image:linear-gradient(45deg,transparent 50%,var(--fg-2) 50%),linear-gradient(135deg,var(--fg-2) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;color:var(--fg);font:inherit;font-size:14px;text-overflow:ellipsis}
+.dv-select option{background:var(--surface)}
+.dv-suggest{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 10px 10px 14px;border-radius:12px;background:rgba(196,155,255,.12);font-size:14px;line-height:1.45}
+.dv-suggest p{flex:1 1 180px}
+.dv-refused{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 12px;font-size:14px;line-height:1.5}
+.dv-refused .admin-icon{color:var(--a-danger);margin-top:1px}
+.dv-refused b{color:var(--a-danger);font-weight:600;overflow-wrap:anywhere}
+.dv-refused p{grid-column:2;color:var(--fg-2)}
+
+/* note page */
+.dv-editor{max-width:820px;border:1px solid var(--admin-border);border-radius:20px;background:var(--a-card);overflow:clip}
+.dv-tools{position:sticky;top:var(--admin-bar-height);z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 12px;border-bottom:1px solid var(--admin-border);background:var(--a-card)}
+.dv-tools .tk-icon-button{width:40px;height:40px}
+.dv-tools .tk-icon-button .admin-icon{width:18px;height:18px}
+.dv-tools .tk-tool{margin-left:auto}
+.dv-paper{padding:26px clamp(18px,4vw,44px) 44px}
+.dv-paper textarea{display:block;width:100%;resize:none;overflow:hidden;field-sizing:content;line-height:1.2;margin-bottom:14px;padding:0;border:0;background:none;color:var(--fg);font-family:var(--font-display);font-size:clamp(26px,3vw,34px);font-weight:600;letter-spacing:-.02em}
+.dv-paper textarea:focus{outline:none}
+.dv-text{min-height:300px;font-size:16.5px;line-height:1.7;overflow-wrap:anywhere}
+.dv-text:focus{outline:none}
+.dv-text.is-empty::before{content:'Write what anyone working on this should know…';position:absolute;pointer-events:none;color:var(--a-muted)}
+.dv-text h2{margin:26px 0 6px;font-size:22px;line-height:1.25}
+.dv-text > :first-child{margin-top:0}
+.dv-text p{margin:0 0 12px}
+.dv-text ul{margin:0 0 14px;padding-left:22px;list-style:disc}
+.dv-text ul.ticks{padding-left:0;list-style:none}
+.dv-text .ticks li{position:relative;padding-left:32px}
+.dv-text .ticks li::before{content:'';position:absolute;top:6px;left:0;width:18px;height:18px;border:1.5px solid var(--a-muted);border-radius:5px;cursor:pointer}
+.dv-text .ticks li.done{color:var(--a-muted)}
+.dv-text .ticks li.done::before{border-color:#8fe3b5;background:#8fe3b5 linear-gradient(#1b1b1b,#1b1b1b) center/8px 8px no-repeat}
+.dv-md{min-height:300px;margin:0;font:14px/1.7 ui-monospace,Consolas,monospace;color:var(--fg-2);white-space:pre-wrap;overflow-wrap:anywhere}
+.dv-under{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;max-width:820px;margin-bottom:14px;color:var(--a-muted);font-size:14px}
+.dv-under label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dv-warn{margin-bottom:14px;max-width:820px}
+
+/* dialogs */
+.dv-dialog{display:grid;gap:16px}
+.dv-dialog h2{font-size:24px;line-height:1.2}
+.dv-dialog > p,.dv-points li{color:var(--fg-2);font-size:15px;line-height:1.55}
+.dv-points{display:grid;gap:6px;padding-left:18px;list-style:disc}
+.dv-tree{max-height:300px;overflow:auto;padding:14px 16px;border-radius:12px;background:#181818;font:13px/1.75 ui-monospace,Consolas,monospace;color:var(--fg-2);white-space:pre;scrollbar-width:thin}
+.dv-tree b{color:var(--fg);font-weight:600}
+.dv-preview{display:grid;place-items:center;min-height:200px;max-height:320px;overflow:hidden;border-radius:14px;background:#181818;color:var(--a-muted);font-size:14px}
+.dv-preview .admin-icon{width:40px;height:40px;margin:0 auto 8px;color:var(--lav)}
+.dv-preview img{max-height:320px;object-fit:contain}
+.dv-check{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding-top:9px;font-size:15px;line-height:1.5;cursor:pointer}
+.dv-check input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:#7c55f7}
+.dv-dialog .field label{font-size:14px}
+.dv-toast{position:fixed;z-index:60;bottom:24px;left:50%;max-width:calc(100vw - 32px);padding:12px 18px;border:1px solid var(--a-border-2);border-radius:14px;background:var(--surface-2);box-shadow:0 20px 50px rgba(0,0,0,.6);font-size:14.5px;font-weight:600;opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:opacity .2s,transform .2s}
+.dv-toast.is-on{opacity:1;transform:translate(-50%,0)}
+/* in the task popup */
+.tk-detail .tk-file-name,.tk-detail .tk-file-info small{overflow-wrap:anywhere;white-space:normal}
+.dv-task-notes{display:grid;gap:6px}
+.dv-task-notes a{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:1px solid var(--admin-border);border-radius:12px;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.dv-task-notes a:hover{border-color:var(--lav)}
+.dv-task-notes .admin-icon{flex:none;width:17px;height:17px;color:var(--lav)}
+.dv-task-notes small{margin-left:auto;color:var(--a-muted);font-size:12.5px;font-weight:500;white-space:nowrap}
+.tk-board-actions{flex-wrap:wrap}
+.dv-task-links{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Connect Claude */
+.dv-narrow{max-width:820px}
+.dv-key{display:grid;gap:14px;padding:18px 20px 20px;color:var(--fg-2);font-size:15px;line-height:1.55}
+.dv-key code{padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.08);font-size:13px;overflow-wrap:anywhere}
+.dv-command{margin:0;padding:14px 16px;border-radius:12px;background:#181818;font:13px/1.65 ui-monospace,Consolas,monospace;color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere}
+.dv-read{padding:12px 20px}
+.dv-keyrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:12px 20px}
+.dv-link{color:var(--lav);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.dv-version{border:1px solid var(--admin-border);border-radius:14px}
+.dv-version summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;min-height:44px;padding:10px 14px;font-size:15px;font-weight:600;cursor:pointer}
+.dv-version small{color:var(--a-muted);font-size:13px;font-weight:500}
+.dv-version .dv-md{min-height:0;max-height:260px;margin:0 14px 12px;overflow:auto}
+.dv-version .dv-btn{margin:0 14px 14px}
+button.dv-start{width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.dv-start > span{display:block;margin-top:3px;color:var(--fg-2);font-size:14px;font-weight:500;line-height:1.5}
+.dv-start:hover{background:rgba(255,255,255,.03)}
+.dv-notes .dv-start + .dv-rows{border-top:1px solid var(--admin-border)}
+.dv .dv-note-head{margin-bottom:14px}
+
+@media(max-width:1180px){.dv-cols{grid-template-columns:minmax(0,1fr)}.dv-cols > .dv-notes,.dv-cols > .dv-stack{grid-column:1;grid-row:auto}}
+@media(max-width:1000px){.dv-folders{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  .dv-folders{grid-template-columns:minmax(0,1fr)}
+  .dv-title .admin-icon{width:28px;height:28px}
+  .dv-claude{flex:1 1 100%}
+  .dv-file{grid-template-columns:40px minmax(0,1fr);gap:4px 12px;padding:12px 14px}
+  .dv-thumb{width:40px;height:40px}
+  .dv-file-actions{grid-column:2;margin-left:-10px}
+  .dv-folder{padding:10px 14px;gap:12px}
+  .dv-note,.dv-empty{padding-inline:16px}
+  .dv-group-head{padding-left:16px}
+  .dv-tray{right:12px;bottom:12px}
+  .admin-head .dv-actions,.admin-head .dv-actions > *{flex:1 1 auto}
+}
+@media(hover:none){.dv-crumb a,.dv-foot a,.dv-link{display:inline-flex;align-items:center;min-height:44px}.dv-foot{align-items:center}.dv-file .tk-icon-button,.dv-tools .tk-icon-button,.dv-select,.admin .button.is-small,.admin .admin-button.is-small{min-height:44px}.dv-file .tk-icon-button,.dv-tools .tk-icon-button{width:44px;height:44px}}
+@media(prefers-reduced-motion:reduce){.dv-parts span{animation:none}.dv-toast{transition:none}}

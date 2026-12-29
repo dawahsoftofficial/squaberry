@@ -84,16 +84,16 @@ export default function Attachments({ attachments, onDeleted }: { attachments: T
               {image ? <img src={`/admin/tasks/files/${file.id}`} alt="" loading="lazy" /> : <span className="tk-file-ext"><AdminIcon name="file" />{ext}</span>}
             </a>
             <div className="tk-file-info">
-              <a href={`/admin/tasks/files/${file.id}`} target="_blank" rel="noopener noreferrer" className="tk-file-name" title={file.name}>{file.name}</a>
-              <small>{formatBytes(file.size)} · {file.uploaded_by} · {timeAgo(file.created_at)}</small>
+              <a href={`/admin/tasks/files/${file.id}`} target="_blank" rel="noopener noreferrer" className="tk-file-name" title={file.drive_name ?? file.name}>{file.drive_name ?? file.name}</a>
+              <small>{file.drive_name && file.drive_name !== file.name && `Was ${file.name} · `}{formatBytes(file.size)} · {file.uploaded_by} · {timeAgo(file.created_at)}</small>
             </div>
             <div className="tk-file-actions">
               <a className="tk-icon-button" href={`/admin/tasks/files/${file.id}?download=1`} aria-label={`Download ${file.name}`}><AdminIcon name="download" /></a>
               <button
                 type="button"
                 className={`tk-icon-button${confirming === file.id ? ' is-confirm' : ''}`}
-                aria-label={confirming === file.id ? `Click again to delete ${file.name}` : `Delete ${file.name}`}
-                title={confirming === file.id ? 'Click again to delete' : 'Delete'}
+                aria-label={confirming === file.id ? `Click again to move ${file.name} to the drive’s bin` : `Delete ${file.name}`}
+                title={confirming === file.id ? 'Click again to move it to the drive’s bin' : 'Delete'}
                 onBlur={() => setConfirming(null)}
                 onClick={() => {
                   if (confirming !== file.id) { setConfirming(file.id); return; }

@@ -1,5 +1,4 @@
 import { linkBusy, speakLinkOwner, spokenTaskKeyValid } from '@/lib/task-links';
-import { deletePrivateObject } from '@/lib/spaces';
 import { deleteTask, getTaskProjectId, listTaskProjects, moveTaskToProject, updateTask } from '@/lib/tasks';
 import { vocabulary } from '@/lib/task-voice';
 
@@ -11,7 +10,8 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
 
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  if (!(await speakLinkOwner(token))) return fail(404, 'This link has stopped working. Get your new one from the Tasks page.');
+  const owner = await speakLinkOwner(token);
+  if (!owner) return fail(404, 'This link has stopped working. Get your new one from the Tasks page.');
   const origin = request.headers.get('origin');
   if (origin && new URL(origin).host !== request.headers.get('host')) return fail(403, 'Changes must come from this site.');
   const body = (await request.json().catch(() => null)) as { id?: unknown; key?: unknown; title?: unknown; projectId?: unknown; assignee?: unknown; remove?: unknown } | null;
@@ -21,8 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
 
   try {
     if (body.remove === true) {
-      const files = await deleteTask(id);
-      await Promise.all(files.map(key => deletePrivateObject(key).catch(() => undefined)));
+      await deleteTask(id, owner);
       return Response.json({ ok: true }, { headers });
     }
     if (!(await getTaskProjectId(id))) return fail(404, 'That task has been deleted.');

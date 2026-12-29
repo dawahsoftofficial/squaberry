@@ -424,6 +424,118 @@ CREATE TABLE IF NOT EXISTS task_attachments (
   size INT UNSIGNED NOT NULL,
   uploaded_by VARCHAR(80) NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,  -- the drive's "same file twice" check
+  hidden_from_claude TINYINT(1) NOT NULL DEFAULT 0,
   KEY idx_task_attachments_task (task_id, created_at),
   CONSTRAINT fk_task_attachments_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The drive (/admin/drive): each task project's notes, folders and files. Files on a task are its
+-- task_attachments; drive_files holds the ones that belong to the project itself or to a folder. File
+-- names are worked out from the project and task titles (lib/drive-rules.ts), never stored.
+CREATE TABLE IF NOT EXISTS drive_folders (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  project_id INT UNSIGNED NOT NULL,
+  name VARCHAR(60) NOT NULL,
+  locked TINYINT(1) NOT NULL DEFAULT 0,
+  created_by VARCHAR(80) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_drive_folders_project (project_id, name),
+  CONSTRAINT fk_drive_folders_project FOREIGN KEY (project_id) REFERENCES task_projects (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS drive_files (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  project_id INT UNSIGNED NOT NULL,
+  folder_id INT UNSIGNED NULL,
+  name VARCHAR(200) NOT NULL,
+  object_key VARCHAR(300) NOT NULL,
+  mime VARCHAR(120) NOT NULL,
+  size INT UNSIGNED NOT NULL,
+  uploaded_by VARCHAR(80) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  hidden_from_claude TINYINT(1) NOT NULL DEFAULT 0,
+  KEY idx_drive_files_project (project_id, created_at),
+  CONSTRAINT fk_drive_files_project FOREIGN KEY (project_id) REFERENCES task_projects (id) ON DELETE CASCADE,
+  CONSTRAINT fk_drive_files_folder FOREIGN KEY (folder_id) REFERENCES drive_folders (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Notes are Markdown. is_first marks a project's "Start here" note, which Claude is given first.
+-- version goes up with each save, so two people editing at once don't overwrite each other.
+CREATE TABLE IF NOT EXISTS drive_notes (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  project_id INT UNSIGNED NOT NULL,
+  task_id INT UNSIGNED NULL,
+  folder_id INT UNSIGNED NULL,
+  is_first TINYINT(1) NOT NULL DEFAULT 0,
+  title VARCHAR(120) NOT NULL DEFAULT '',
+  body MEDIUMTEXT NOT NULL,
+  version INT UNSIGNED NOT NULL DEFAULT 1,
+  created_by VARCHAR(80) NOT NULL,
+  updated_by VARCHAR(80) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_drive_notes_project (project_id, updated_at),
+  CONSTRAINT fk_drive_notes_project FOREIGN KEY (project_id) REFERENCES task_projects (id) ON DELETE CASCADE,
+  CONSTRAINT fk_drive_notes_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE SET NULL,
+  CONSTRAINT fk_drive_notes_folder FOREIGN KEY (folder_id) REFERENCES drive_folders (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The last 20 earlier versions of each note.
+CREATE TABLE IF NOT EXISTS drive_note_versions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  note_id INT UNSIGNED NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  body MEDIUMTEXT NOT NULL,
+  saved_by VARCHAR(80) NOT NULL,
+  saved_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_drive_note_versions_note (note_id, id),
+  CONSTRAINT fk_drive_note_versions_note FOREIGN KEY (note_id) REFERENCES drive_notes (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Deleted files and notes, kept for 30 days. No foreign keys, because what they belonged to may be gone.
+-- place is '' (the project), t<task id> or f<folder id>; locked items came from a locked folder.
+CREATE TABLE IF NOT EXISTS drive_bin (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  kind ENUM('file', 'note') NOT NULL,
+  project_id INT UNSIGNED NOT NULL,
+  project_name VARCHAR(80) NOT NULL,
+  place VARCHAR(12) NOT NULL DEFAULT '',
+  place_name VARCHAR(200) NOT NULL DEFAULT '',
+  locked TINYINT(1) NOT NULL DEFAULT 0,
+  title VARCHAR(200) NOT NULL,
+  made_by VARCHAR(80) NOT NULL,
+  made_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  object_key VARCHAR(300) NULL,
+  mime VARCHAR(120) NULL,
+  size INT UNSIGNED NULL,
+  sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  hidden_from_claude TINYINT(1) NOT NULL DEFAULT 0,
+  is_first TINYINT(1) NOT NULL DEFAULT 0,
+  body MEDIUMTEXT NULL,
+  deleted_by VARCHAR(80) NOT NULL,
+  deleted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_drive_bin_deleted (deleted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Each person's key for connecting Claude to the drive (/api/drive/mcp, read only). Only its SHA-256 is
+-- kept; user_id 0 is the site admin. It stops working when the login is switched off.
+CREATE TABLE IF NOT EXISTS drive_keys (
+  user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  key_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at TIMESTAMP NULL,
+  UNIQUE KEY uniq_drive_keys_hash (key_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- What Claude opened in the drive, with whose key (kept for 90 days).
+CREATE TABLE IF NOT EXISTS drive_claude_log (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  project_name VARCHAR(80) NOT NULL,
+  item VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_drive_claude_log_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

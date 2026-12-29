@@ -1,7 +1,10 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { addCommentAction, deleteCommentAction, getTaskDetailAction } from '../../tasks-actions';
+import { createNoteAction } from '../../drive-actions';
+import { addCommentAction, attachmentNamesAction, deleteCommentAction, getTaskDetailAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
 import Attachments, { DropZone, UploadList, useUploads } from './Attachments';
 import ChildTasks, { type Child } from './ChildTasks';
@@ -34,11 +37,13 @@ type Props = {
 };
 
 export default function TaskDetail({ task, parent, childTasks, project, projects, columns, people, onSave, onMove, onMoveProject, onDelete, onCounts, onClose, onAddChild, onToggleChild, onOpenTask }: Props) {
+  const router = useRouter();
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
   const [editingNotes, setEditingNotes] = useState(false);
   const [comments, setComments] = useState<TaskComment[] | null>(null);
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
+  const [driveNotes, setDriveNotes] = useState<{ id: number; title: string; by: string; at: string }[]>([]);
   const [comment, setComment] = useState('');
   const [forClient, setForClient] = useState(false);
   const [posting, setPosting] = useState(false);
@@ -58,10 +63,24 @@ export default function TaskDetail({ task, parent, childTasks, project, projects
       if (!live) return;
       setComments(detail.comments);
       setAttachments(detail.attachments);
+      setDriveNotes(detail.driveNotes);
       setLoaded(true);
     }).catch(() => live && setComments([]));
     return () => { live = false; };
   }, [task.id]);
+
+  // Files are named after the task and its project, so the names follow when either changes.
+  useEffect(() => {
+    if (!loaded || !attachments.length) return;
+    let live = true;
+    attachmentNamesAction(task.id).then(names => { if (live) setAttachments(current => current.map(file => ({ ...file, drive_name: names[file.id] ?? file.drive_name }))); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [task.title, project.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function writeNote() {
+    const id = await createNoteAction(project.id, `t${task.id}`).catch(() => null);
+    if (id) router.push(`/admin/drive/notes/${id}`);
+  }
 
   const column = columns.find(item => item.id === task.column_id);
   const shared = project.share_mode !== 'private';
@@ -165,13 +184,18 @@ export default function TaskDetail({ task, parent, childTasks, project, projects
           )}
 
           <section className="tk-detail-section" aria-labelledby="detail-files-label">
-            <h3 id="detail-files-label">Attachments {attachments.length > 0 && <b>{attachments.length}</b>}</h3>
+            <h3 id="detail-files-label">Files and notes {attachments.length + driveNotes.length > 0 && <b>{attachments.length + driveNotes.length}</b>}</h3>
             <Attachments
               attachments={attachments}
               onDeleted={id => setAttachments(current => current.filter(item => item.id !== id))}
             />
             <UploadList uploads={uploads} dismiss={dismiss} />
             <DropZone onFiles={files => void upload(files)} />
+            {driveNotes.length > 0 && <ul className="dv-task-notes">{driveNotes.map(note => <li key={note.id}><Link href={`/admin/drive/notes/${note.id}`}><AdminIcon name="note" /><span>{note.title || 'Untitled note'}</span><small>{note.by} · {timeAgo(note.at)}</small></Link></li>)}</ul>}
+            <div className="dv-task-links">
+              <button type="button" className="tk-tool" onClick={() => void writeNote()}><AdminIcon name="noteAdd" /> Write a note</button>
+              <Link className="tk-tool" href={`/admin/drive/${project.id}?task=${parent?.id ?? task.id}`}><AdminIcon name="drive" /> Open in Drive</Link>
+            </div>
           </section>
 
           <section className="tk-detail-section" aria-labelledby="detail-comments-label">

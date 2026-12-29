@@ -65,6 +65,10 @@ const addedColumns = {
   task_comments: [
     ['for_client', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER body'],
   ],
+  task_attachments: [
+    ['sha256', 'CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL AFTER created_at'],
+    ['hidden_from_claude', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER sha256'],
+  ],
   portfolio_items: [
     ['slug', 'VARCHAR(140) NULL AFTER image_url'],
     ['intro', 'VARCHAR(600) NULL AFTER slug'],

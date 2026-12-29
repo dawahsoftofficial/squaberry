@@ -1,6 +1,7 @@
 import 'server-only';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { db } from './db';
+import { binAttachment, binProject, binTask } from './drive';
 import type { ShareMode } from './task-meta';
 
 // Task manager SQL: projects, their board columns, the cards (ordered by `position` within a column),
@@ -29,7 +30,7 @@ export type Task = {
   attachment_count: number;
 };
 export type TaskComment = { id: number; task_id: number; author: string; body: string; for_client: number; created_at: string };
-export type TaskAttachment = { id: number; task_id: number; name: string; mime: string; size: number; uploaded_by: string; created_at: string };
+export type TaskAttachment = { id: number; task_id: number; name: string; mime: string; size: number; uploaded_by: string; created_at: string; /** Its name in the drive (project_task_original.ext). */ drive_name?: string };
 
 // --- Projects ------------------------------------------------------------------------------------
 
@@ -66,14 +67,28 @@ export async function reorderTaskProjects(ids: number[]): Promise<void> {
   if (ids.length) await db().query('UPDATE task_projects SET sort_order = FIELD(id, ?) WHERE id IN (?)', [ids, ids]);
 }
 
-/** Deletes a project (columns, tasks, comments and attachment rows cascade). Returns the attachments' object keys. */
-export async function deleteTaskProject(id: number): Promise<string[]> {
-  const [files] = await db().execute<Row<{ object_key: string }>[]>(
-    'SELECT a.object_key FROM task_attachments a JOIN tasks t ON t.id = a.task_id JOIN task_projects p ON p.id = t.project_id WHERE p.id = ? AND p.is_inbox = 0',
-    [id],
-  );
-  await db().execute('DELETE FROM task_projects WHERE id = ? AND is_inbox = 0', [id]);
-  return files.map(file => file.object_key);
+/** Deletes a project (columns, tasks and comments cascade). Its files and notes go to the drive's bin first. */
+export async function deleteTaskProject(id: number, by: string): Promise<void> {
+  await inTransaction(async connection => {
+    const [found] = await connection.execute<RowDataPacket[]>('SELECT id FROM task_projects WHERE id = ? AND is_inbox = 0 FOR UPDATE', [id]);
+    if (!found[0]) return;
+    await binProject(connection, id, by);
+    await connection.execute('DELETE FROM task_projects WHERE id = ?', [id]);
+  });
+}
+
+async function inTransaction(work: (connection: PoolConnection) => Promise<void>): Promise<void> {
+  const connection = await db().getConnection();
+  try {
+    await connection.beginTransaction();
+    await work(connection);
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 /** The "No project" board, for tasks that don't belong anywhere yet (it can't be renamed, shared or deleted). */
@@ -278,11 +293,12 @@ export async function updateTask(id: number, fields: { title?: string; notes?: s
   await db().execute(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
 }
 
-/** Deletes a task (its child tasks, comments and attachment rows cascade). Returns the attachments' object keys. */
-export async function deleteTask(id: number): Promise<string[]> {
-  const [files] = await db().execute<Row<{ object_key: string }>[]>('SELECT a.object_key FROM task_attachments a JOIN tasks t ON t.id = a.task_id WHERE t.id = ? OR t.parent_id = ?', [id, id]);
-  await db().execute('DELETE FROM tasks WHERE id = ?', [id]);
-  return files.map(file => file.object_key);
+/** Deletes a task (its child tasks and comments cascade). Its files and notes go to the drive's bin first. */
+export async function deleteTask(id: number, by: string): Promise<void> {
+  await inTransaction(async connection => {
+    await binTask(connection, id, by);
+    await connection.execute('DELETE FROM tasks WHERE id = ?', [id]);
+  });
 }
 
 /** Moves a card to `columnId` at `index` (0 = top) and renumbers that column. */
@@ -338,6 +354,8 @@ export async function moveTaskToProject(id: number, projectId: number): Promise<
       const target = columnFor(child.is_done);
       await connection.execute('UPDATE tasks SET project_id = ?, column_id = ?, status = ? WHERE id = ?', [projectId, target.id, statusFor(target), child.id]);
     }
+    // Its notes in the drive go too (its attachments follow by themselves).
+    await connection.execute('UPDATE drive_notes n JOIN tasks t ON t.id = n.task_id SET n.project_id = t.project_id WHERE ? IN (t.id, t.parent_id)', [id]);
     await connection.commit();
   } catch (error) {
     await connection.rollback();
@@ -372,10 +390,10 @@ export async function listTaskAttachments(taskId: number): Promise<TaskAttachmen
   return rows;
 }
 
-export async function addTaskAttachment(input: { taskId: number; name: string; objectKey: string; mime: string; size: number; uploadedBy: string }): Promise<TaskAttachment> {
+export async function addTaskAttachment(input: { taskId: number; name: string; objectKey: string; mime: string; size: number; sha256: string; uploadedBy: string }): Promise<TaskAttachment> {
   const [result] = await db().execute<ResultSetHeader>(
-    'INSERT INTO task_attachments (task_id, name, object_key, mime, size, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)',
-    [input.taskId, input.name, input.objectKey, input.mime, input.size, input.uploadedBy],
+    'INSERT INTO task_attachments (task_id, name, object_key, mime, size, sha256, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [input.taskId, input.name, input.objectKey, input.mime, input.size, input.sha256, input.uploadedBy],
   );
   return { id: result.insertId, task_id: input.taskId, name: input.name, mime: input.mime, size: input.size, uploaded_by: input.uploadedBy, created_at: new Date().toISOString() };
 }
@@ -388,9 +406,7 @@ export async function getTaskAttachment(id: number): Promise<(TaskAttachment & {
   return rows[0] ?? null;
 }
 
-export async function deleteTaskAttachment(id: number): Promise<string | null> {
-  const file = await getTaskAttachment(id);
-  if (!file) return null;
-  await db().execute('DELETE FROM task_attachments WHERE id = ?', [id]);
-  return file.object_key;
+/** Moves an attachment to the drive's bin, where it stays for 30 days. */
+export async function deleteTaskAttachment(id: number, by: string): Promise<void> {
+  await binAttachment(id, by);
 }

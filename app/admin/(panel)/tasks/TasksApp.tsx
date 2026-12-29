@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type DragEvent } from 'react';
 import {
@@ -87,7 +88,7 @@ function ProjectSettings({ project, taskCount }: { project: TaskProject; taskCou
           </form>
           <form action={deleteProjectAction} className="tk-form tk-danger">
             <input type="hidden" name="id" value={project.id} />
-            <label className="ob-check"><input type="checkbox" name="confirm" value="yes" required /> Delete this project, its {taskCount} {taskCount === 1 ? 'task' : 'tasks'} and their files</label>
+            <label className="ob-check"><input type="checkbox" name="confirm" value="yes" required /> Delete this project, its {taskCount} {taskCount === 1 ? 'task' : 'tasks'}. Files and notes go to the drive’s bin</label>
             <button type="submit" className="admin-button is-small is-danger">Delete project</button>
           </form>
         </div>
@@ -444,6 +445,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
               </div>
               <div className="tk-board-actions">
                 <button type="button" className="tk-new-task" onClick={() => openAdd(columns[0]?.id ?? 0)} disabled={!columns.length}><AdminIcon name="plus" /> New task</button>
+                <Link className="tk-tool" href={`/admin/drive/${project.id}`}><AdminIcon name="drive" /> Files</Link>
                 {!project.is_inbox && <ShareProject key={project.id} project={project} onChanged={() => router.refresh()} />}
                 {!project.is_inbox && <ProjectSettings project={project} taskCount={tasks.length} />}
               </div>

@@ -1,4 +1,4 @@
-import { Bell, BriefcaseBusiness, Building2, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardCopy, CloudUpload, Copy, Download, ExternalLink, Eye, FileText, Globe, GripVertical, ImagePlus, Inbox, KanbanSquare, LayoutDashboard, ListChecks, ListPlus, Lock, LogOut, Maximize2, MessageSquare, Mic, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Plus, Presentation, Settings2, Share2, Sparkles, Square, Trash2, TriangleAlert, User, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
+import { Bell, Bold, BriefcaseBusiness, Building2, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardCopy, CloudUpload, Copy, Download, ExternalLink, Eye, EyeOff, FileArchive, FileSpreadsheet, FileText, FilePlus2, Film, Folder, FolderCheck, FolderLock, FolderPlus, Globe, GripVertical, HardDrive, Heading2, History, Image, ImagePlus, Inbox, KanbanSquare, LayoutDashboard, List, ListChecks, ListPlus, Lock, LogOut, Maximize2, MessageSquare, Mic, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Plus, Presentation, RotateCcw, Search, Settings2, Share2, ShieldAlert, Sparkles, Square, SquareCheck, StickyNote, Trash2, TriangleAlert, User, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
 
 // Admin icons, also from Lucide.
 const icons = {
@@ -49,6 +49,26 @@ const icons = {
   lock: Lock,
   eye: Eye,
   pencil: Pencil,
+  drive: HardDrive,
+  folder: Folder,
+  folderPlus: FolderPlus,
+  folderLock: FolderLock,
+  folderCheck: FolderCheck,
+  note: StickyNote,
+  noteAdd: FilePlus2,
+  eyeOff: EyeOff,
+  image: Image,
+  film: Film,
+  sheet: FileSpreadsheet,
+  zip: FileArchive,
+  shield: ShieldAlert,
+  undo: RotateCcw,
+  history: History,
+  search: Search,
+  heading: Heading2,
+  bold: Bold,
+  list: List,
+  ticks: SquareCheck,
 } satisfies Record<string, LucideIcon>;
 
 export type AdminIconName = keyof typeof icons;

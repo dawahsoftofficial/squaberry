@@ -51,7 +51,7 @@ export default async function TasksPage({ searchParams }: Props) {
         </div>
       </div>
       {failed && <p className="admin-flash is-error" role="alert">The database couldn’t be reached. Check the DB_* settings and try again.</p>}
-      {params.done === 'project_deleted' && <p className="admin-flash" role="status">Project deleted, with its tasks and their files.</p>}
+      {params.done === 'project_deleted' && <p className="admin-flash" role="status">Project and tasks deleted. Its files and notes are in the drive’s bin for 30 days.</p>}
       {params.error === 'confirm' && <p className="admin-flash is-error" role="alert">Tick the box to confirm before deleting the project.</p>}
       {params.error === 'name' && <p className="admin-flash is-error" role="alert">Give the project a name.</p>}
       <TasksApp key={project?.id ?? 0} projects={projects} project={project} initialColumns={columns} initialTasks={tasks} people={[...new Set(people)]} me={await actorName(access)} openTaskId={tasks.some(task => String(task.id) === params.task) ? Number(params.task) : null} aiReady={taskAiReady()} voiceReady={transcribeReady()} leads={hasFullAccess(access)} team={access.kind === 'admin'} />
