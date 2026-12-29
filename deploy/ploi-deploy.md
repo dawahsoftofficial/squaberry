@@ -83,7 +83,7 @@ example for setting the site up on a new server. To change something, edit that 
 test option, then reload nginx.
 
 Every request is proxied to the daemon on port 3090, except `/admin/office/live`, which goes to the office's
-live service on port 4092: add the `location = /admin/office/live` block from `deploy/nginx-ploi.conf` once.
+live service on port 4092: add the `location = /admin/office/live` block from `deploy/nginx-ploi.conf` once. On the live server it is its own file, `office-live.conf`, in the "Server" group under Manage → NGINX configuration.
 Task attachments, drive files (up to 20 MB) and
 voice notes need nginx to accept large requests on `/admin/tasks/upload`, `/admin/tasks/transcribe`,
 `/admin/drive/upload` and `/speak/<token>/add`. On 29 December 2026 the live server passed 60 MB to
