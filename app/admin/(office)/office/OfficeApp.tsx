@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronsUp, Crosshair, Eye, List, Mic, MicOff, Send, UserRound, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronsUp, Crosshair, Eye, List, Mic, MicOff, Send, UserRound, Volume2, VolumeX, X } from 'lucide-react';
 import { memo, useEffect, useRef, type CSSProperties } from 'react';
 import { saveOfficeAction, tickOfficeTaskAction } from '../../office-actions';
 import Logo from '@/components/Logo';
@@ -17,13 +17,14 @@ const Shell = memo(function Shell({ name }: { name: string }) {
 
       <header className="bar">
         <a className="of-brand" href="/admin/tasks" title="Back to Tasks"><Logo variant="mark" local alt="" /><b>Squaberry Office</b><span className="beta">Beta</span><span className="sr">, back to Tasks</span></a>
+        <button type="button" className="online" id="online" aria-expanded="false" aria-controls="people" title="Who’s here, and chat (T)"><i /><span>Offline</span><em hidden /></button>
         <p className="where" id="where" />
-        <p className="berries" id="berries" hidden><i /><span /></p>
+        <button type="button" className="berries" id="berries" hidden disabled><i /><span /></button>
         <nav className="tools" aria-label="Office tools">
           <button type="button" data-act="mic" aria-pressed="false" title="Hold V to talk, or tap V to leave your mic on"><i className="on"><Mic /></i><i className="off"><MicOff /></i><span>Talk</span></button>
-          <button type="button" id="view-button" data-act="view" aria-pressed="false"><Eye /><span id="view-label">First person</span></button>
-          <button type="button" data-act="look"><UserRound /><span>Avatar</span></button>
-          <button type="button" data-act="list" aria-pressed="false"><List /><span id="list-label">List view</span></button>
+          <button type="button" id="view-button" data-act="view" aria-pressed="false" title="First person or top view (C)"><Eye /><span id="view-label">First person</span></button>
+          <button type="button" data-act="look" title="Change your avatar or room"><UserRound /><span>Avatar</span></button>
+          <button type="button" data-act="list" aria-pressed="false" title="List view or 3D view"><List /><span id="list-label">List view</span></button>
           <button type="button" data-act="sound" aria-pressed="true" aria-label="Sound"><i className="on"><Volume2 /></i><i className="off"><VolumeX /></i></button>
         </nav>
       </header>
@@ -37,10 +38,13 @@ const Shell = memo(function Shell({ name }: { name: string }) {
             <fieldset><legend>Skin</legend><div className="dots" id="pick-skin" /></fieldset>
             <fieldset><legend>Top</legend><div className="dots" id="pick-top" /></fieldset>
             <fieldset><legend>On your head</legend><div className="chips" id="pick-hat" /></fieldset>
+            <fieldset id="crown" hidden><legend>Your crown</legend><div className="chips" id="pick-crown" /></fieldset>
           </div>
           <button className="of-btn" id="enter" disabled>Opening…</button>
           <p className="of-note" id="intro-note" role="status" />
         </form>
+
+        <p id="opening" role="status">Opening the office…</p>
 
         <section id="list" hidden aria-labelledby="list-title">
           <div className="list-in"><h2 id="list-title">Rooms and to-dos</h2><p className="of-lead" id="list-lead" /><div id="cards" /></div>
@@ -49,6 +53,15 @@ const Shell = memo(function Shell({ name }: { name: string }) {
         <aside id="panel" className="card" hidden aria-label="This room">
           <button type="button" className="panel-head" id="panel-toggle" aria-expanded="true"><span><b id="panel-title" /><small id="panel-sub" /></span><i><ChevronDown /></i></button>
           <div id="panel-body" />
+        </aside>
+
+        <aside id="people" className="card" hidden aria-labelledby="people-title">
+          <div className="people-head">
+            <button type="button" id="people-back" aria-label="Back to everyone" hidden><ChevronLeft /></button>
+            <span><b id="people-title" /><small id="people-sub" /></span>
+            <button type="button" id="people-close" aria-label="Close"><X /></button>
+          </div>
+          <div id="people-body" />
         </aside>
 
         <div id="prompt" className="card" hidden />
@@ -91,5 +104,5 @@ export default function OfficeApp({ state, live }: { state: OfficeState; live: s
     return () => { left = true; stop?.(); };
   }, []);
 
-  return <div className="office is-intro" ref={root} style={fonts}><Shell name={state.me.name} /></div>;
+  return <div className={`office is-intro${state.me.isNew ? '' : ' is-back'}`} ref={root} style={fonts}><Shell name={state.me.name} /></div>;
 }

@@ -57,10 +57,14 @@ export async function startScene(O, pick) {
   const store = `sq-office-berries-${S.me.id}`, day = new Date().toDateString(); let got = [];
   try { const saved = JSON.parse(localStorage.getItem(store) ?? 'null'); if (saved?.day === day) got = saved.got.filter((i) => W.berries[i]); } catch { /* private window */ }
   for (const i of got) { W.berries[i].got = true; W.berries[i].m.visible = false; }
-  function countBerries() { const n = W.berries.filter((b) => b.got).length, all = W.berries.length; $('berries').hidden = !n; $('berries').lastElementChild.textContent = `${n} of ${all}`; me.av.crown.visible = n === all; return [n, all]; }
+  // The crown for finding them all can be taken off; that is remembered on this device
+  const crownStore = `sq-office-crown-${S.me.id}`; let crownOn = true; try { crownOn = localStorage.getItem(crownStore) !== 'off'; } catch { /* private window */ }
+  O.crown = { earned: () => W.berries.every((b) => b.got), on: () => crownOn, set(on) { crownOn = on; try { localStorage.setItem(crownStore, on ? 'on' : 'off'); } catch { /* private window */ } countBerries(); } };
+  listen($('berries'), 'click', () => { O.crown.set(!crownOn); play.tick(); });
+  function countBerries() { const n = W.berries.filter((b) => b.got).length, all = W.berries.length; $('berries').hidden = !n; $('berries').disabled = n !== all; $('berries').lastElementChild.textContent = n < all ? `${n} of ${all}` : crownOn ? 'Take off crown' : 'Wear crown'; me.av.crown.visible = n === all && crownOn; return [n, all]; }
   countBerries();
   function collect(b) {
-    b.got = true; const [n, all] = countBerries(); play.berry(n); if (n === 1) O.say('A berry! Find them all'); if (n === all) O.say('All the berries! Here is your crown for today');
+    b.got = true; const [n, all] = countBerries(); play.berry(n); if (n === 1) O.say('A berry! Find them all'); if (n === all) O.say(crownOn ? 'All the berries! Here is your crown for today' : 'All the berries! Your crown is at the top if you want it');
     try { localStorage.setItem(store, JSON.stringify({ day, got: W.berries.flatMap((x, i) => (x.got ? [i] : [])) })); } catch { /* private window */ }
   }
 
@@ -78,6 +82,17 @@ export async function startScene(O, pick) {
   // Pointer: drag to look, click or tap to walk, wheel or pinch to zoom
   const pts = new Map(), ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(); let drag = 0, pinch = 0, lost = false, quality = 1.75;
   const ground = (e, h = 0) => { floor.constant = -h; ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera); return ray.ray.intersectPlane(floor, hit) ? { x: hit.x, z: hit.z } : null; };
+  /** The person under the mouse or finger, from their name tag down to their feet. */
+  const at3 = new THREE.Vector3(), onScreen = (q, h) => { at3.set(q.x, q.y + h, q.z).project(camera); return { x: ((at3.x + 1) / 2) * innerWidth, y: ((1 - at3.y) / 2) * innerHeight }; };
+  function personAt(e) {
+    let best = null, least = 1;
+    for (const n of S.others.values()) {
+      if (!n.av || n.tag.node.style.display === 'none') continue; const top = onScreen(n.av.pos, 2.1), feet = onScreen(n.av.pos, 0), tall = Math.hypot(top.x - feet.x, top.y - feet.y) || 1;
+      const along = clamp(((e.clientX - feet.x) * (top.x - feet.x) + (e.clientY - feet.y) * (top.y - feet.y)) / tall ** 2, 0, 1), off = Math.hypot(e.clientX - feet.x - along * (top.x - feet.x), e.clientY - feet.y - along * (top.y - feet.y)) / Math.max(18, tall * 0.24);
+      if (off < least) { least = off; best = n; }
+    }
+    return best;
+  }
   const turn = (x, y) => { cam.turn = null; cam.yaw -= x; cam.look = clamp(cam.look - y, -1.25, 1.25); };
   listen(canvas, 'pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); drag = 0; document.activeElement?.blur();
@@ -86,12 +101,12 @@ export async function startScene(O, pick) {
   });
   listen(canvas, 'pointermove', (e) => {
     if (document.pointerLockElement === canvas) return turn(e.movementX * 0.0024, e.movementY * 0.0024); if (inGame() && e.pointerType === 'mouse' && !S.fp) { aim = ground(e, 0.82); return; }
-    const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY; pts.set(e.pointerId, e);
+    const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') canvas.style.cursor = S.mode === 'office' && !S.fp && personAt(e) ? 'pointer' : ''; return; } const dx = e.clientX - p.clientX, dy = e.clientY - p.clientY; pts.set(e.pointerId, e);
     if (S.fp && S.mode !== 'intro') { drag += Math.abs(dx) + Math.abs(dy); if (drag > 7) turn(dx * -0.006, dy * -0.006); return; }
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) cam.zoom = clamp((cam.zoom * pinch) / d, 0.55, 1.7); pinch = d; drag = 99; return; }
     drag += Math.abs(dx) + Math.abs(dy); if (drag > 7 && S.mode === 'office') { cam.yaw -= dx * 0.006; cam.tilt = clamp(cam.tilt + dy * 0.004, -0.45, 0.4); }
   });
-  const up = (e) => { if (pts.has(e.pointerId) && drag <= 7 && S.mode === 'office' && e.type === 'pointerup') { const at = ground(e); if (at) walkTo(at.x, at.z); } pts.delete(e.pointerId); pinch = 0; stick.mouse = false; }; listen(canvas, 'pointerup', up); listen(canvas, 'pointercancel', up);
+  const up = (e) => { if (pts.has(e.pointerId) && drag <= 7 && S.mode === 'office' && e.type === 'pointerup') { const at = ground(e); const who = personAt(e); if (who) O.chatTo(who.id); else if (at) walkTo(at.x, at.z); } pts.delete(e.pointerId); pinch = 0; stick.mouse = false; }; listen(canvas, 'pointerup', up); listen(canvas, 'pointercancel', up);
   listen(canvas, 'wheel', (e) => { e.preventDefault(); cam.zoom = clamp(cam.zoom * (1 + e.deltaY * 0.0009), 0.55, 1.7); }, { passive: false }); listen(canvas, 'contextmenu', (e) => e.preventDefault());
   listen(canvas, 'webglcontextlost', (e) => { e.preventDefault(); lost = true; O.stopGame(); if (S.mode === 'office') O.setList(true); }); listen(canvas, 'webglcontextrestored', () => { lost = false; });
   listen(window, 'mouseup', () => { stick.mouse = false; });

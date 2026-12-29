@@ -1,7 +1,7 @@
 // `npm run office`: the Squaberry Office's live service (WebSocket) on 127.0.0.1:${OFFICE_PORT:-4092}.
 // nginx passes /admin/office/live to it (deploy/nginx-ploi.conf). It relays who is where, knocks and chat,
-// passes voices on to the people who may hear them, and runs the games: laser tag and Office Arena. Everything is in memory: chat goes only to the people in the same room at that moment
-// and is never stored or logged. Who someone is comes from a ticket the site signs (lib/office-live/ticket.mjs).
+// passes voices on to the people who may hear them, and runs the games: laser tag and Office Arena. Everything is in memory: chat goes only to the people in the same room at that moment,
+// or to the one person it's for, and is never stored or logged. Who someone is comes from a ticket the site signs (lib/office-live/ticket.mjs).
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { ArenaMatch } from '../lib/office-live/arena/match.mjs';
@@ -142,6 +142,14 @@ function depart(p) {
   all({ t: 'left', id: p.id });
 }
 
+/** A message someone typed, or null when it's empty or they're sending too many. */
+function words(p, value) {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 500), now = Date.now(); if (!text) return null;
+  p.said = (p.said ?? []).filter((time) => time > now - 10_000);
+  if (p.said.length >= 12) { send(p, { t: 'slow' }); return null; }
+  p.said.push(now); return text;
+}
+
 const handlers = {
   m: move,
   jump: (p) => all({ t: 'jump', id: p.id }, p),
@@ -150,12 +158,16 @@ const handlers = {
   askback: (p, m) => askBack(p, m.room),
   coming: (p, m) => { if (p.room && atDoor.get(p.room)?.has(m.to)) door(people.get(m.to), p.room, m.yes === true ? 'coming' : 'later'); if (p.room && m.yes !== true) atDoor.get(p.room)?.delete(m.to); },
   chat(p, m) {
-    const text = String(m.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 500), now = Date.now();
-    if (!text || (!isRoom(p.space) && p.space !== 'meeting')) return;
-    p.said = (p.said ?? []).filter((time) => time > now - 10_000);
-    if (p.said.length >= 12) return send(p, { t: 'slow' });
-    p.said.push(now);
+    if (!isRoom(p.space) && p.space !== 'meeting') return;
+    const text = words(p, m.text); if (!text) return;
     for (const other of people.values()) if (other.space === p.space) send(other, { t: 'chat', from: p.id, space: p.space, text });
+  },
+  /** A private message: to one person, wherever they are, and back to the sender. */
+  dm(p, m) {
+    if (!Number.isInteger(m.to) || m.to === p.id) return;
+    const to = people.get(m.to); if (!to) return send(p, { t: 'dm-off', to: m.to });
+    const text = words(p, m.text); if (!text) return;
+    send(to, { t: 'dm', from: p.id, text }); send(p, { t: 'dm', to: to.id, text });
   },
   meeting(p) { if (p.space !== 'meeting' || Date.now() - (p.called ?? 0) < 10_000) return; p.called = Date.now(); all({ t: 'called', from: p.id }, p); },
   voice(p, m) { p.ears = m.ears === true; p.inArena = m.arena === true; const was = p.mic; p.mic = m.mic === true; if (p.mic) tellHeard(p, !was); },
