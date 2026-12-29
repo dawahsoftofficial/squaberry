@@ -8,6 +8,7 @@ npm ci
 npm run build
 ```
 
+- Playing fills the screen and holds the keyboard, so Ctrl+W and similar can't close the tab. Esc gives everything back and pauses.
 - `src`: the game. `map.js` is the street, `game.js` the rules, `people.js` the bodies, `guns-view.js` how each gun is held.
 - `assets`: the shrunken models, pictures and sounds. Sources and licences are in `CREDITS.md`.
 - `tools`: how the originals were cut down (Blender's Python module, ffmpeg and sharp).
