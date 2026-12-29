@@ -103,6 +103,12 @@ export function AdminSidebar({ clientProducts, sections: open, collapsed: startC
             )}
           </Fragment>
         ))}
+        {open.includes('tasks') && (
+          <a href="/admin/office" title={collapsed ? 'Office' : undefined}>
+            <AdminIcon name="office" />
+            <span className="admin-nav-label">Office</span>
+          </a>
+        )}
         {open.includes('presentations') && (
           <a href="/admin/presentations" title={collapsed ? 'Presentations' : undefined}>
             <AdminIcon name="presentation" />

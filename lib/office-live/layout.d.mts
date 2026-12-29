@@ -1,0 +1,11 @@
+export type OfficeLook = { skin: number; top: number; hat: string };
+export type OfficeSpot = { x: number; z: number; rot: number };
+export type OfficeRoomPlan = { id: string; number: number; x0: number; x1: number; z0: number; z1: number; accent: string; treat: string; seat: OfficeSpot & { stand: { x: number; z: number } }; visit: OfficeSpot };
+export const ROOMS: OfficeRoomPlan[];
+export const SKINS: string[];
+export const TOPS: { name: string; hex: string }[];
+export const HATS: { id: string; name: string }[];
+export const DEFAULT_LOOK: OfficeLook;
+export function cleanLook(value: unknown): OfficeLook;
+export function spaceAt(x: number, z: number): string;
+export function isRoom(space: string): boolean;

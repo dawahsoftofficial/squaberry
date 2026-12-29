@@ -60,10 +60,23 @@ Server > Daemons > New daemon:
 
 `npm run start` listens on 127.0.0.1:3090 (override with a `PORT` environment variable).
 
+### The Squaberry Office's live service
+
+`/admin/office` needs a second daemon, which passes positions, knocks, chat and games between browsers:
+
+- Command: `npm run office`
+- Directory, user and processes: as above (exactly 1 process: everyone has to be on the same one)
+
+It listens on 127.0.0.1:3092 (override with `OFFICE_PORT`, and change nginx to match), reads
+`ADMIN_SESSION_SECRET` from the same `.env`, never touches the database and saves nothing. Restart it after
+a deploy that changes `scripts/office-live.mjs` or `lib/office-live/`; browsers reconnect by themselves.
+Check it with `curl http://127.0.0.1:3092/health`. If it's down, the office still opens, but people can't
+see each other.
+
 ## 5. nginx
 
 Paste `deploy/nginx-ploi.conf` into Site > Manage > NGINX configuration and save. It includes a `location ~ ^/admin/tasks/(upload|transcribe)$` block that allows 25 MB requests, so task attachments (up to 20 MB) and voice notes can be uploaded; everything else stays at 1 MB. Task attachments are stored privately in the same Spaces bucket as the media, so production's `.env` also needs `SPACES_ENDPOINT`, `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_PREFIX`, `SPACES_KEY` and `SPACES_SECRET`. It proxies
-every request to the daemon on port 3090.
+every other request to the daemon on port 3090; `/admin/office/live` goes to the live service on port 3092.
 
 ## 6. Check
 

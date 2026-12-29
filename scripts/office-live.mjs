@@ -1,0 +1,197 @@
+// `npm run office`: the Squaberry Office's live service (WebSocket) on 127.0.0.1:${OFFICE_PORT:-3092}.
+// nginx passes /admin/office/live to it (deploy/nginx-ploi.conf). It relays who is where, knocks and chat,
+// and runs laser tag. Everything is in memory: chat goes only to the people in the same room at that moment
+// and is never stored or logged. Who someone is comes from a ticket the site signs (lib/office-live/ticket.mjs).
+import { createServer } from 'node:http';
+import { WebSocketServer } from 'ws';
+import { cleanLook, isRoom, spaceAt, START } from '../lib/office-live/layout.mjs';
+import { LaserGame } from '../lib/office-live/laser.mjs';
+import { readTicket } from '../lib/office-live/ticket.mjs';
+
+const secret = process.env.ADMIN_SESSION_SECRET ?? '';
+if (secret.length < 32) { console.error('ADMIN_SESSION_SECRET must be set to at least 32 characters.'); process.exit(1); }
+const port = Number(process.env.OFFICE_PORT || 3092);
+const KNOCK_MS = 30_000, RESUME_MS = 60_000, MESSAGES_PER_SECOND = 60;
+
+const people = new Map(); // id -> person, one connection each
+const grants = new Map(); // room -> ids let in, until they leave
+const knocks = new Map(); // room -> Map(visitor id -> timer)
+const atDoor = new Map(); // room -> ids waiting for the owner to come back
+const left = new Map(); // id -> where they were, so a dropped connection can carry on
+const setOf = (map, key) => { if (!map.has(key)) map.set(key, new Set()); return map.get(key); };
+
+const send = (person, message) => { if (person?.ws.readyState === 1) person.ws.send(JSON.stringify(message)); };
+const all = (message, except) => { const text = JSON.stringify(message); for (const p of people.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(text); };
+const card = (p) => ({ id: p.id, name: p.name, room: p.room, look: p.look, x: p.x, z: p.z, r: p.r, s: 0, k: p.k });
+const ownerOf = (room) => [...people.values()].find((p) => p.room === room);
+const round = (n) => Math.round(n * 100) / 100;
+
+// --- Laser tag ---------------------------------------------------------------------------------------
+const laser = new LaserGame(
+  (message) => { for (const f of laser.people) send(people.get(f.id), message); },
+  () => all({ t: 'games', laser: laser.status() }),
+);
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+  laser.tick(dt);
+  if (laser.running) for (const f of laser.people) { const p = people.get(f.id); if (p) Object.assign(p, { x: round(f.x), z: round(f.z), r: round(f.r), s: 0, space: 'arena', dirty: true }); }
+}, 1000 / 30);
+
+// --- Rooms -------------------------------------------------------------------------------------------
+const mayEnter = (p, room) => p.room === room || p.space === room || grants.get(room)?.has(p.id);
+function door(visitor, room, state, extra = {}) { send(visitor, { t: 'door', room, state, ...extra }); }
+function dropKnock(room, id) { const waiting = knocks.get(room), timer = waiting?.get(id); if (timer === undefined) return false; clearTimeout(timer); waiting.delete(id); return true; }
+
+function knock(visitor, room) {
+  if (!isRoom(room) || visitor.room === room || visitor.space === room) return;
+  const owner = ownerOf(room);
+  if (!owner) return door(visitor, room, 'none', { where: 'away' });
+  if (owner.space !== room) return door(visitor, room, 'none', { where: owner.space });
+  if (!knocks.has(room)) knocks.set(room, new Map());
+  if (knocks.get(room).has(visitor.id)) return;
+  knocks.get(room).set(visitor.id, setTimeout(() => {
+    if (!dropKnock(room, visitor.id)) return;
+    door(people.get(visitor.id), room, 'none', { where: 'quiet' }); send(ownerOf(room), { t: 'knock-off', from: visitor.id });
+  }, KNOCK_MS));
+  door(visitor, room, 'wait'); send(owner, { t: 'knock', from: visitor.id });
+}
+function answer(owner, id, yes) {
+  if (!owner.room || !dropKnock(owner.room, id)) return;
+  const visitor = people.get(id); if (!visitor) return;
+  if (yes) setOf(grants, owner.room).add(id);
+  door(visitor, owner.room, yes ? 'open' : 'later');
+}
+function askBack(visitor, room) {
+  const owner = isRoom(room) && ownerOf(room);
+  if (!owner || owner === visitor || owner.space === room) return knock(visitor, room);
+  setOf(atDoor, room).add(visitor.id); door(visitor, room, 'asked'); send(owner, { t: 'wanted', from: visitor.id });
+}
+/** The owner went out, left or changed rooms: nobody can answer, and people let in who aren't inside yet must knock again. */
+function closeDoor(room, where) {
+  const waiting = [...(knocks.get(room)?.keys() ?? [])]; for (const id of waiting) dropKnock(room, id);
+  const invited = [...(grants.get(room) ?? [])].filter((id) => people.get(id)?.space !== room); for (const id of invited) grants.get(room).delete(id);
+  for (const id of [...waiting, ...invited]) door(people.get(id), room, 'none', { where });
+}
+
+function changedSpace(p, from) {
+  if (isRoom(from)) { grants.get(from)?.delete(p.id); if (p.room === from) closeDoor(from, p.space); }
+  if (p.space !== p.room) return;
+  for (const id of setOf(atDoor, p.room)) { const visitor = people.get(id); if (visitor) knock(visitor, p.room); }
+  atDoor.delete(p.room);
+}
+function move(p, m) {
+  if (laser.running && laser.has(p.id)) return;
+  if (![m.x, m.z, m.r].every(Number.isFinite) || Math.abs(m.x) > 60 || Math.abs(m.z) > 60) return;
+  const to = spaceAt(m.x, m.z);
+  if ((isRoom(to) && !mayEnter(p, to)) || to === 'arena') return send(p, { t: 'back', x: p.x, z: p.z });
+  const from = p.space;
+  Object.assign(p, { x: round(m.x), z: round(m.z), r: round(m.r), s: Number.isFinite(m.s) ? round(Math.min(8, Math.max(0, m.s))) : 0, k: Number.isInteger(m.k) ? m.k & 15 : 0, space: to, dirty: true });
+  if (from !== to) changedSpace(p, from);
+}
+
+// --- People ------------------------------------------------------------------------------------------
+function applyTicket(p, ticket) {
+  const before = p.room;
+  p.exp = ticket.exp; p.name = String(ticket.name).slice(0, 80); p.look = cleanLook(ticket.look); p.room = isRoom(ticket.room) ? ticket.room : null;
+  // The database gives each room to one person; a newer ticket wins over an older one still in use.
+  if (p.room) for (const other of people.values()) if (other !== p && other.room === p.room) { other.room = null; all({ t: 'person', p: card(other) }); }
+  if (before && before !== p.room) { closeDoor(before, 'away'); grants.delete(before); }
+}
+function arrive(ws, ticket) {
+  const old = people.get(ticket.id);
+  if (old) { depart(old); old.ws.close(4001, 'Opened somewhere else'); }
+  const was = left.get(ticket.id), p = { id: ticket.id, ws, x: START.x, z: START.z, r: 0, s: 0, k: 0, space: 'outside', room: null, dirty: false };
+  if (was && was.until > Date.now()) { p.x = was.x; p.z = was.z; p.space = was.space; for (const room of was.grants) setOf(grants, room).add(p.id); }
+  left.delete(p.id); applyTicket(p, ticket);
+  if (isRoom(p.space) && !mayEnter(p, p.space)) Object.assign(p, { x: START.x, z: START.z, space: 'outside' });
+  people.set(p.id, p);
+  send(p, { t: 'welcome', x: p.x, z: p.z, people: [...people.values()].filter((o) => o !== p).map(card), laser: laser.status() });
+  all({ t: 'person', p: card(p), arrived: true }, p);
+  return p;
+}
+function depart(p) {
+  if (people.get(p.id) !== p) return;
+  const inGame = p.space === 'arena';
+  left.set(p.id, { x: inGame ? START.x : p.x, z: inGame ? START.z : p.z, space: inGame ? 'outside' : p.space, grants: [...grants].filter(([, ids]) => ids.has(p.id)).map(([room]) => room), until: Date.now() + RESUME_MS });
+  people.delete(p.id); laser.leave(p.id);
+  for (const ids of grants.values()) ids.delete(p.id);
+  for (const ids of atDoor.values()) ids.delete(p.id);
+  for (const room of knocks.keys()) if (dropKnock(room, p.id)) send(ownerOf(room), { t: 'knock-off', from: p.id });
+  if (p.room) closeDoor(p.room, 'away');
+  all({ t: 'left', id: p.id });
+}
+
+const handlers = {
+  m: move,
+  jump: (p) => all({ t: 'jump', id: p.id }, p),
+  knock: (p, m) => knock(p, m.room),
+  answer: (p, m) => answer(p, m.to, m.yes === true),
+  askback: (p, m) => askBack(p, m.room),
+  coming: (p, m) => { if (p.room && atDoor.get(p.room)?.has(m.to)) door(people.get(m.to), p.room, m.yes === true ? 'coming' : 'later'); if (p.room && m.yes !== true) atDoor.get(p.room)?.delete(m.to); },
+  chat(p, m) {
+    const text = String(m.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 500), now = Date.now();
+    if (!text || (!isRoom(p.space) && p.space !== 'meeting')) return;
+    p.said = (p.said ?? []).filter((time) => time > now - 10_000);
+    if (p.said.length >= 12) return send(p, { t: 'slow' });
+    p.said.push(now);
+    for (const other of people.values()) if (other.space === p.space) send(other, { t: 'chat', from: p.id, space: p.space, text });
+  },
+  meeting(p) { if (p.space !== 'meeting' || Date.now() - (p.called ?? 0) < 10_000) return; p.called = Date.now(); all({ t: 'called', from: p.id }, p); },
+  todos: (p) => { if (Date.now() - (p.told ?? 0) > 500) { p.told = Date.now(); all({ t: 'todos' }, p); } },
+  'laser-join': (p) => { if (!laser.join(p.id, p.name)) send(p, { t: 'full' }); },
+  'laser-leave'(p) { if (!laser.has(p.id)) return; laser.leave(p.id); if (p.space === 'arena') Object.assign(p, { x: START.x, z: START.z, space: 'outside', dirty: true }); },
+  'laser-again': (p) => { if (laser.has(p.id)) laser.again(); },
+  gm: (p, m) => laser.move(p.id, m.x, m.z, m.r, m.l, Date.now()),
+  gf: (p, m) => laser.fire(p.id, m.dx, m.dz),
+};
+
+// --- Connections -------------------------------------------------------------------------------------
+const loopback = (host) => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host);
+/** Browsers say which site opened the connection; only our own may (any local port in development). */
+function ownSite(request) {
+  const host = request.headers.host ?? '', origin = request.headers.origin;
+  if (!origin) return false;
+  try { const from = new URL(origin).host; return from === host || (loopback(from) && loopback(host)); } catch { return false; }
+}
+const server = createServer((request, response) => { response.writeHead(request.url === '/health' ? 200 : 404, { 'Content-Type': 'text/plain' }); response.end(request.url === '/health' ? 'ok' : 'Not found'); });
+const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
+server.on('upgrade', (request, socket, head) => {
+  if (!ownSite(request)) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
+  sockets.handleUpgrade(request, socket, head, (ws) => sockets.emit('connection', ws, request));
+});
+sockets.on('connection', (ws) => {
+  let person = null, count = 0, since = Date.now();
+  ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => {});
+  const hello = setTimeout(() => ws.close(4003, 'No ticket'), 8000);
+  ws.on('message', (data, binary) => {
+    const now = Date.now(); if (now - since > 1000) { since = now; count = 0; }
+    if (binary || ++count > MESSAGES_PER_SECOND * 2) return ws.close(1008, 'Too many messages');
+    let m; try { m = JSON.parse(data.toString()); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'hello' || m.t === 'renew') {
+      const ticket = readTicket(m.ticket, secret);
+      if (!ticket || (person && person.id !== ticket.id)) return ws.close(4003, 'Ticket not accepted');
+      clearTimeout(hello);
+      if (!person) person = arrive(ws, ticket); else if (people.get(person.id) === person) { const seen = JSON.stringify([person.name, person.room, person.look]); applyTicket(person, ticket); if (seen !== JSON.stringify([person.name, person.room, person.look])) all({ t: 'person', p: card(person) }); }
+      return;
+    }
+    if (person && people.get(person.id) === person && Object.hasOwn(handlers, m.t)) handlers[m.t](person, m);
+  });
+  ws.on('close', () => { clearTimeout(hello); if (person) depart(person); });
+});
+setInterval(() => {
+  const moved = [...people.values()].filter((p) => p.dirty); if (!moved.length) return;
+  for (const p of moved) p.dirty = false;
+  all({ t: 'pos', p: moved.map((p) => [p.id, p.x, p.z, p.r, p.s, p.k]) });
+}, 100);
+setInterval(() => {
+  const now = Date.now();
+  for (const p of people.values()) if (p.exp * 1000 < now) p.ws.close(4003, 'Ticket ran out');
+  for (const [id, was] of left) if (was.until < now) left.delete(id);
+  for (const ws of sockets.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
+}, 25_000);
+
+server.on('error', (error) => { console.error(`The office live service could not start: ${error.message}`); process.exit(1); });
+server.listen(port, '127.0.0.1', () => console.log(`Office live service on 127.0.0.1:${port}`));
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { for (const ws of sockets.clients) ws.close(1012, 'Restarting'); server.close(); setTimeout(() => process.exit(0), 300); });

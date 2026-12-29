@@ -427,3 +427,15 @@ CREATE TABLE IF NOT EXISTS task_attachments (
   KEY idx_task_attachments_task (task_id, created_at),
   CONSTRAINT fk_task_attachments_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- The Squaberry Office (/admin/office): each person's room (1 to 5, or none) and avatar. user_id 0 is the
+-- site admin. Names aren't stored here; where people are, knocks and chat are never saved.
+CREATE TABLE IF NOT EXISTS office_people (
+  user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  room TINYINT UNSIGNED NULL,
+  skin TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  top_colour TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  hat VARCHAR(20) NOT NULL DEFAULT 'hair',
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_office_room (room)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
