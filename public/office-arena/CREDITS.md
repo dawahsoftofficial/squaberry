@@ -48,8 +48,8 @@ Everything here may be copied and passed on. Each licence was read on the item's
 
 - The bazaar and the house: signs, patterns, vehicles, furniture and garden are our own, drawn in code (`made-bazaar.js`, `made-house.js`) and by `design/office-arena/realistic/tools/bazaar_signs.py`. The lettering painted in `tex/bazaar-signs.webp` and `tex/bazaar-more.webp` uses [Noto Nastaliq Urdu](https://fonts.google.com/noto/specimen/Noto+Nastaliq+Urdu) (Google, SIL Open Font Licence 1.1); the font itself isn't shipped.
 - `sound/call-*.mp3` (the announcer): made with [ElevenLabs](https://elevenlabs.io), voice “Xavier - Dominating, Metalic Announcer” from its voice library, then cut and strengthened by `tools/announcer.py`.
-- `sound/desi/*.mp3` (the bazaar's people and the raksha's song): our own words, spoken and sung with [ElevenLabs](https://elevenlabs.io). The song is an original, not a recording of an existing one.
-- The bazaar's TV plays two YouTube Shorts through YouTube's own player; nothing from them is kept here.
+- `sound/desi/*.mp3` (the bazaar's people): our own words in Punjabi, spoken by [ElevenLabs](https://elevenlabs.io) voices, some of them through [Higgsfield](https://higgsfield.ai).
+- The bazaar's TV (two Shorts) and the rakshas' screens (songs from Attaullah Khan Esakhelvi's official channel) play through YouTube's own player; nothing from them is kept here.
 - `sound/shotgun3.mp3` and `shotgun4.mp3`: our own mix (`tools/shotgun.py`) of the CC0 shots and bangs above.
 
 ## Code

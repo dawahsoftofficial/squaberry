@@ -28,6 +28,7 @@ function ArenaShell() {
           <fieldset><legend>Arena</legend><div className="chips" id="a-pick-map" /></fieldset>
           <fieldset><legend>Length</legend><div className="chips" id="a-pick-minutes" /></fieldset>
           <fieldset><legend>Bots</legend><div className="step" id="a-bots"><button type="button" data-by="-" aria-label="One bot fewer"><Minus /></button><output>No bots</output><button type="button" data-by="+" aria-label="One more bot"><Plus /></button></div></fieldset>
+          <fieldset><legend>How good the bots are</legend><div className="chips levels" id="a-pick-level" /></fieldset>
         </div>
         <label className="ar-row" id="a-voices-row"><b>People’s voices in the bazaar</b><input type="checkbox" id="a-voices" defaultChecked /></label>
         <fieldset id="a-look"><legend>Who you look like</legend><div className="chips" id="a-pick-look" /></fieldset>
@@ -67,6 +68,7 @@ function ArenaShell() {
           <p>The match carries on without you, and people can still hit you.</p>
           <div className="ar-field"><label htmlFor="a-speed">Look speed</label><input id="a-speed" type="range" min="0.3" max="2.5" step="0.1" defaultValue="1" /></div>
           <div className="ar-row"><b>Bots</b><div className="step" id="a-menu-bots"><button type="button" data-by="-" aria-label="One bot fewer"><Minus /></button><output>No bots</output><button type="button" data-by="+" aria-label="One more bot"><Plus /></button></div></div>
+          <fieldset className="ar-level"><legend>How good the bots are</legend><div className="chips levels" id="a-menu-level" /></fieldset>
           <div className="acts"><button type="button" className="ar-btn" id="a-resume">Carry on</button><button type="button" className="ar-btn ghost" id="a-open-sounds">Sounds</button><button type="button" className="ar-btn ghost" id="a-menu-share">Invite a guest</button><button type="button" className="ar-btn ghost" id="a-quit">Leave the match</button></div>
           <p className="ar-note" id="a-lock-note" role="status" />
           <dl className="keys" />

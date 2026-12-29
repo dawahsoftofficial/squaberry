@@ -6,14 +6,15 @@ const CLIPS = 'ammo boom1 boom2 call-double call-triple call-quad call-monster c
 
 const clips = {}, last = {}; let ctx = null, main = null, echo = null, air = null;
 /** What you can turn up and down, and how loud each starts. */
-export const KINDS = [['around', 'Street noise', 0.12], ['guns', 'Guns and explosions', 0.8], ['steps', 'Footsteps and reloading', 0.6], ['shouts', 'Shouts when hit', 0.6], ['calls', 'Kill calls and countdown', 0.8], ['voices', 'Bazaar people, songs and TV', 0.8]];
+export const KINDS = [['all', 'Overall sound', 0.8], ['around', 'Street noise', 0.12], ['guns', 'Guns and explosions', 0.8], ['steps', 'Footsteps and reloading', 0.6], ['shouts', 'Shouts when hit', 0.6], ['calls', 'Kill calls and countdown', 0.8], ['people', 'Bazaar people, rickshaw songs and TV', 0.55]];
 const bus = {}; let level = Object.fromEntries(KINDS.map(([k, , v]) => [k, v])); try { level = { ...level, ...JSON.parse(localStorage.getItem('sq-arena-sound') ?? '{}') }; } catch { /* start with the usual ones */ }
 function quietPeople() { try { return localStorage.getItem('sq-arena-voices'); } catch { return null; } }
+const whole = () => (sound.on ? 1.1 * level.all ** 1.5 : 0);
 export const sound = {
-  on: true, set(on) { this.on = on; if (main) main.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.02); },
+  on: true, set(on) { this.on = on; if (main) main.gain.setTargetAtTime(whole(), ctx.currentTime, 0.02); },
   /** Whether the people of the bazaar (and its TV) make any sound. */
   voices: quietPeople() !== 'off', setVoices(on) { this.voices = on; try { localStorage.setItem('sq-arena-voices', on ? 'on' : 'off'); } catch { /* storage can be off */ } },
-  level: (kind) => level[kind], setLevel(kind, v) { level[kind] = v; if (bus[kind]) bus[kind].gain.setTargetAtTime(v ** 1.5 * 1.3, ctx.currentTime, 0.02); try { localStorage.setItem('sq-arena-sound', JSON.stringify(level)); } catch { /* storage can be off */ } },
+  level: (kind) => level[kind], setLevel(kind, v) { level[kind] = v; if (kind === 'all') this.set(this.on); if (bus[kind]) bus[kind].gain.setTargetAtTime(v ** 1.5 * 1.3, ctx.currentTime, 0.02); try { localStorage.setItem('sq-arena-sound', JSON.stringify(level)); } catch { /* storage can be off */ } },
 };
 /** Fetches every recording. This needs no click, only playing does. */
 export async function loadSounds() { const c = new OfflineAudioContext(1, 1, 44100); await Promise.all(CLIPS.map(async (n) => { try { clips[n] = await c.decodeAudioData(await file(`sound/${n}.mp3`)); } catch (e) { console.warn('sound', n, e); } })); }
@@ -22,7 +23,7 @@ export async function loadVoices(names) { const c = new OfflineAudioContext(1, 1
 /** Call from a click or key press: browsers keep pages quiet until then. */
 export function wake() {
   try {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; } ctx = new AudioContext(); main = ctx.createGain(); main.gain.value = sound.on ? 0.9 : 0; const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.002; squash.release.value = 0.16; main.connect(squash).connect(ctx.destination); for (const [k] of KINDS) { bus[k] = ctx.createGain(); bus[k].gain.value = level[k] ** 1.5 * 1.3; bus[k].connect(main); }
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; } ctx = new AudioContext(); main = ctx.createGain(); main.gain.value = whole(); const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.002; squash.release.value = 0.16; main.connect(squash).connect(ctx.destination); for (const [k] of KINDS.slice(1)) { bus[k] = ctx.createGain(); bus[k].gain.value = level[k] ** 1.5 * 1.3; bus[k].connect(main); }
     // A street's echo: a few hard slaps from the walls, then a short tail.
     const n = ctx.sampleRate * 1.3 | 0, b = ctx.createBuffer(2, n, ctx.sampleRate); for (let k = 0; k < 2; k++) { const d = b.getChannelData(k); for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 5.2) * 0.35; } for (const [t, g] of [[0.031, 0.8], [0.067, 0.6], [0.113, 0.5], [0.19, 0.32]]) { const at = (t + k * 0.007) * ctx.sampleRate | 0; for (let i = 0; i < 160; i++) d[at + i] += (Math.random() * 2 - 1) * g * (1 - i / 160); } }
     echo = ctx.createConvolver(); echo.buffer = b; const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2600; const back = ctx.createGain(); back.gain.value = 0.55; echo.connect(soft).connect(back).connect(bus.guns);
@@ -56,7 +57,7 @@ export const play = {
   door(open, v = 1, pan = 0) { run('grab', { v: 0.7 * v, pan, rate: 0.7 }); run(open ? 'swish' : 'land', { v: 0.7 * v, pan, rate: open ? 0.45 : 0.8, at: open ? 0.05 : 0.16 }); },
   /** Somebody speaking or singing. The answer can be moved about (`set`) while it plays, and says when it is `over`. */
   voice(name, v = 1, pan = 0, loop = false) {
-    const b = clips[name]; if (!ctx || !sound.on || !sound.voices || !b) return null; const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = b; s.loop = loop; g.gain.value = v; p.pan.value = pan; s.connect(g).connect(p).connect(bus.voices); s.start(); const h = { over: false, set(v2, pan2, slow = 0.06) { g.gain.setTargetAtTime(v2, ctx.currentTime, slow); p.pan.setTargetAtTime(pan2, ctx.currentTime, 0.06); }, stop() { if (h.over) return; h.over = true; g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); s.stop(ctx.currentTime + 0.15); } }; s.onended = () => { h.over = true; }; return h;
+    const b = clips[name]; if (!ctx || !sound.on || !sound.voices || !b) return null; const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = b; s.loop = loop; g.gain.value = v; p.pan.value = pan; s.connect(g).connect(p).connect(bus.people); s.start(); const h = { over: false, set(v2, pan2, slow = 0.06) { g.gain.setTargetAtTime(v2, ctx.currentTime, slow); p.pan.setTargetAtTime(pan2, ctx.currentTime, 0.06); }, stop() { if (h.over) return; h.over = true; g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); s.stop(ctx.currentTime + 0.15); } }; s.onended = () => { h.over = true; }; return h;
   },
   ready() { run('grab', { v: 0.7, rate: 0.9 }); },
   /** The last seconds: a tick each, sharper at the end. */

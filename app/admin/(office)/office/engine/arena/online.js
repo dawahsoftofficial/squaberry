@@ -37,19 +37,19 @@ export class Online {
   // ---------- Messages ----------
   message(m) {
     if (m.t === 'arena') this.all(m); else if (!this.on) return;
-    else if (m.t === 'arena-who') this.who(m.players, m.bots); else if (m.t === 'arena-now') this.snapshot(m); else if (m.t === 'arena-over') this.over(m.rows, m.note);
+    else if (m.t === 'arena-who') this.who(m.players, m.bots, m.level); else if (m.t === 'arena-now') this.snapshot(m); else if (m.t === 'arena-over') this.over(m.rows, m.note);
     else if (m.t === 'arena-did') { this.clock(m.at); for (const e of m.e) if ([e.p, e.q, e.by].includes(this.me.id)) this.did(e, m.at); else this.later.push({ e, at: m.at }); }
   }
   /** `you` is set by the page before joining, and the page changes the map to `m.map` first. */
   all(m) {
     const { game } = this; this.on = true; this.clock(m.at); this.view = this.now - 0.1; this.later = []; this.waiting = []; this.acts = []; this.flying.clear(); this.mine = []; game.state = m.state; this.end = m.end; this.minutes = m.minutes; game.t = m.at; game.items = m.items; game.barrels = barrels.map((b, n) => { const gone = m.gone.includes(n); b.solid.off = gone; return { ...b, n, gone, lit: m.lit.includes(n) }; });
     game.doors = doors.map((d, n) => { const open = (m.open ?? []).includes(n); d.solid.off = open; return { ...d, n, open }; }); game.crowd.layOut(); for (const n of m.down ?? []) { const f = game.crowd.list[n]; if (f) { f.down = 1; game.crowd.solid(f, true); } } this.locals(m.folk, m.at);
-    this.who(m.players, m.bots, true); this.start(m.yaw); readOwn(this.me, m.me); this.tell('all', {});
+    this.who(m.players, m.bots, m.level, true); this.start(m.yaw); readOwn(this.me, m.me); this.tell('all', {});
   }
   /** The locals who walk about: number, place, way they face, speed, running (1) or frozen (2). */
   locals(list, at) { for (const [n, x, y, z, yaw, speed, mode] of list ?? []) { const f = this.game.crowd.list[n]; if (f) (f.past ??= []).push({ at, x, y, z, yaw, speed, mode }); } }
-  who(cards, bots, reset = false) {
-    this.bots = bots; const { game } = this, was = game.players;
+  who(cards, bots, level, reset = false) {
+    this.bots = bots; this.level = level; const { game } = this, was = game.players;
     game.players = cards.map((c, seat) => { const p = was.find((q) => q.id === c.id) ?? { id: c.id, past: [], ...fresh() }, isNew = !was.includes(p); Object.assign(p, { name: c.name, look: c.look, bot: c.bot, guest: c.guest, score: c.score, outs: c.outs, seat, me: c.id === this.you }); if (isNew || reset) Object.assign(p, fresh(), { alive: c.alive, x: c.x, y: c.y, z: c.z, yaw: c.yaw, gun: c.gun, past: [], wait: RESPAWN }); return p; });
     this.me = game.players.find((p) => p.me); this.tell('who', { fresh: reset });
   }
@@ -77,7 +77,7 @@ export class Online {
     else if (e.e === 'out' && q) { Object.assign(q, { alive: false, hp: 0, wait: RESPAWN, outs: e.outs, by, x: e.x, y: e.y, z: e.z }); if (by !== q) by.score = e.score; this.tell('out', { q, by, gun: e.gun, multi: e.multi, spree: e.spree, ended: e.ended }); }
     else if (e.e === 'lit' || e.e === 'burst') { const b = game.barrels[e.n]; if (!b) return; if (e.e === 'lit') b.lit = true; else { b.gone = true; b.solid.off = true; } this.tell(e.e, { b }); }
     else if ((e.e === 'reload' || e.e === 'jump' || e.e === 'land') && p) this.tell(e.e, { p, gun: e.gun, hard: e.hard, twice: e.twice });
-    else if (e.e === 'folk') { const f = game.crowd.list[e.n]; if (!f) return; if (e.what === 'out' || e.what === 'up') { f.down = e.what === 'out' ? 1 : 0; game.crowd.solid(f, e.what === 'out'); } this.tell('folk', { f, what: e.what, by }); }
+    else if (e.e === 'folk') { const f = game.crowd.list[e.n]; if (!f) return; if (e.what === 'out') { f.down = 1; game.crowd.solid(f, true); } this.tell('folk', { f, what: e.what, by }); }
     else if (e.e === 'door') { const d = game.doors[e.n]; if (!d) return; d.open = d.solid.off = e.open; this.tell('door', { d }); }
     else if (e.e === 'drop') { game.items.push(e.i); this.tell('drop', { i: e.i }); }
     else { const i = game.items.find((o) => o.n === e.n); if (!i) return; if (e.e === 'pick' && p) this.tell('pick', { p, i }); if (e.e === 'gone') { game.items = game.items.filter((o) => o !== i); this.tell('gone', { i }); } }

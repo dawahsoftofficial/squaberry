@@ -1,47 +1,56 @@
-// What the people of the bazaar say (folk.js draws them): street cries when you are near, something funny when you
-// bump into them or shoot, and the song in the rakshas. Each page decides for itself who speaks, so nothing about it
-// goes over the network. The recordings are in public/office-arena/sound/desi/.
-import { props } from '@/lib/office-live/arena/map.mjs';
+// What the people of the bazaar say (folk.js draws them). One person at a time, and only when you are right beside
+// them: a line when you walk up, another when you talk to them (E), and their own ones for being bumped, shot at and
+// killed. Each page decides for itself who speaks, so nothing about it goes over the network. The lines are listed in
+// lines.js; the recordings are in public/office-arena/sound/desi/.
 import { canSee } from '@/lib/office-live/arena/physics.mjs';
+import { linesOf } from './lines.js';
 import { loadVoices, play, sound } from './sound.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), any = (l) => l[Math.floor(Math.random() * l.length)];
-const PUSHED = ['react-pa-4', 'react-ur-2', 'react-ur-5', 'react-pa-3', 'react-ur-1', 'react-pa-2'], SHOT = ['react-pa-1', 'react-pa-7', 'react-pa-5', 'react-ur-3', 'react-ur-6', 'react-ur-4', 'react-pa-3', 'react-pa-2'], GONE = ['react-pa-6'], SONG = 'song-raksha';
-const AT_ONCE = 2;
+/** How close you must be before someone speaks up, and how close to talk to them. */
+const NEAR = 3.2, TALK = 2.4;
+/** Which lines matter more than which: a reaction cuts off small talk, and only a death cuts off a death. */
+const RANK = { near: 0, bump: 1, talk: 2, run: 3, hurt: 3, out: 4 };
 
 export function createVoices() {
-  let people = null, fetched = false, rides = [], talking = [], gap = 1, song = null, beat = 0; const said = {}; let clock = 0;
-  const hush = () => { for (const t of talking) t.h.stop(); talking = []; song?.stop(); song = null; };
+  let people = null, now = null, gap = 1, beat = 0, clock = 0, pace = 0; const said = {}, fetched = new Set();
+  /** Somebody's lines, fetched as you come within earshot of them. */
+  const fetch = (l) => { if (fetched.has(l.f.cast)) return; fetched.add(l.f.cast); void loadVoices(Object.values(linesOf(l.f.cast)).flat()); };
+  const hush = () => { now?.h.stop(); now = null; };
   /** How loud and how far to the side, from where you stand. */
-  const heard = (x, y, z, eye, reach) => { const dx = x - eye.position.x, dz = z - eye.position.z, d = Math.hypot(dx, dz, y - eye.position.y), a = eye.rotation.y; return [clamp(1.12 - d / reach, 0, 1) ** 1.7, clamp((dx * Math.cos(a) - dz * Math.sin(a)) / (d + 3), -0.85, 0.85)]; };
-  const say = (l, lines, eye, { reach = 17, cut = false } = {}) => {
-    const mine = talking.find((t) => t.l === l); if (mine && !cut) return false; const fresh = lines.filter((n) => clock - (said[n] ?? -99) > (cut ? 3 : 14)); if (!fresh.length && !cut) return false;
-    const name = cut ? any(fresh.length ? fresh : lines) : fresh[0]; if (mine) { mine.h.stop(); talking = talking.filter((t) => t !== mine); } else if (cut && talking.length > AT_ONCE) { talking.shift().h.stop(); }
-    const [v, pan] = heard(l.x, l.y + 1.4, l.z, eye, reach), h = play.voice(name, v, pan); if (!h) return false; said[name] = clock; talking.push({ l, h, reach, wall: 1 }); return true;
+  const heard = (l, eye, reach) => { const dx = l.s.x - eye.position.x, dz = l.s.z - eye.position.z, d = Math.hypot(dx, dz, (l.s.y ?? 0) + 1.4 - eye.position.y), a = eye.rotation.y; return [clamp(1.15 - d / reach, 0, 1) ** 1.6, clamp((dx * Math.cos(a) - dz * Math.sin(a)) / (d + 3), -0.8, 0.8)]; };
+  const clear = (l, eye) => canSee({ x: eye.position.x, y: eye.position.y, z: eye.position.z }, { x: l.s.x, y: (l.s.y ?? 0) + 1.4, z: l.s.z });
+  /** The line of theirs that was said longest ago; the same voice may belong to two people. */
+  const pick = (l, what) => { const all = linesOf(l.f.cast)[what] ?? [], old = Math.min(...all.map((n) => said[n] ?? -99)); return any(all.filter((n) => (said[n] ?? -99) <= old + 0.01)); };
+  const say = (l, what, eye, reach) => {
+    const name = pick(l, what); if (!name) return false; if (now && RANK[what] < RANK[now.what]) return false; if (now && RANK[what] === RANK[now.what] && (what === 'near' || clock - now.at < 1.2)) return false;
+    const [v, pan] = heard(l, eye, reach); if (v < 0.01) return false; const h = play.voice(name, v, pan); if (!h) return false; hush(); said[name] = clock; now = { l, h, what, reach, at: clock, wall: 1 }; gap = 3 + Math.random() * 2.5; l.wait = (l.f.beg ? 9 : 14) + Math.random() * 8; return true;
   };
   return {
     /** The people of the arena now open, or nothing where there are none. */
-    use(next) { hush(); people = next?.all ?? null; rides = people ? props.filter((p) => /^raksha/.test(p.m) && Math.abs(p.x) < 36) : []; fetched = false; people?.forEach((l) => { l.wait = 1 + Math.random() * 6; l.sore = 0; }); },
-    fetch() { fetched = true; void loadVoices([...new Set([SONG, 'beggar-6', ...PUSHED, ...SHOT, ...GONE, ...people.flatMap((l) => [...(l.f.says ?? []), ...(l.f.hit ?? [])])])]); },
+    use(next) { hush(); people = next?.all ?? null; people?.forEach((l) => { l.wait = 0; l.sore = 0; }); },
     hush,
-    react(l, what, eye) {
-      if (!l || !sound.voices) return; const own = l.f.hit, o = { reach: 24, cut: true };
-      if (what === 'run') say(l, ['beggar-6'], eye, o); else if (what === 'out') say(l, own ?? GONE, eye, o); else if (what === 'hurt') say(l, own ?? SHOT, eye, o); else if (what === 'bump') say(l, own ?? PUSHED, eye, { reach: 14, cut: true });
+    /** Who is speaking just now, and why. */
+    get talking() { return now && { name: now.l.f.name, what: now.what }; },
+    react(l, what, eye) { if (!l || !people || !sound.voices) return; if (what === 'out' && now?.l === l) hush(); say(l, what, eye, what === 'bump' ? 9 : 17); },
+    /** Who you are facing, close enough to talk to. */
+    facing(me, yaw) {
+      if (!people || !sound.voices) return null; let best = null, far = TALK; for (const l of people) {
+        if (l.out || !linesOf(l.f.cast).talk) continue; const dx = l.s.x - me.x, dz = l.s.z - me.z, d = Math.hypot(dx, dz) + Math.abs((l.s.y ?? 0) - me.y) * 0.6; if (d < far && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1) > 0.82) { far = d; best = l; }
+      } return best;
     },
+    talk(l, eye) { return say(l, 'talk', eye, 12); },
     /** `me` is your player while you're on your feet. */
     update(dt, me, eye) {
-      if (!people) return; clock += dt; gap -= dt; beat -= dt; const look = beat <= 0; if (look) beat = 0.25;
-      talking = talking.filter((t) => !t.h.over); for (const t of talking) { if (look) t.wall = canSee({ x: eye.position.x, y: eye.position.y, z: eye.position.z }, { x: t.l.x, y: t.l.y + 1.4, z: t.l.z }) ? 1 : 0.4; const [v, pan] = heard(t.l.x, t.l.y + 1.4, t.l.z, eye, t.reach); t.h.set(v * t.wall, pan); }
-      if (!sound.voices) { if (talking.length || song) hush(); return; } if (!fetched) this.fetch();
-      let next = null, best = 99; for (const l of people) {
-        l.wait -= dt; l.sore -= dt; if (!me || l.out) continue; const d = Math.hypot(l.x - me.x, l.z - me.z) + Math.abs(l.y - me.y);
-        if (d < 0.72 && l.sore <= 0 && Math.hypot(me.vx, me.vz) > 0.6) { l.sore = 5; l.wait = 6; l.bumped = 1.6; this.react(l, 'bump', eye); }
-        if (l.f.says && l.wait <= 0 && !l.duck && !l.mode && d < (l.f.near ?? 11) && d < best) { best = d; next = l; }
+      if (!people) return; clock += dt; gap -= dt; beat -= dt; const look = beat <= 0; if (look) beat = 0.25; if (now?.h.over) now = null; if (!sound.voices) { if (now) hush(); return; }
+      if (now) { if (look) now.wall = clear(now.l, eye) ? 1 : 0.35; const [v, pan] = heard(now.l, eye, now.reach); now.h.set(v * now.wall, pan); }
+      if (me) pace = Math.max(Math.hypot(me.vx, me.vz), pace - dt * 20); let next = null, best = 99; for (const l of people) {
+        l.wait -= dt; l.sore -= dt; if (!me || l.out) continue; const d = Math.hypot(l.s.x - me.x, l.s.z - me.z) + Math.max(0, Math.abs((l.s.y ?? 0) - me.y) - 0.3); // a kerb between you makes no difference
+        if (d < 0.72 && l.sore <= 0 && pace > 0.6) { l.sore = 5; l.bumped = 1.6; this.react(l, 'bump', eye); }
+        if (look && d < 18) fetch(l); if (d < best) { best = d; next = l; }
       }
-      if (next && gap <= 0 && talking.length < AT_ONCE) { const n = next.f.says.length, i = next.line ?? 0, order = next.f.says.map((_, k) => next.f.says[(i + k) % n]); next.wait = (next.f.beg ? 5 : 8) + Math.random() * 7; if (say(next, order, eye)) { next.line = (i + 1) % n; gap = 0.9 + Math.random() * 1.4; } else next.wait = 2; }
-      // The song comes from the raksha nearest you.
-      let ride = null, far = 11; if (me) for (const p of rides) { const d = Math.hypot(p.x - me.x, p.z - me.z) + Math.abs(me.y) * 0.5; if (d < far) { far = d; ride = p; } }
-      if (ride && (!song || song.over)) song = play.voice(SONG, 0, 0, true); if (song) { const [v, pan] = ride ? heard(ride.x, 1.2, ride.z, eye, 11) : [0, 0]; song.set(v * (talking.length ? 0.32 : 0.55), pan, 0.25); if (!ride && (song.quiet = (song.quiet ?? 0) + dt) > 2) { song.stop(); song = null; } else if (ride) song.quiet = 0; }
+      // Only whoever is nearest, and not while the shooting has them ducking.
+      if (look && next && !now && gap <= 0 && best < NEAR && next.wait <= 0 && !next.duck && !next.mode && clear(next, eye)) say(next, 'near', eye, 8);
     },
   };
 }

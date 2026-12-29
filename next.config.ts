@@ -27,7 +27,7 @@ const contentSecurityPolicy = [
   ...(dev ? [] : ['upgrade-insecure-requests']),
 ].join('; ');
 
-// The television in Office Arena's bazaar plays two clips in YouTube's own player (engine/arena/tv.js).
+// The television and the rakshas' screens in Office Arena's bazaar play YouTube's own player (engine/arena/tv.js).
 const television = 'https://www.youtube-nocookie.com';
 const playSecurityPolicy = contentSecurityPolicy.replace("frame-src 'none'", `frame-src ${television}`);
 // The office shows the Tasks pages in a frame, so the admin may frame itself (and nobody else may).
