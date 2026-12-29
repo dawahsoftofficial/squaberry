@@ -24,7 +24,7 @@ import { air, forgetWorlds, nameOf, openWorld } from './worlds.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const show = (el, on) => { if (el.hidden === on) el.hidden = !on; };
-const KEYS = [[['W', 'A', 'S', 'D'], 'Move'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Left click'], 'Fire'], [['Space'], 'Jump'], [['Right click'], 'Aim'], [['C', 'Ctrl'], 'Crouch'], [['R'], 'Reload'], [['E'], 'Take a gun, open a door, talk to people, stop a raksha’s song'], [['F', 'Wheel'], 'Knife or gun'], [['V'], 'Talk, tap to stay on'], [['Tab'], 'Scores'], [['Esc'], 'Menu']];
+const KEYS = [[['W', 'A', 'S', 'D'], 'Move'], [['Mouse'], 'Look around'], [['Shift'], 'Run'], [['Left click'], 'Fire'], [['Space'], 'Jump'], [['Right click'], 'Aim'], [['C', 'Ctrl'], 'Crouch'], [['R'], 'Reload'], [['E'], 'Take a gun, open a door, talk to people, play a raksha’s song'], [['F', 'Wheel'], 'Knife or gun'], [['V'], 'Talk, tap to stay on'], [['Tab'], 'Scores'], [['Esc'], 'Menu']];
 const THUMBS = [[['Left thumb'], 'Move (push far to run)'], [['Right thumb'], 'Look around'], [['Fire'], 'Hold and slide to aim'], [['Gun pictures'], 'Knife or gun']];
 const saved = { get(key) { try { return localStorage.getItem(key); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, value); } catch { /* storage can be off */ } } };
 
@@ -195,6 +195,7 @@ async function run() {
     },
     /** Somebody who lives there was hit, fell, got up again, or (the beggar) finds his leg cured. */
     folk({ f, what, by }) { const crowd = world.extra?.people; if (!crowd) return; crowd.hit(f.n, what); if (what !== 'up') voices.react(crowd.all[f.n], what, camera); if (what === 'out' && by.me) say(`${f.name} is down. Shame on you!`); },
+    tv({ by }) { const t = place.tv; if (!t) return; const [v, s] = where(t); play.smash(v, s); fx.burn(t.x, t.y, t.z, { size: 0.2, time: 5, smoke: 0.8 }); voices.uproar(); say(by.me ? 'You broke the TV!' : `${by.name} broke the TV`); },
     door({ d }) { const [v, s] = where({ x: d.x, y: d.y + 1, z: d.z }); play.door(d.open, v, s); },
     drop({ i }) { addItem(i); }, gone({ i }) { dropItem(i); },
     pick({ p, i }) { if (p.me) { play.pick(i.kind); say(i.kind === 'health' ? '+50 health' : i.kind === 'ammo' ? 'Ammo' : i.kind === 'boots' ? 'Jump boots: press jump again in the air' : GUNS[i.gun].name); } },
@@ -403,7 +404,7 @@ async function run() {
     online.frame(clamp(real, 0, 0.25));
     if (!me) drawIntro(dt); else if (winners) drawPodium(dt); else { if (me.alive) drawEye(dt || 1e-4); else drawOut(dt); drawPeople(dt); drawHud(dt); }
     if (!sun.shadow.autoUpdate) sun.shadow.needsUpdate = (turnBeat = 1 - turnBeat) > 0; // slower computers redraw shadows every other frame
-    shadeAt(place.open ? camera.position : null); world.extra?.update?.(dt, clock, camera); voices.update(dt, mode === 'match' && me?.alive ? me : null, camera); fx.update(dt, camera.position); play.roar(mode === 'match' ? fx.near : 0); handFx.update(dt); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); { const near = inMatch() || mode === 'over'; tv.update(dt, camera, w, h, near, voices.talking); rides.update(dt, camera, w, h, near, voices.talking); } renderer.clear(); renderer.render(scene, camera);
+    shadeAt(place.open ? camera.position : null); world.extra?.update?.(dt, clock, camera); voices.update(dt, mode === 'match' && me?.alive ? me : null, camera); fx.update(dt, camera.position); play.roar(mode === 'match' ? fx.near : 0); handFx.update(dt); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); { const near = inMatch() || mode === 'over'; tv.update(dt, camera, w, h, near, voices.talking, online.tvOff); rides.update(dt, camera, w, h, near, voices.talking); } renderer.clear(); renderer.render(scene, camera);
     if (me?.alive && !winners) { handCam.updateProjectionMatrix(); renderer.clearDepth(); renderer.render(hand, handCam); }
   }
   /** Draws everything once behind the loading bar: graphics cards only get an effect ready when it is first drawn, which would otherwise freeze the first shot. */

@@ -2,6 +2,7 @@
 // them: a line when you walk up, another when you talk to them (E), and their own ones for being bumped, shot at and
 // killed. Each page decides for itself who speaks, so nothing about it goes over the network. The lines are listed in
 // lines.js; the recordings are in public/office-arena/sound/desi/.
+import { place } from '@/lib/office-live/arena/map.mjs';
 import { canSee } from '@/lib/office-live/arena/physics.mjs';
 import { linesOf } from './lines.js';
 import { loadVoices, play, sound } from './sound.js';
@@ -12,11 +13,16 @@ const NEAR = 3.2, TALK = 2.4;
 /** Which lines matter more than which: a reaction cuts off small talk, and only a death cuts off a death. */
 const RANK = { near: 0, bump: 1, talk: 2, run: 3, hurt: 3, out: 4 };
 
+/** The place where people watch TV: nobody chats there, and the men watching don't even answer (E). They only shout. */
+const nearTv = (q, r = 8) => Boolean(place.tv) && Math.hypot(q.x - place.tv.x, q.z - place.tv.z) < r && Math.abs((q.y ?? 0) - (place.tv.y - 1.7)) < 2;
+const watching = (l) => !l.f.walk && !l.f.beg && nearTv(l.f, 6.5);
+
 export function createVoices() {
-  let people = null, now = null, gap = 1, beat = 0, clock = 0, pace = 0; const said = {}, fetched = new Set();
+  let people = null, now = null, gap = 1, beat = 0, clock = 0, pace = 0, shouts = []; const said = {}, fetched = new Set();
   /** Somebody's lines, fetched as you come within earshot of them. */
   const fetch = (l) => { if (fetched.has(l.f.cast)) return; fetched.add(l.f.cast); void loadVoices(Object.values(linesOf(l.f.cast)).flat()); };
   const hush = () => { now?.h.stop(); now = null; };
+  const still = () => { for (const s of shouts) s.h?.stop(); shouts = []; };
   /** How loud and how far to the side, from where you stand. */
   const heard = (l, eye, reach) => { const dx = l.s.x - eye.position.x, dz = l.s.z - eye.position.z, d = Math.hypot(dx, dz, (l.s.y ?? 0) + 1.4 - eye.position.y), a = eye.rotation.y; return [clamp(1.15 - d / reach, 0, 1) ** 1.6, clamp((dx * Math.cos(a) - dz * Math.sin(a)) / (d + 3), -0.8, 0.8)]; };
   const clear = (l, eye) => canSee({ x: eye.position.x, y: eye.position.y, z: eye.position.z }, { x: l.s.x, y: (l.s.y ?? 0) + 1.4, z: l.s.z });
@@ -28,29 +34,32 @@ export function createVoices() {
   };
   return {
     /** The people of the arena now open, or nothing where there are none. */
-    use(next) { hush(); people = next?.all ?? null; people?.forEach((l) => { l.wait = 0; l.sore = 0; }); },
+    use(next) { hush(); still(); people = next?.all ?? null; people?.forEach((l) => { l.wait = 0; l.sore = 0; }); },
     hush,
     /** Who is speaking just now, and why. */
     get talking() { return now && { name: now.l.f.name, what: now.what }; },
     react(l, what, eye) { if (!l || !people || !sound.voices) return; if (what === 'out' && now?.l === l) hush(); say(l, what, eye, what === 'bump' ? 9 : 17); },
+    /** Somebody has shot the TV: everyone who was watching shouts, one after another and over each other. */
+    uproar() { if (!people || !sound.voices) return; hush(); still(); const said2 = new Set(); let at = 0.35; for (const l of people.filter((q) => watching(q) && !q.out).sort(() => Math.random() - 0.5)) { fetch(l); const name = (linesOf(l.f.cast).tv ?? []).find((n) => !said2.has(n)); if (!name) continue; said2.add(name); shouts.push({ l, name, at }); at += 0.45 + Math.random() * 0.5; } },
     /** Who you are facing, close enough to talk to. */
     facing(me, yaw) {
       if (!people || !sound.voices) return null; let best = null, far = TALK; for (const l of people) {
-        if (l.out || !linesOf(l.f.cast).talk) continue; const dx = l.s.x - me.x, dz = l.s.z - me.z, d = Math.hypot(dx, dz) + Math.abs((l.s.y ?? 0) - me.y) * 0.6; if (d < far && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1) > 0.82) { far = d; best = l; }
+        if (l.out || watching(l) || !linesOf(l.f.cast).talk) continue; const dx = l.s.x - me.x, dz = l.s.z - me.z, d = Math.hypot(dx, dz) + Math.abs((l.s.y ?? 0) - me.y) * 0.6; if (d < far && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1) > 0.82) { far = d; best = l; }
       } return best;
     },
     talk(l, eye) { return say(l, 'talk', eye, 12); },
     /** `me` is your player while you're on your feet. */
     update(dt, me, eye) {
-      if (!people) return; clock += dt; gap -= dt; beat -= dt; const look = beat <= 0; if (look) beat = 0.25; if (now?.h.over) now = null; if (!sound.voices) { if (now) hush(); return; }
+      if (!people) return; clock += dt; gap -= dt; beat -= dt; const look = beat <= 0; if (look) beat = 0.25; if (now?.h.over) now = null; if (!sound.voices) { if (now) hush(); still(); return; }
+      for (const s of shouts) { s.at -= dt; if (s.l.out) { s.h?.stop(); s.at = -99; } else if (s.at <= 0) { const [v, pan] = heard(s.l, eye, 26); if (s.h) s.h.set(v * 0.75, pan); else s.h = play.voice(s.name, v * 0.75, pan); } } shouts = shouts.filter((s) => s.at > -9 && !s.h?.over);
       if (now) { if (look) now.wall = clear(now.l, eye) ? 1 : 0.35; const [v, pan] = heard(now.l, eye, now.reach); now.h.set(v * now.wall, pan); }
       if (me) pace = Math.max(Math.hypot(me.vx, me.vz), pace - dt * 20); let next = null, best = 99; for (const l of people) {
         l.wait -= dt; l.sore -= dt; if (!me || l.out) continue; const d = Math.hypot(l.s.x - me.x, l.s.z - me.z) + Math.max(0, Math.abs((l.s.y ?? 0) - me.y) - 0.3); // a kerb between you makes no difference
-        if (d < 0.72 && l.sore <= 0 && pace > 0.6) { l.sore = 5; l.bumped = 1.6; this.react(l, 'bump', eye); }
+        if (d < 0.72 && l.sore <= 0 && pace > 0.6 && !nearTv(l.s) && !nearTv(me)) { l.sore = 5; l.bumped = 1.6; this.react(l, 'bump', eye); }
         if (look && d < 18) fetch(l); if (d < best) { best = d; next = l; }
       }
       // Only whoever is nearest, and not while the shooting has them ducking.
-      if (look && next && !now && gap <= 0 && best < NEAR && next.wait <= 0 && !next.duck && !next.mode && clear(next, eye)) say(next, 'near', eye, 8);
+      if (look && next && !now && !shouts.length && !nearTv(me) && !nearTv(next.s) && gap <= 0 && best < NEAR && next.wait <= 0 && !next.duck && !next.mode && clear(next, eye)) say(next, 'near', eye, 8);
     },
   };
 }

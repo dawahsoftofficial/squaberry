@@ -2,7 +2,7 @@
 // has its own volume (KINDS), set from the sound panel and remembered on this computer.
 import { file } from './assets.js';
 
-const CLIPS = 'ammo blast1 call-double call-triple call-quad call-monster call-spree call-rampage call-unstoppable call-legendary call-shutdown chip1 chip2 empty fall grab health hurt1 hurt2 hurt3 hurt4 land out1 out2 out3 pistol1 pistol2 reload-pistol reload-rocket reload-shotgun reload-smg reload-sniper rocket2 shotgun3 shotgun4 smg1 smg2 smg3 sniper1 sniper2 step1 step2 step3 step4 step5 step6 street thud1 thud2'.split(' ');
+const CLIPS = 'ammo blast1 call-double call-triple call-quad call-monster call-spree call-rampage call-unstoppable call-legendary call-shutdown chip1 chip2 empty fall grab health hurt1 hurt2 hurt3 hurt4 land out1 out2 out3 pistol1 pistol2 reload-pistol reload-rocket reload-shotgun reload-smg reload-sniper rocket2 shotgun3 shotgun4 smg1 smg2 smg3 sniper1 sniper2 smash1 step1 step2 step3 step4 step5 step6 street thud1 thud2'.split(' ');
 
 const clips = {}, last = {}; let ctx = null, main = null, echo = null, air = null;
 /** What you can turn up and down, and how loud each starts. */
@@ -43,6 +43,8 @@ const SHOTS = { pistol: [2, 0.8], smg: [3, 0.62], shotgun: [2, 1, 2], sniper: [2
 export const play = {
   shot(gun, v = 1, pan = 0) { if (gun === 'knife') { run('swish', { kind: 'guns', v: 0.7 * v, pan, wide: 0.15 }); return; } if (gun === 'flame') { fire = Math.max(fire, v); return; } const [n, loud, from = 0] = SHOTS[gun]; if (v > 0.02 && often(gun + (v === 1), 40)) run(any(gun, n, from), { kind: 'guns', v: loud * v, pan, wide: 0.05, room: 0.3 + (1 - v) * 0.5, far: v === 1 ? 0 : (1 - v) * 0.75 }); },
   boom(v = 1, pan = 0) { run('blast1', { kind: 'guns', v, pan, wide: 0.08, room: 0.55, far: (1 - v) * 0.7 }); },
+  /** The television, shot. */
+  smash(v = 1, pan = 0) { run('smash1', { kind: 'guns', v: Math.max(0.15, v), pan, room: 0.2, far: (1 - v) * 0.6 }); },
   hit(head) { run(any('thud', 2), { kind: 'guns', v: head ? 0.75 : 0.5, rate: head ? 1.25 : 1, wide: 0.1 }); }, chip(v = 1, pan = 0) { if (often('chip', 45)) run(any('chip', 2), { kind: 'guns', v: 0.4 * v, pan, wide: 0.2, room: 0.1 }); },
   hurt(v = 1, pan = 0) { if (often('hurt' + (v === 1), 380)) run(any('hurt', 4), { kind: 'shouts', v: 0.6 * v, pan, wide: 0.08 }); }, out(v = 1, pan = 0) { run(any('out', 3), { kind: 'shouts', v: 0.7 * v, pan, wide: 0.1, room: 0.15 }); run('fall', { v: 0.7 * v, pan, at: 0.45, wide: 0.1 }); },
   pick(kind) { run(kind === 'gun' ? 'grab' : kind, { v: 0.8 }); }, swap() { run('grab', { v: 0.4, rate: 1.15 }); }, empty() { if (often('empty', 180)) run('empty', { v: 0.7 }); },

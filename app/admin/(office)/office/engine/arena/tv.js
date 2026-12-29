@@ -40,37 +40,47 @@ function player(stage, scene, { title, W, H, list, loud, reach }) {
   };
 }
 
+/** Broken glass: a hole where it was hit, and cracks running out from it. */
+function cracks() {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 384; g.fillStyle = '#07090b'; g.fillRect(0, 0, 512, 384); let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, X = 285, Y = 165, rays = [];
+  for (let i = 0; i < 17; i++) { let a = i / 17 * 6.283 + R() * 0.3, x = X, y = Y; const line = [[x, y]]; for (let k = 0; k < 7; k++) { const s = 18 + R() * 24 + k * 9; a += (R() - 0.5) * 0.4; x += Math.cos(a) * s; y += Math.sin(a) * s; line.push([x, y]); } rays.push(line); }
+  const draw = (l, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); l.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+  rays.forEach((l, i) => { const n = rays[(i + 1) % rays.length]; for (const k of [1, 2, 4]) if (R() > 0.25) { g.fillStyle = `rgba(150,175,190,${0.05 + R() * 0.13})`; g.beginPath(); for (const p of [l[k], n[k], n[k + 1], l[k + 1]]) g.lineTo(...p); g.fill(); draw([l[k], n[k]], 1.2, 'rgba(205,222,230,.55)'); } draw(l, 2.2, 'rgba(222,236,242,.8)'); }); g.fillStyle = '#000'; g.beginPath(); g.arc(X, Y, 13, 0, 7); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t }));
+}
+
 /** The television. */
 export function createTv(stage, scene) {
+  let glass = null;
   const p = player(stage, scene, { title: 'Television', W: 640, H: 480, list: CLIPS.join(','), loud: 70, reach: 11 }); let on = false;
   return {
-    stop: p.stop, close: p.close, get playing() { return p.playing; },
-    /** After the camera has moved for this frame. `near`: somebody is in a match and could see it. */
-    update(dt, camera, w, h, near, soft) {
-      const t = place.tv; if (!t || !near) { p.stop(); on = false; return; } const d = Math.hypot(t.x - camera.position.x, t.z - camera.position.z, t.y - camera.position.y); on = d < (on ? 30 : 22);
+    stop: p.stop, get playing() { return p.playing; }, close() { p.close(); if (glass) { glass.removeFromParent(); glass.geometry.dispose(); glass.material.map.dispose(); glass.material.dispose(); } },
+    /** `broken`: somebody has shot it. After the camera has moved for this frame. `near`: somebody is in a match and could see it. */
+    update(dt, camera, w, h, near, soft, broken) {
+      const t = place.tv; if (glass) glass.visible = Boolean(t && broken); if (t && broken) { p.stop(); on = false; if (!glass) scene.add(glass = cracks()); const a = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[t.side]; glass.position.set(t.x + Math.sin(a) * 0.012, t.y, t.z + Math.cos(a) * 0.012); glass.rotation.y = a; glass.scale.set(t.w, t.h, 1); return; } if (!t || !near) { p.stop(); on = false; return; } const d = Math.hypot(t.x - camera.position.x, t.z - camera.position.z, t.y - camera.position.y); on = d < (on ? 30 : 22);
       p.update(dt, camera, w, h, { ...t, turn: { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }[t.side], clip: CLIPS[0] }, on, soft);
     },
   };
 }
 
-/** The song on the rakshas: only the nearest one plays, softly, and E by it stops it. Your own switch: others keep theirs. */
+/** The song on the rakshas: silent until you press E by one, and again to stop it. Only the nearest one switched on plays, softly. Your own switch: others keep theirs. */
 export function createRides(stage, scene) {
-  const p = player(stage, scene, { title: 'Song on the raksha', W: 640, H: 360, loud: 42, reach: 8.5 }); let rides = [], now = null, off = new Set();
+  const p = player(stage, scene, { title: 'Song on the raksha', W: 640, H: 360, loud: 42, reach: 8.5 }); let rides = [], now = null, on = new Set();
   const far = (r, q) => Math.hypot(r.x - q.x, r.z - q.z) + Math.abs((q.y ?? 0) - r.y) * 0.5;
   return {
     stop: p.stop, close: p.close, get playing() { return p.playing ? now : null; }, get clip() { return p.clip; },
     /** The arena has changed, or a new match begins. */
     use() {
-      p.stop(); now = null; off = new Set(); rides = props.filter((r) => /^raksha/.test(r.m) && Math.abs(r.x) < 36 && !(place.tv && Math.hypot(r.x - place.tv.x, r.z - place.tv.z) < 9))
+      p.stop(); now = null; on = new Set(); rides = props.filter((r) => /^raksha/.test(r.m) && Math.abs(r.x) < 36 && !(place.tv && Math.hypot(r.x - place.tv.x, r.z - place.tv.z) < 9))
         .map((r, n) => ({ x: r.x, y: r.y, z: r.z, ahead: r.turn, turn: r.turn + Math.PI, clip: SONGS[n % SONGS.length][0], from: SONGS[n % SONGS.length][1] }));
     },
     /** The raksha right in front of you. */
     facing(me, yaw) { return rides.find((r) => { const dx = r.x - me.x, dz = r.z - me.z, s = Math.sin(r.ahead), c = Math.cos(r.ahead), side = Math.max(0, Math.abs(c * dx - s * dz) - 0.7), long = Math.max(0, Math.abs(s * dx + c * dz) - 1.35); return Math.hypot(side, long) < 1.3 && Math.abs(me.y - r.y) < 1.2 && (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / (Math.hypot(dx, dz) || 1) > 0.45; }) ?? null; },
-    plays: (r) => !off.has(r), toggle(r) { if (!off.delete(r)) off.add(r); },
+    plays: (r) => on.has(r), toggle(r) { if (!on.delete(r)) on.add(r); },
     update(dt, camera, w, h, near, soft) {
-      if (!near || !rides.length) { p.stop(); now = null; return; } const q = { x: camera.position.x, y: camera.position.y - 1.6, z: camera.position.z }; let best = null, d = 9.5; for (const r of rides) { const k = far(r, q); if (!off.has(r) && k < d) { d = k; best = r; } }
-      if (best && best !== now && (!now || off.has(now) || far(now, q) > d + 1.5)) now = best; if (!now) return; if (far(now, q) > 24) { p.stop(); now = null; return; }
-      p.update(dt, camera, w, h, { x: now.x + Math.sin(now.turn) * 1.294, y: now.y + 1.455, z: now.z + Math.cos(now.turn) * 1.294, turn: now.turn, w: 0.56, h: 0.315, clip: now.clip, from: now.from }, !off.has(now) && far(now, q) < 11, soft);
+      if (!near || !rides.length) { p.stop(); now = null; return; } const q = { x: camera.position.x, y: camera.position.y - 1.6, z: camera.position.z }; let best = null, d = 9.5; for (const r of rides) { const k = far(r, q); if (on.has(r) && k < d) { d = k; best = r; } }
+      if (best && best !== now && (!now || !on.has(now) || far(now, q) > d + 1.5)) now = best; if (!now) return; if (far(now, q) > 24) { p.stop(); now = null; return; }
+      p.update(dt, camera, w, h, { x: now.x + Math.sin(now.turn) * 1.294, y: now.y + 1.455, z: now.z + Math.cos(now.turn) * 1.294, turn: now.turn, w: 0.56, h: 0.315, clip: now.clip, from: now.from }, on.has(now) && far(now, q) < 11, soft);
     },
   };
 }
