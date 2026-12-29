@@ -10,7 +10,7 @@ import type { ShareMode } from './task-meta';
 type Row<T> = T & RowDataPacket;
 export type LegacyStatus = 'todo' | 'doing' | 'done';
 
-export type TaskProject = { id: number; name: string; colour: string; is_inbox: number; share_mode: ShareMode; share_token: string | null; open_tasks: number; total_tasks: number };
+export type TaskProject = { id: number; name: string; colour: string; is_inbox: number; share_mode: ShareMode; share_token: string | null; owner: string | null; open_tasks: number; total_tasks: number };
 export type TaskColumn = { id: number; project_id: number; name: string; is_done: number; legacy_status: LegacyStatus | null };
 export type Task = {
   id: number;
@@ -33,7 +33,7 @@ export type TaskAttachment = { id: number; task_id: number; name: string; mime: 
 
 export async function listTaskProjects(): Promise<TaskProject[]> {
   const [rows] = await db().query<Row<TaskProject>[]>(
-    `SELECT p.id, p.name, p.colour, p.is_inbox, p.share_mode, p.share_token,
+    `SELECT p.id, p.name, p.colour, p.is_inbox, p.share_mode, p.share_token, p.owner,
        (SELECT COUNT(*) FROM tasks t JOIN task_columns c ON c.id = t.column_id WHERE t.project_id = p.id AND c.is_done = 0) AS open_tasks,
        (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id) AS total_tasks
      FROM task_projects p ORDER BY p.is_inbox, p.sort_order, p.id`,
@@ -52,6 +52,11 @@ export async function createTaskProject(name: string, colour: string): Promise<n
 
 export async function renameTaskProject(id: number, name: string, colour: string): Promise<void> {
   await db().execute('UPDATE task_projects SET name = ?, colour = ? WHERE id = ? AND is_inbox = 0', [name, colour, id]);
+}
+
+/** Who looks after the whole project (its tasks can still belong to anyone). */
+export async function setTaskProjectOwner(id: number, owner: string | null): Promise<void> {
+  await db().execute('UPDATE task_projects SET owner = ? WHERE id = ? AND is_inbox = 0', [owner, id]);
 }
 
 export async function reorderTaskProjects(ids: number[]): Promise<void> {

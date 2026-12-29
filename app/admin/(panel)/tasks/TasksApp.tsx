@@ -393,7 +393,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
 
   return (
     <div className="tk-app">
-      <ProjectSidebar projects={projects} currentId={project?.id ?? null} />
+      <ProjectSidebar projects={projects} currentId={project?.id ?? null} people={people} />
 
       <section className="tk-main" aria-label={project ? `${project.name} board` : 'Board'}>
         {project ? (

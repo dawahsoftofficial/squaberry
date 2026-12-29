@@ -235,14 +235,14 @@ export async function bulkEnquiryAction(formData: FormData): Promise<void> {
     back.set('deleted', String(await deleteEnquiries(ids)));
   }
   revalidatePath('/admin', 'layout');
-  redirect(`/admin?${back}`);
+  redirect(`/admin/enquiries?${back}`);
 }
 
 export async function removeEnquiry(formData: FormData): Promise<void> {
   await requireAdmin('enquiries');
   await deleteEnquiry(idFrom(formData));
   revalidatePath('/admin', 'layout');
-  redirect('/admin?deleted=1');
+  redirect('/admin/enquiries?deleted=1');
 }
 
 // --- Portfolio ------------------------------------------------------------------------------

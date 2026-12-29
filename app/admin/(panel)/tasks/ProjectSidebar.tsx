@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from 'react';
-import { createProjectAction, removeProjectAction, reorderProjectsAction } from '../../tasks-actions';
+import { createProjectAction, removeProjectAction, reorderProjectsAction, setProjectOwnerAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
 import { projectColours } from '@/lib/task-meta';
 import type { TaskProject } from '@/lib/tasks';
+import { initials } from './task-ui';
 
 // Projects down the left of the board, in the team's own order (drag a project, or use its grip on a
 // touch screen or with the arrow keys), by name, or by how many tasks are open. The order choice and
@@ -38,7 +39,34 @@ export function ColourPicker({ current, name = 'colour' }: { current?: string; n
   );
 }
 
-export default function ProjectSidebar({ projects, currentId }: { projects: TaskProject[]; currentId: number | null }) {
+/** Who looks after the project: their initials, with a plain menu over them to choose someone. */
+function ProjectOwner({ project, people }: { project: TaskProject; people: string[] }) {
+  const [owner, setOwner] = useState(project.owner ?? '');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setOwner(project.owner ?? ''), [project.owner]);
+  async function choose(next: string) {
+    const was = owner;
+    setOwner(next);
+    setFailed(false);
+    try {
+      await setProjectOwnerAction(project.id, next);
+    } catch {
+      setOwner(was);
+      setFailed(true);
+    }
+  }
+  return (
+    <span className={`tk-owner${owner ? '' : ' is-empty'}`} title={failed ? 'That couldn’t be saved. Try again.' : owner ? `${owner} looks after this project` : 'Give this project to someone'} onPointerDown={event => event.stopPropagation()}>
+      <span className="tk-avatar" aria-hidden="true">{owner ? initials(owner) : <AdminIcon name="assign" />}</span>
+      <select value={owner} aria-label={`Who looks after ${project.name}`} onChange={event => void choose(event.target.value)}>
+        <option value="">Nobody yet</option>
+        {(owner && !people.includes(owner) ? [owner, ...people] : people).map(person => <option key={person} value={person}>{person}</option>)}
+      </select>
+    </span>
+  );
+}
+
+export default function ProjectSidebar({ projects, currentId, people }: { projects: TaskProject[]; currentId: number | null; people: string[] }) {
   const [collapsed, setCollapsed] = useState(false);
   const [adding, setAdding] = useState(projects.length === 0);
   const [deleting, setDeleting] = useState<{ id: number; state: 'asking' | 'busy' | 'failed' } | null>(null);
@@ -236,6 +264,7 @@ export default function ProjectSidebar({ projects, currentId }: { projects: Task
                 }}
               ><AdminIcon name="grip" /></button>
             )}
+            {!project.is_inbox && !collapsed && <ProjectOwner project={project} people={people} />}
             {!collapsed && !project.is_inbox && (
               <button
                 type="button"

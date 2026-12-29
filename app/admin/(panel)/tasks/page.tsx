@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { SpeakLink } from './LinkTools';
+import SignOff from './SignOff';
 import TasksApp from './TasksApp';
-import { actorName, requireAdmin } from '@/lib/auth';
+import { actorName, hasFullAccess, requireAdmin } from '@/lib/auth';
 import { listTeamUsers } from '@/lib/data';
 import { taskAiReady } from '@/lib/task-ai';
 import { transcribeReady } from '@/lib/task-voice';
@@ -44,7 +45,10 @@ export default async function TasksPage({ searchParams }: Props) {
           <p className="mono">Daily work, by project</p>
           <h1>Tasks</h1>
         </div>
-        <SpeakLink />
+        <div className="tk-head-tools">
+          <SignOff leads={hasFullAccess(access)} team={access.kind === 'admin'} />
+          <SpeakLink />
+        </div>
       </div>
       {failed && <p className="admin-flash is-error" role="alert">The database couldn’t be reached. Check the DB_* settings and try again.</p>}
       {params.done === 'project_deleted' && <p className="admin-flash" role="status">Project deleted, with its tasks and their files.</p>}

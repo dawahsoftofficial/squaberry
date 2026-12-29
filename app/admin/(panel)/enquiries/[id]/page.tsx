@@ -34,7 +34,7 @@ export default async function EnquiryPage({ params }: Props) {
 
   return (
     <>
-      <p className="admin-back"><Link href="/admin">← All enquiries</Link></p>
+      <p className="admin-back"><Link href="/admin/enquiries">← All enquiries</Link></p>
       <div className="admin-head">
         <div>
           <p className="mono">{product ? 'PRODUCT ENQUIRY' : 'ENQUIRY'} #{enquiry.id} · <span className={`status-badge is-${enquiry.status}`}>{enquiry.status}</span></p>

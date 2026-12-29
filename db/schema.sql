@@ -309,6 +309,7 @@ CREATE TABLE IF NOT EXISTS task_projects (
   is_inbox TINYINT(1) NOT NULL DEFAULT 0,
   share_mode ENUM('private', 'view', 'edit') NOT NULL DEFAULT 'private',
   share_token VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  owner VARCHAR(80) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -352,6 +353,41 @@ CREATE TABLE IF NOT EXISTS task_comments (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_task_comments_task (task_id, created_at),
   CONSTRAINT fk_task_comments_task FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Daily sign-off reports: the AI's summary (as edited) and the tasks it was written from, as JSON.
+-- One per person per London day, plus one for the whole team; signing off again replaces it.
+CREATE TABLE IF NOT EXISTS task_signoffs (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  day DATE NOT NULL,
+  author VARCHAR(80) NOT NULL,
+  scope ENUM('mine', 'team') NOT NULL DEFAULT 'mine',
+  summary TEXT NOT NULL,
+  facts MEDIUMTEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_task_signoffs (day, author, scope)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Visits to squaberry.co.uk from other websites: daily totals only, nothing about the visitor.
+-- source is a client site's code (?ref=<code>) or, for any other website, its host name.
+CREATE TABLE IF NOT EXISTS site_visits (
+  day DATE NOT NULL,
+  kind ENUM('client', 'other') NOT NULL,
+  source VARCHAR(100) NOT NULL,
+  visits INT UNSIGNED NOT NULL DEFAULT 0,
+  tagged INT UNSIGNED NOT NULL DEFAULT 0,
+  last_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (day, kind, source)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Client websites that carry our footer logo but aren't in the portfolio (those are tracked by slug).
+CREATE TABLE IF NOT EXISTS tracked_sites (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(80) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  url VARCHAR(300) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_tracked_sites_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Personal "speak a task" links (/speak/<token>), one per team login (user_id 0 is the site admin).

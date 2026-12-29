@@ -59,6 +59,7 @@ const addedColumns = {
     ['is_inbox', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER sort_order'],
     ['share_mode', "ENUM('private', 'view', 'edit') NOT NULL DEFAULT 'private' AFTER is_inbox"],
     ['share_token', 'VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL AFTER share_mode'],
+    ['owner', 'VARCHAR(80) NULL AFTER share_token'],
   ],
   task_comments: [
     ['for_client', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER body'],

@@ -1,0 +1,256 @@
+/* Dashboard, sign-off reports and profile. Soft cards: a faint lift and a lit top edge instead of hard
+   borders. Built on the tokens in globals.css and the shared admin styles. */
+
+.ds-card,.ds-tile{border-radius:var(--radius);background:linear-gradient(180deg,#2b2b2d,#252526);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -28px rgba(0,0,0,.9)}
+.ds-card{min-width:0;padding:22px 24px 24px}
+.ds-head{align-items:center}
+.ds-quiet{color:var(--a-muted);font-size:14px;line-height:1.55}
+.ds-quiet code{padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.08);color:var(--fg-2);font-size:13px}
+.ds-done,.pf-done{color:#8fe3b5;font-size:14px;font-weight:600}
+.ds-empty p{color:var(--fg-2)}
+
+/* ---------- Tiles ---------- */
+.ds-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.ds-tile{position:relative;display:grid;align-content:start;gap:4px;overflow:hidden;padding:20px;transition:transform .3s var(--ease-soft)}
+.ds-tile::before{content:'';position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--tint) 20%,transparent),transparent 62%);transition:opacity .3s;opacity:.75;pointer-events:none}
+.ds-tile:hover{transform:translateY(-2px)}
+.ds-tile:hover::before{opacity:1}
+.ds-tile > *{position:relative}
+.ds-tile-icon{display:grid;place-items:center;width:40px;height:40px;margin-bottom:14px;border-radius:13px;background:color-mix(in srgb,var(--tint) 18%,transparent);color:var(--tint)}
+.ds-tile-label{color:var(--fg-2);font-size:14px;font-weight:600;line-height:1.35}
+.ds-tile strong{font-family:var(--font-display);font-size:38px;font-weight:600;letter-spacing:-.03em;line-height:1.1}
+.ds-tile small{color:var(--a-muted);font-size:13px}
+.ds-tile small.is-alert{color:#ffd28a;font-weight:600}
+
+/* ---------- Grid and cards ---------- */
+.ds-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.ds-w4{grid-column:span 4}
+.ds-w6{grid-column:span 6}
+.ds-w8{grid-column:span 8}
+.ds-stack{display:grid;align-content:start;gap:16px;min-width:0}
+.ds-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;min-height:34px;margin-bottom:14px}
+.ds-card-head h2{display:flex;align-items:center;gap:10px;font-size:19px;letter-spacing:-.015em}
+.ds-card-head h2 .admin-icon{width:18px;height:18px;color:var(--lav)}
+.ds-card-head > a{display:inline-flex;align-items:center;gap:4px;min-height:32px;color:var(--a-muted);font-size:13.5px;font-weight:600}
+.ds-card-head > a:hover{color:var(--fg)}
+.ds-card-head > a .admin-icon{width:15px;height:15px}
+.ds-range{display:flex;gap:3px;padding:4px;border-radius:13px;background:rgba(0,0,0,.22)}
+.ds-range a{display:flex;align-items:center;min-height:32px;padding:0 11px;border-radius:9px;color:var(--a-muted);font-size:13px;font-weight:600}
+.ds-range a:hover{color:var(--fg)}
+.ds-range a[aria-current=page]{background:rgba(255,255,255,.1);color:var(--fg)}
+.ds-figure{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:20px}
+.ds-figure strong{font-family:var(--font-display);font-size:46px;font-weight:600;letter-spacing:-.03em;line-height:1}
+.ds-figure span{color:var(--a-muted);font-size:14.5px}
+
+/* ---------- Visitors chart ---------- */
+.vc{--vc-axis:34px}
+.vc-plot{position:relative;height:200px;margin-left:var(--vc-axis)}
+.vc-line{position:absolute;right:0;left:0;height:1px;background:rgba(255,255,255,.07)}
+.vc-line:nth-child(3){background:rgba(255,255,255,.2)}
+.vc-line i{position:absolute;right:calc(100% + 10px);top:50%;transform:translateY(-50%);color:var(--a-muted);font-size:12px;font-style:normal;font-variant-numeric:tabular-nums}
+.vc-bars{position:absolute;inset:0;display:flex;touch-action:pan-y}
+.vc-bars span{display:flex;flex:1;align-items:flex-end;justify-content:center;min-width:0;padding:0 1px;border-radius:6px 6px 0 0;transition:background .15s}
+.vc-bars span.is-active{background:rgba(255,255,255,.05)}
+.vc-bars i{display:block;width:100%;max-width:18px;min-height:3px;border-radius:4px 4px 0 0;background:#9085e9;transition:background .15s}
+.vc-bars .is-active i{background:var(--lav)}
+.vc-tip{position:absolute;z-index:3;bottom:calc(100% - 78px);display:grid;gap:2px;min-width:150px;max-width:240px;padding:10px 13px;transform:translateX(-50%);border:1px solid var(--a-border-2);border-radius:13px;background:#36363a;box-shadow:0 16px 36px rgba(0,0,0,.5);font-size:13px;pointer-events:none}
+.vc-tip small{color:var(--fg-2);font-size:12px}
+.vc-tip strong{font-size:15px}
+.vc-tip span{display:flex;justify-content:space-between;gap:14px;color:var(--fg-2)}
+.vc-tip b{color:var(--fg)}
+.vc-days{display:flex;height:22px;margin:8px 0 0 var(--vc-axis)}
+.vc-days span{position:relative;flex:1;display:flex;justify-content:center;min-width:0;color:var(--a-muted);font-size:12px;white-space:nowrap}
+.vc-days span:last-child{justify-content:flex-end}
+.vc-table{margin-top:10px;font-size:14px}
+.vc-table summary{width:fit-content;min-height:32px;color:var(--a-muted);font-size:13px;font-weight:600;line-height:32px;cursor:pointer}
+.vc-table summary:hover{color:var(--fg)}
+.vc-table table{width:100%;margin-top:6px;border-collapse:collapse}
+.vc-table :is(th,td){padding:7px 10px 7px 0;border-top:1px solid var(--admin-border);text-align:left;vertical-align:top}
+.vc-table th{color:var(--a-muted);font-size:12.5px;font-weight:600}
+
+/* ---------- Lists ---------- */
+.ds-list{display:grid;gap:2px;margin:0 -10px}
+.ds-list a{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;padding:7px 10px;border-radius:13px;transition:background .2s}
+.ds-list a:hover{background:rgba(255,255,255,.05)}
+.ds-list a > span{display:grid;min-width:0}
+.ds-list b{overflow:hidden;font-size:14.5px;font-weight:600;line-height:1.4;text-overflow:ellipsis;white-space:nowrap}
+.ds-list small{overflow:hidden;color:var(--a-muted);font-size:13px;line-height:1.45;text-overflow:ellipsis;white-space:nowrap}
+.ds-list em{flex:none;color:var(--a-muted);font-size:12.5px;font-style:normal;font-weight:600}
+.ds-list em.is-late,.ds-team .is-late{color:var(--a-danger)}
+.ds-list em.is-today{color:#ffd28a}
+.ds-list em.is-new{padding:2px 9px;border-radius:999px;background:rgba(255,143,200,.16);color:#ff8fc8}
+.ds-more{padding:6px 10px 0;color:var(--a-muted);font-size:13px}
+.ds-reports small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal}
+.ds-rows li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:14.5px}
+.ds-rows li + li{border-top:1px solid var(--admin-border)}
+.ds-rows span{min-width:0;color:var(--fg-2);overflow-wrap:anywhere}
+
+/* ---------- Website tracking ---------- */
+.ds-sites{margin-top:10px}
+.ds-sites li{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(90px,1fr) minmax(150px,.9fr) auto;align-items:center;gap:6px 20px;min-height:60px;padding:8px 0}
+.ds-sites li + li{border-top:1px solid var(--admin-border)}
+.ds-site-name{display:grid;min-width:0}
+.ds-site-name b{font-size:14.5px;font-weight:600;line-height:1.4}
+.ds-site-name small,.ds-site-status small{overflow:hidden;color:var(--a-muted);font-size:12.5px;text-overflow:ellipsis}
+.ds-site-name a:hover{color:var(--fg);text-decoration:underline;text-underline-offset:3px}
+.ds-site-bar{display:flex;align-items:center;gap:12px}
+.ds-site-bar > i,.ds-pipeline i{display:block;flex:1;height:8px;overflow:hidden;border-radius:4px;background:rgba(255,255,255,.06)}
+.ds-site-bar i b,.ds-pipeline i b{display:block;height:100%;border-radius:4px;background:#9085e9}
+.ds-site-bar strong{min-width:26px;font-size:14.5px;text-align:right;font-variant-numeric:tabular-nums}
+.ds-site-status{display:grid;justify-items:start;gap:2px}
+.ds-status{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--fg-2);font-size:12.5px;font-weight:600;white-space:nowrap}
+.ds-status .admin-icon{width:13px;height:13px}
+.ds-status.is-good{background:rgba(143,227,181,.13);color:#8fe3b5}
+.ds-status.is-warn{background:rgba(255,210,138,.13);color:#ffd28a}
+.ds-site-tools{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:112px}
+.ds-copy{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:0;border-radius:11px;background:rgba(255,255,255,.07);color:var(--fg);font-size:13px;font-weight:600;white-space:nowrap;transition:background .2s,color .2s}
+.ds-copy:hover{background:rgba(179,168,255,.2)}
+.ds-copy.is-copied{color:#8fe3b5}
+.ds-copy .admin-icon{width:15px;height:15px}
+.ds-add{margin-top:10px;padding-top:12px;border-top:1px solid var(--admin-border)}
+.ds-add summary{display:flex;align-items:center;gap:8px;width:fit-content;min-height:36px;color:var(--fg-2);font-size:14px;font-weight:600;list-style:none;cursor:pointer}
+.ds-add summary::-webkit-details-marker{display:none}
+.ds-add summary:hover{color:var(--fg)}
+.ds-add summary .admin-icon{width:16px;height:16px}
+.ds-add form{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:12px;margin:10px 0}
+.admin .ds-add .button{min-height:50px}
+
+/* ---------- Projects, team, pipeline ---------- */
+.ds-projects{display:grid;gap:4px;margin:0 -10px}
+.ds-projects a{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,.8fr) 92px;align-items:center;gap:16px;min-height:46px;padding:6px 10px;border-radius:13px;transition:background .2s}
+.ds-projects a:hover{background:rgba(255,255,255,.05)}
+.ds-project-name{display:flex;align-items:center;gap:10px;min-width:0}
+.ds-project-name::before{content:'';flex:none;width:10px;height:10px;border-radius:3px;background:var(--swatch)}
+.ds-project-name b{overflow:hidden;font-size:14.5px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.ds-projects small{color:var(--a-muted);font-size:13px;white-space:nowrap}
+.ds-projects a > small{text-align:right}
+.ds-progress{height:8px;overflow:hidden;border-radius:4px;background:rgba(255,255,255,.07)}
+.ds-progress i{display:block;height:100%;border-radius:4px;background:#8fe3b5}
+.ds-scroll{overflow-x:auto}
+.ds-team{width:100%;border-collapse:collapse;font-size:14.5px}
+.ds-team :is(th,td){padding:9px 12px 9px 0;vertical-align:middle;text-align:left;white-space:nowrap}
+.ds-team thead th{padding-top:0;color:var(--a-muted);font-size:12.5px;font-weight:600}
+.ds-team tbody th{font-weight:600}
+.ds-team tbody tr{border-top:1px solid var(--admin-border)}
+.ds-team td{font-variant-numeric:tabular-nums}
+.ds-team .tk-avatar{margin-right:8px}
+.ds-pipeline{margin:0 -10px}
+.ds-pipeline a{display:grid;grid-template-columns:minmax(0,1.2fr) 1fr 24px;align-items:center;gap:12px;min-height:38px;padding:4px 10px;border-radius:11px;font-size:14px}
+.ds-pipeline a:hover{background:rgba(255,255,255,.05)}
+.ds-pipeline span{color:var(--fg-2)}
+.ds-pipeline strong{text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---------- Project owner (Tasks sidebar) ---------- */
+.tk-owner{position:absolute;top:7px;right:42px;width:26px;height:26px;border-radius:50%}
+.tk-owner select{position:absolute;inset:-4px;width:34px;height:34px;opacity:0;cursor:pointer;font-size:14px}
+.tk-owner select option{background:var(--surface-2);color:var(--fg)}
+.tk-owner:hover .tk-avatar{box-shadow:0 0 0 2px var(--lav)}
+.tk-owner:focus-within .tk-avatar{box-shadow:0 0 0 2px var(--spark)}
+.tk-owner .admin-icon{width:14px;height:14px}
+.tk-owner.is-empty .tk-avatar{background:none;box-shadow:inset 0 0 0 1px var(--a-border-2);color:var(--a-muted)}
+.tk-owner.is-empty{opacity:.55}
+.tk-owner.is-empty:is(:hover,:focus-within){opacity:1}
+.tk-project-list li:has(.tk-owner) a span{margin-right:32px}
+.tk-head-tools{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+.so-open{min-height:42px}
+
+/* ---------- Sign-off ---------- */
+.so-modal{width:min(660px,calc(100vw - 32px))}
+.so-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.so-head h2{font-size:25px}
+.so-head p{margin-top:5px}
+.so-scope{display:flex;gap:3px;width:fit-content;margin-bottom:16px;padding:4px;border-radius:13px;background:rgba(0,0,0,.25)}
+.so-scope button{min-height:34px;padding:0 14px;border:0;border-radius:10px;background:none;color:var(--a-muted);font-size:13.5px;font-weight:600}
+.so-scope button[aria-pressed=true]{background:rgba(255,255,255,.1);color:var(--fg)}
+.so-form{display:grid;gap:18px}
+.so-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+.so-counts div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;padding:12px 14px;border-radius:15px;background:rgba(255,255,255,.05)}
+.so-counts dt{color:var(--fg-2);font-size:12.5px;font-weight:600;line-height:1.35}
+.so-counts dd{font-family:var(--font-display);font-size:26px;font-weight:600;line-height:1.1}
+.so-counts .is-done dd{color:#8fe3b5}
+.so-counts .is-doing dd{color:var(--lav)}
+.so-counts .is-due dd{color:#ffd28a}
+.so-note{padding:11px 14px;border-radius:13px;background:rgba(255,210,138,.1);color:var(--fg-2);font-size:14px;line-height:1.5}
+.so-reasons{display:grid;gap:14px;min-width:0;margin:0;padding:0;border:0}
+.so-reasons legend{padding:0;font-size:16px;font-weight:600}
+.so-reasons .tk-quiet{margin-top:4px}
+.so-reasons label{display:grid;gap:2px}
+.so-reasons label > span{font-size:14.5px;font-weight:600;line-height:1.4}
+.so-reasons small{color:var(--a-muted);font-size:13px}
+.so-form :is(input[type=text],textarea){width:100%;min-height:44px;margin-top:6px;padding:11px 14px;border:1px solid var(--a-border-2);border-radius:13px;background:var(--a-field);color:var(--fg);font:inherit;font-size:15px;line-height:1.5;resize:none}
+.so-form :is(input[type=text],textarea):focus{outline:none;border-color:var(--lav);box-shadow:0 0 0 4px rgba(179,168,255,.22)}
+.so-extra{display:block}
+.so-extra > span{font-size:14.5px;font-weight:600}
+.so-extra i{margin-left:6px;color:var(--a-muted);font-style:normal;font-weight:400}
+.so-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.so-actions .button{gap:9px}
+.so-actions .button .admin-icon{width:16px;height:16px}
+.so-lists{display:grid;gap:16px}
+.so-list h3{font-family:var(--font-body);font-size:14px;letter-spacing:0;line-height:1.4}
+.so-list h3 b{margin-left:4px;color:var(--a-muted);font-weight:600}
+.so-list ul{display:grid;gap:8px;margin-top:8px}
+.so-list li{display:grid;gap:1px;padding-left:16px;border-left:3px solid var(--a-border-2);font-size:14.5px;line-height:1.45}
+.so-list.is-done li{border-color:#8fe3b5}
+.so-list.is-doing li{border-color:var(--lav)}
+.so-list.is-due li{border-color:#ffd28a}
+.so-list :is(small,p){color:var(--a-muted);font-size:13px}
+.so-list q{color:var(--fg-2);font-size:14px}
+.so-summary{color:var(--fg);font-size:15.5px;line-height:1.6;white-space:pre-line}
+.so-day{display:grid;gap:12px;margin-bottom:30px}
+.so-day h2{font-size:20px}
+.so-report[open]{display:grid;gap:18px}
+.so-report > summary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;cursor:pointer;list-style:none}
+.so-report > summary::-webkit-details-marker{display:none}
+.so-report > summary strong{font-size:16px}
+.so-report > summary span{color:var(--a-muted);font-size:14px}
+.so-report > :not(summary){margin-top:16px}
+.so-report .so-summary{max-width:75ch}
+
+/* ---------- Profile ---------- */
+.pf-head{justify-content:flex-start}
+.pf-head h1{margin:0}
+.pf-head p{margin-top:8px;overflow-wrap:anywhere}
+.pf-avatar{display:grid;place-items:center;flex:none;width:72px;height:72px;border-radius:22px;background:var(--grad) border-box;color:#fff;font-family:var(--font-display);font-size:26px;font-weight:600}
+.pf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:16px}
+.pf-form{display:grid;gap:16px}
+.pf-form h2{font-size:20px}
+.pf-form .tk-quiet{margin-top:-8px}
+.pf-form .button{justify-self:start}
+
+.admin-account-popover{width:200px}
+.admin-account-popover > p{margin:6px 12px 8px;font-size:13px}
+
+/* ---------- Smaller screens ---------- */
+@media(max-width:1280px){
+  .ds-tiles{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .ds-tile{grid-column:span 2}
+  .ds-tile:nth-child(n+4){grid-column:span 3}
+  .ds-w4,.ds-w6,.ds-w8{grid-column:span 12}
+  .ds-stack{grid-template-columns:1fr 1fr}
+  .pf-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:700px){
+  .ds-card{padding:18px}
+  .ds-tiles{gap:10px}
+  .ds-tile,.ds-tile:nth-child(n+4){grid-column:span 3;padding:16px}
+  .ds-tile:first-child{grid-column:1/-1}
+  .ds-tile strong{font-size:32px}
+  .ds-grid,.ds-stack{gap:10px}
+  .ds-stack,.pf-grid{grid-template-columns:minmax(0,1fr)}
+  .ds-sites li{grid-template-columns:minmax(0,1fr) auto;padding:14px 0}
+  .ds-site-bar{grid-column:1/-1;grid-row:2}
+  .ds-site-status{grid-column:1/-1;grid-row:3}
+  .ds-site-tools{grid-column:2;grid-row:1;min-width:0}
+  .ds-site-status{display:flex;align-items:center;gap:10px}
+  .ds-add form{grid-template-columns:minmax(0,1fr)}
+  .ds-projects a{grid-template-columns:minmax(0,1fr) auto}
+  .ds-progress{grid-column:1/-1;grid-row:2}
+  .so-counts{grid-template-columns:1fr 1fr}
+  .vc-plot{height:170px}
+}
+@media(max-width:820px){
+  .tk-owner{top:7px;right:40px}
+  .tk-project-list li:has(.tk-owner) a span{margin-right:34px}
+}
+@media(hover:none){.tk-project-list li:has(.tk-owner) a{padding-right:74px}.tk-project-list li:has(.tk-owner) a span{margin-right:0}.tk-project-list li:has(.tk-owner) a b{margin-right:-34px}.ds-copy,.ds-range a{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.ds-tile{transition:none}.ds-tile:hover{transform:none}}

@@ -4,7 +4,7 @@
 export const teamRoles = ['administrator', 'business_developer', 'hr_finance', 'presentations'] as const;
 export type TeamRole = (typeof teamRoles)[number];
 
-export const adminSections = ['enquiries', 'queries', 'products', 'clients', 'tasks', 'portfolio', 'users', 'presentations'] as const;
+export const adminSections = ['dashboard', 'enquiries', 'queries', 'products', 'clients', 'tasks', 'portfolio', 'users', 'presentations'] as const;
 export type AdminSection = (typeof adminSections)[number];
 
 export const teamRoleLabels: Record<TeamRole, string> = {
@@ -30,7 +30,8 @@ export const roleSections: Record<TeamRole, readonly AdminSection[]> = {
 };
 
 export const sectionPaths: Record<AdminSection, string> = {
-  enquiries: '/admin',
+  dashboard: '/admin',
+  enquiries: '/admin/enquiries',
   queries: '/admin/queries',
   products: '/admin/products',
   clients: '/admin/clients',
@@ -46,10 +47,10 @@ export function roleHome(role: TeamRole): string {
   return sectionPaths[roleSections[role][0]];
 }
 
-/** The section an admin path belongs to ("/admin" and "/admin/enquiries/…" are Enquiries). */
+/** The section an admin path belongs to ("/admin" itself, and anything unknown, is the dashboard). */
 export function sectionForPath(path: string): AdminSection {
-  const found = adminSections.find(section => section !== 'enquiries' && (path === sectionPaths[section] || path.startsWith(`${sectionPaths[section]}/`)));
-  return found ?? 'enquiries';
+  const found = adminSections.find(section => section !== 'dashboard' && (path === sectionPaths[section] || path.startsWith(`${sectionPaths[section]}/`)));
+  return found ?? 'dashboard';
 }
 
 export function roleCanOpen(role: TeamRole, section: AdminSection): boolean {

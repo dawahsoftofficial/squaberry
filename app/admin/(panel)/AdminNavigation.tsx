@@ -10,7 +10,8 @@ import { ADMIN_NAV_COOKIE } from '@/lib/admin-prefs';
 import type { AdminSection } from '@/lib/team-roles';
 
 const sections = [
-  { key: 'enquiries', href: '/admin', label: 'Enquiries', icon: 'inbox' },
+  { key: 'dashboard', href: '/admin', label: 'Dashboard', icon: 'dashboard' },
+  { key: 'enquiries', href: '/admin/enquiries', label: 'Enquiries', icon: 'inbox' },
   { key: 'queries', href: '/admin/queries', label: 'Queries', icon: 'queries' },
   { key: 'products', href: '/admin/products', label: 'Products', icon: 'products' },
   { key: 'clients', href: '/admin/clients', label: 'Clients', icon: 'clients' },
@@ -19,8 +20,11 @@ const sections = [
   { key: 'users', href: '/admin/users', label: 'Users', icon: 'users' },
 ] as const satisfies readonly { key: AdminSection; href: string; label: string; icon: string }[];
 
+const profile = { key: 'profile', href: '/admin/profile', label: 'Your profile' } as const; // opened from the account menu
+
 function useAdminSection() {
   const pathname = usePathname();
+  if (pathname === profile.href) return profile;
   return sections.find(item => item.href !== '/admin' && pathname.startsWith(item.href)) ?? sections[0];
 }
 
@@ -117,7 +121,7 @@ export function AdminSidebar({ clientProducts, sections: open, collapsed: startC
 type Panel = 'notifications' | 'account';
 
 /** The bell only counts enquiries, so roles that can't open them don't get one (`notifications`). */
-export function AdminHeader({ newEnquiries, notifications, who }: { newEnquiries: number | null; notifications: boolean; who: string }) {
+export function AdminHeader({ newEnquiries, notifications, name, who }: { newEnquiries: number | null; notifications: boolean; name: string; who: string }) {
   const section = useAdminSection();
   const [open, setOpen] = useState<Panel | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -186,7 +190,7 @@ export function AdminHeader({ newEnquiries, notifications, who }: { newEnquiries
             </p>
             <Link
               className="admin-popover-action"
-              href="/admin?status=new"
+              href="/admin/enquiries?status=new"
               onClick={() => {
                 bellRef.current?.focus();
                 setOpen(null);
@@ -205,9 +209,11 @@ export function AdminHeader({ newEnquiries, notifications, who }: { newEnquiries
             onClick={() => toggle('account')}
           >
             <span className="admin-avatar"><AdminIcon name="user" /></span>
-            <span className="admin-account-name">{who} <AdminIcon name="down" /></span>
+            <span className="admin-account-name">{name} <AdminIcon name="down" /></span>
           </button>
           <div className="admin-popover admin-account-popover" id={accountId} hidden={open !== 'account'}>
+            <p>{who}</p>
+            <Link className="admin-popover-action" href="/admin/profile" onClick={() => setOpen(null)}><AdminIcon name="user" /> Your profile</Link>
             <form action={logout}>
               <button className="admin-popover-action" type="submit"><AdminIcon name="logout" /> Log out</button>
             </form>

@@ -2,10 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { actorName, requireAdmin } from '@/lib/auth';
+import { actorName, hasFullAccess, requireAdmin } from '@/lib/auth';
+import { listTeamUsers } from '@/lib/data';
+import { getSignoff, saveSignoff, signoffFacts, type Signoff, type SignoffAnswers, type SignoffFacts, type SignoffScope } from '@/lib/signoff';
 import { deletePrivateObject } from '@/lib/spaces';
+import { plainSignoff, TaskAiError, writeSignoff } from '@/lib/task-ai';
 import { projectColours, shareModes, type ShareMode } from '@/lib/task-meta';
-import { newLinkToken } from '@/lib/task-links';
+import { linkBusy, newLinkToken } from '@/lib/task-links';
 import {
   addTaskComment,
   createTask,
@@ -27,6 +30,7 @@ import {
   reorderTaskProjects,
   replaceProjectToken,
   setProjectShare,
+  setTaskProjectOwner,
   updateTask,
   updateTaskColumn,
   type TaskAttachment,
@@ -97,6 +101,16 @@ export async function reorderProjectsAction(ids: number[]): Promise<void> {
 }
 
 /** Sets who can open the project's client link, and returns the link's token. */
+/** Gives the whole project to someone ('' for nobody). */
+export async function setProjectOwnerAction(id: number, owner: string): Promise<void> {
+  await requireAdmin('tasks');
+  const name = text(owner, 80);
+  if (!isId(id)) return;
+  if (name && name !== 'Admin' && !(await listTeamUsers()).some(user => user.active && user.name === name)) return;
+  await setTaskProjectOwner(id, name || null);
+  refresh();
+}
+
 export async function setProjectShareAction(id: number, mode: ShareMode): Promise<string | null> {
   await requireAdmin('tasks');
   if (!isId(id) || !shareModes.includes(mode)) return null;
@@ -245,4 +259,57 @@ export async function deleteAttachmentAction(id: number): Promise<void> {
   const key = await deleteTaskAttachment(id);
   if (key) await removeFiles([key]);
   refresh();
+}
+
+// --- Sign-off reports ------------------------------------------------------------------------------
+
+const MIN_REASON = 3;
+
+async function signer(scope: SignoffScope) {
+  const access = await requireAdmin('tasks');
+  // Only the site admin and Administrators report on everyone.
+  return { author: await actorName(access), scope: scope === 'team' && hasFullAccess(access) ? 'team' as const : 'mine' as const };
+}
+
+const answersOf = (answers: SignoffAnswers): SignoffAnswers => ({
+  note: longText(answers?.note, 1000),
+  reasons: Object.fromEntries(Object.entries(answers?.reasons ?? {}).slice(0, 300).map(([id, reason]) => [id, text(reason, 400)])),
+});
+
+/** Today's work, and the report already signed off today if there is one. */
+export async function startSignoffAction(wanted: SignoffScope): Promise<{ facts: SignoffFacts; saved: Signoff | null }> {
+  const { author, scope } = await signer(wanted);
+  const saved = await getSignoff((await signoffFacts(author, scope)).day, author, scope);
+  // Reasons already given today are filled in again.
+  const reasons = Object.fromEntries((saved?.facts.due ?? []).map(task => [String(task.id), task.reason]));
+  return { facts: await signoffFacts(author, scope, { reasons, note: saved?.facts.note ?? '' }), saved };
+}
+
+// In a personal report every unfinished due task needs a reason; for the team they're optional.
+const missingReason = (facts: SignoffFacts) => facts.scope === 'mine' && facts.due.some(task => task.reason.length < MIN_REASON);
+
+/** Has Claude write the summary. Nothing is saved yet. If Claude can't be used, a plain one is made from the counts. */
+export async function writeSignoffAction(wanted: SignoffScope, answers: SignoffAnswers): Promise<{ facts?: SignoffFacts; summary?: string; notice?: string; error?: string }> {
+  const { author, scope } = await signer(wanted);
+  const facts = await signoffFacts(author, scope, answersOf(answers));
+  if (missingReason(facts)) return { facts, error: 'Give a reason for each task that was due.' };
+  if (linkBusy(`signoff:${author}`, 40)) return { facts, summary: plainSignoff(facts), notice: 'That’s a lot of reports in an hour, so this one is a plain summary.' };
+  try {
+    return { facts, summary: await writeSignoff(facts) };
+  } catch (error) {
+    if (!(error instanceof TaskAiError)) throw error;
+    return { facts, summary: plainSignoff(facts), notice: `${error.message} Here’s a plain summary instead.` };
+  }
+}
+
+/** Signs off the day. The task lists are read from the board again, so only the words come from the browser. */
+export async function saveSignoffAction(wanted: SignoffScope, answers: SignoffAnswers, summary: string): Promise<{ error?: string }> {
+  const { author, scope } = await signer(wanted);
+  const words = longText(summary, 6000);
+  if (!words) return { error: 'The summary is empty.' };
+  const facts = await signoffFacts(author, scope, answersOf(answers));
+  if (missingReason(facts)) return { error: 'Another task is due now. Go back and give a reason for it.' };
+  await saveSignoff(facts, words);
+  revalidatePath('/admin', 'layout');
+  return {};
 }

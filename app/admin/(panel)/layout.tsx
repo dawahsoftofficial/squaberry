@@ -5,6 +5,7 @@ import '../admin-base.css';
 import '../admin.css';
 import '../onboarding.css';
 import '../tasks.css';
+import '../dashboard.css';
 import { AdminHeader, AdminSidebar } from './AdminNavigation';
 import TaskNudge from './TaskNudge';
 import { ADMIN_NAV_COOKIE } from '@/lib/admin-prefs';
@@ -27,19 +28,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const sections = openSections(access);
   if (!sections.some(section => section !== 'presentations')) redirect(PRESENTATIONS_PATH);
 
-  const [counts, clients] = await Promise.all([
+  const [counts, clients, name] = await Promise.all([
     sections.includes('enquiries') ? countEnquiries().catch(() => null) : null,
     sections.includes('clients') ? countClients().catch(() => null) : null,
+    actorName(access),
   ]);
   const clientProducts = products.map(product => ({ slug: product.slug, name: product.name, count: clients?.byProduct.get(product.slug) ?? 0 }));
   const who = access.kind === 'admin' ? 'Admin' : teamRoleLabels[access.role];
   const collapsed = (await cookies()).get(ADMIN_NAV_COOKIE)?.value === 'collapsed';
   return (
     <div className={`admin${collapsed ? ' is-nav-collapsed' : ''}`}>
-      <AdminHeader newEnquiries={counts?.new ?? null} notifications={sections.includes('enquiries')} who={who} />
+      <AdminHeader newEnquiries={counts?.new ?? null} notifications={sections.includes('enquiries')} name={name} who={who} />
       <AdminSidebar clientProducts={clientProducts} sections={sections} collapsed={collapsed} />
       <main id="main" className="admin-main">{children}</main>
-      {sections.includes('tasks') && <TaskNudge me={await actorName(access)} />}
+      {sections.includes('tasks') && <TaskNudge me={name} />}
     </div>
   );
 }
