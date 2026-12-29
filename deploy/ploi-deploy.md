@@ -62,8 +62,21 @@ Server > Daemons > New daemon:
 
 ## 5. nginx
 
-Paste `deploy/nginx-ploi.conf` into Site > Manage > NGINX configuration and save. It includes a `location` block for the upload routes (`/admin/tasks/upload`, `/admin/tasks/transcribe`, `/admin/drive/upload` and the speak links) that allows 25 MB requests, so task attachments, drive files (up to 20 MB) and voice notes can be uploaded; everything else stays at 1 MB. Task attachments and drive files are stored privately in the same Spaces bucket as the media, so production's `.env` also needs `SPACES_ENDPOINT`, `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_PREFIX`, `SPACES_KEY` and `SPACES_SECRET`. It proxies
-every request to the daemon on port 3090.
+The live settings are in Ploi, under Site > Manage > NGINX configuration. Don't paste
+`deploy/nginx-ploi.conf` over them: Ploi keeps its own version there (its plain-HTTP `listen` lines are
+switched off because SSL is on), and replacing it could take the site down. The file here is only an
+example for setting the site up on a new server. To change something, edit that one line in Ploi, use its
+test option, then reload nginx.
+
+Every request is proxied to the daemon on port 3090. Task attachments, drive files (up to 20 MB) and
+voice notes need nginx to accept large requests on `/admin/tasks/upload`, `/admin/tasks/transcribe`,
+`/admin/drive/upload` and `/speak/<token>/add`. On 29 December 2026 the live server passed 60 MB to
+`/admin/drive/upload` and 5 MB to `/admin/tasks/upload`, so nothing needed changing. If uploads start
+failing with a 413 error, look at `client_max_body_size` there.
+
+Task attachments and drive files are stored privately in the same Spaces bucket as the media, so
+production's `.env` also needs `SPACES_ENDPOINT`, `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_PREFIX`,
+`SPACES_KEY` and `SPACES_SECRET`.
 
 ## 6. Check
 

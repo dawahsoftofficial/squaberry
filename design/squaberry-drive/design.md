@@ -70,13 +70,13 @@ This matches today: anyone who can open Tasks already sees every project's attac
 
 ## How it was built
 
-A file on a task stays an ordinary task attachment; only files that belong to no task have their own table. Still to do when it goes live: run `npm run db:migrate` before the new code starts, and paste the new `deploy/nginx-ploi.conf` into Ploi.
+A file on a task stays an ordinary task attachment; only files that belong to no task have their own table. It went live on 29 December 2026; the live nginx settings already allowed large uploads and weren't changed.
 
 1. Tables (`drive_files`, `drive_folders`, `drive_notes` and versions, `drive_bin`, `drive_keys`) in `db/schema.sql` and `scripts/migrate.mjs`; naming, refusals and access in `lib/`.
 2. The drive pages and notes; attachments listed in it; the bin.
 3. The task popup's list.
 4. The Claude connection and keys.
-5. nginx: the 25 MB limit for the drive's upload route. Privacy policy: a paragraph under shared project pages.
+5. Privacy policy: a paragraph under shared project pages.
 
 ## Sources checked, 29 December 2026
 
