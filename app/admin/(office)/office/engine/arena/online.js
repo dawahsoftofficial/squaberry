@@ -47,7 +47,7 @@ export class Online {
     this.who(m.players, m.bots, m.level, true); this.start(m.yaw); readOwn(this.me, m.me); this.tell('all', {});
   }
   /** The locals who walk about: number, place, way they face, speed, running (1) or frozen (2). */
-  locals(list, at) { for (const [n, x, y, z, yaw, speed, mode] of list ?? []) { const f = this.game.crowd.list[n]; if (f) (f.past ??= []).push({ at, x, y, z, yaw, speed, mode }); } }
+  locals(list, at) { for (const [n, x, y, z, yaw, speed, mode] of list ?? []) { const f = this.game.crowd.list[n]; if (f?.moves) (f.past ??= []).push({ at, x, y, z, yaw, speed, mode }); } }
   who(cards, bots, level, reset = false) {
     this.bots = bots; this.level = level; const { game } = this, was = game.players;
     game.players = cards.map((c, seat) => { const p = was.find((q) => q.id === c.id) ?? { id: c.id, past: [], ...fresh() }, isNew = !was.includes(p); Object.assign(p, { name: c.name, look: c.look, bot: c.bot, guest: c.guest, score: c.score, outs: c.outs, seat, me: c.id === this.you }); if (isNew || reset) Object.assign(p, fresh(), { alive: c.alive, x: c.x, y: c.y, z: c.z, yaw: c.yaw, gun: c.gun, past: [], wait: RESPAWN }); return p; });

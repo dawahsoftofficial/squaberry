@@ -127,6 +127,16 @@ class Local {
   rise() { if (!this.out) return; this.out = false; this.p.stand(); this.low = 0; this.stand(); this.show(true); }
   show(on) { if (this.tool) this.tool.visible = on; if (this.left) this.left.visible = on; }
   reach(side, [x, y, z], over) { const p = this.p, e = side === 'R' ? 1 : -1, q = p.root.quaternion; p.root.localToWorld(A.set(x, y, z)); F.set(over ? e * 0.7 : e * 0.25, over ? 0.3 : -0.35, over ? -0.4 : 1).normalize().applyQuaternion(q); T.set(e, 0.5, 0).normalize().applyQuaternion(q); P.set(-e * 0.8, over ? 0.1 : -1, over ? 0.5 : -0.3).applyQuaternion(q); p.arm(side, A, F, T, P); }
+  /** Both feet flat and side by side: the animation's own resting pose is a fighter's, one leg back. `k`: how much of it. */
+  plant(k) {
+    const { p } = this, r = p.root, at = (b) => r.worldToLocal(new THREE.Vector3().setFromMatrixPosition(p.b[b].matrixWorld)); r.updateMatrixWorld(true); const mid = at('Pelvis');
+    for (const [d, e] of [['L', 1], ['R', -1]]) {
+      const hip = at(`${d}_Thigh`), knee = at(`${d}_Calf`), foot = at(`${d}_Foot`), a = hip.distanceTo(knee), b = knee.distanceTo(foot), to = foot.clone().lerp(new THREE.Vector3(mid.x + e * 0.115, 0.095, mid.z - 0.02), k), line = to.clone().sub(hip), n = Math.min(line.length(), (a + b) * 0.999); line.normalize();
+      const x = (a * a - b * b + n * n) / (2 * n), y = Math.sqrt(Math.max(0, a * a - x * x)), front = new THREE.Vector3(e * 0.12, 0, 1), bent = front.addScaledVector(line, -front.dot(line)).normalize().multiplyScalar(y).addScaledVector(line, x).add(hip);
+      p.point(p.b[`${d}_Thigh`], p.b[`${d}_Calf`], r.localToWorld(bent)); p.point(p.b[`${d}_Calf`], p.b[`${d}_Foot`], r.localToWorld(line.multiplyScalar(n).add(hip)));
+      const f = p.b[`${d}_Foot`], toe = f.children.find((c) => c.isBone); if (toe && k > 0.5) { const o = new THREE.Vector3().setFromMatrixPosition(f.matrixWorld), l = o.distanceTo(new THREE.Vector3().setFromMatrixPosition(toe.matrixWorld)); r.worldToLocal(o); p.point(f, toe, r.localToWorld(new THREE.Vector3(o.x + e * l * 0.2, 0.025, o.z + l))); }
+    }
+  }
   hang(g, bone) { if (!g) return; this.p.root.worldToLocal(A.setFromMatrixPosition(this.p.b[bone].matrixWorld)); g.position.copy(A); }
   update(dt, eye) {
     const { p, f, s: q } = this, { act } = f, right = X.set(1, 0, 0); this.t += dt; this.duck = Math.max(0, this.duck - dt); this.bumped = Math.max(0, this.bumped - dt);
@@ -138,6 +148,7 @@ class Local {
     if (act === 'rest') { // Propped up on her pillows, legs along the bed.
       const to = (x, y, z) => p.root.localToWorld(A.set(x, y, z)).clone(), h = p.root.worldToLocal(A.setFromMatrixPosition(p.b.Pelvis.matrixWorld)).clone(); for (const [d, e] of [['L', 1], ['R', -1]]) { p.point(p.b[`${d}_Thigh`], p.b[`${d}_Calf`], to(h.x + e * 0.1, h.y + 0.02, h.z + 0.6)); p.point(p.b[`${d}_Calf`], p.b[`${d}_Foot`], to(h.x + e * 0.1, h.y - 0.02, h.z + 1.4)); } p.b.Pelvis.updateWorldMatrix(false, true); const back = this.out ? -0.95 : -0.2 - 0.2 * this.low; this.back = (this.back ?? back) + (back - (this.back ?? back)) * (1 - Math.exp(-dt * 5)); p.spin(p.b.Spine, side, this.back); p.b.Spine.updateWorldMatrix(false, true); if (this.out) { p.spin(p.b.Head, F.set(0, 0, 1).applyQuaternion(p.root.quaternion), 0.5); return; }
     } else if (this.sits) { for (const d of ['L', 'R']) fold(d, -1.38, 1.4); p.b.Pelvis.updateWorldMatrix(false, true); }
+    else if (!f.beg && this.low < 0.9) this.plant(1 - this.low);
     // The bad leg: a dip and a lean on every other step. It gets better by itself when there is shooting.
     const limp = f.beg && this.mode !== 1 ? Math.min(1, this.speed / 1.2) : 0; if (f.beg) { const a = p.phase * PI2; p.root.rotation.z = limp * (0.07 + 0.09 * Math.sin(a)); p.root.position.y = (q.y ?? 0) - limp * 0.03 * (1 + Math.sin(a)); p.spin(p.b.L_Calf, side, 0.32 * Math.max(limp, this.mode === 1 ? 0 : 0.5)); p.root.updateMatrixWorld(true); }
     const bend = this.sits ? 0.12 + this.low * 0.7 : { sweep: 0.35, sort: 0.2, stir: 0.12, sew: 0.22, fan: 0.12, naan: 0.24, mop: 0.62, beg: this.mode === 1 ? 0 : 0.26, sack: 0.2 }[act] ?? 0.04, laughs = act === 'laugh' ? clamp(Math.sin(this.t * 0.7) * 2 - 0.4, 0, 1) : 0;
@@ -164,7 +175,7 @@ export function bazaarFolk(group, { calm, small, ...tools }) {
     update(dt, _, camera) {
       turn++; if (camera) view.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       all.forEach((l, i) => {
-        const q = l.s, d = camera ? Math.hypot(q.x - camera.position.x, q.z - camera.position.z) : 0; l.speed += ((q.speed ?? 0) - l.speed) * Math.min(1, dt * 9); l.mode = q.mode === 1 ? 1 : 0; if (q.mode === 2) l.duck = Math.max(l.duck, 0.2);
+        const q = l.s, goes = l.f.walk || l.f.beg, d = camera ? Math.hypot(q.x - camera.position.x, q.z - camera.position.z) : 0; l.speed += ((goes ? q.speed ?? 0 : 0) - l.speed) * Math.min(1, dt * 9); l.mode = q.mode === 1 ? 1 : 0; if (q.mode === 2) l.duck = Math.max(l.duck, 0.2);
         ball.center.set(q.x, (q.y ?? 0) + 0.9, q.z); const seen = d < FAR && (d < 5 || view.intersectsSphere(ball)); l.p.root.visible = seen; for (const o of l.shadow) o.castShadow = d < 10;
         l.owed += dt; if (!seen || (calm && !l.out && !l.f.walk && !l.f.beg && !l.duck && l.low < 0.01 && l.t > 1) || (d > 13 && (turn + i) % (d > 20 ? 4 : 3))) { if (!seen) { l.duck = Math.max(0, l.duck - dt); l.owed = Math.min(l.owed, 0.1); } return; } l.update(Math.min(l.owed, 0.1), d < 6 ? camera?.position : null); l.owed = 0;
       });
