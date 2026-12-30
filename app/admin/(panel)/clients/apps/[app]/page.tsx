@@ -7,19 +7,20 @@ import { formatDate } from '../../../format';
 import ClientSources from '../../ClientSources';
 import { accountNext, accountPrice, AccountBadge, moneyList } from '../account-ui';
 import { openSections, requireAdmin } from '@/lib/auth';
-import { accountStatuses, accountStatusLabel, getApp, type AccountStatus } from '@/lib/connected-apps';
+import { getApp } from '@/lib/app-registry';
+import { accountStatuses, accountStatusLabel, type AccountStatus } from '@/lib/connected-apps';
 import { ACCOUNTS_PER_PAGE, appSummaries, listAccounts, type AppSummary } from '@/lib/product-accounts';
 
 type Props = { params: Promise<{ app: string }>; searchParams: Promise<{ status?: string; q?: string; page?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: getApp((await params).app)?.name ?? 'Clients' };
+  return { title: (await getApp((await params).app))?.name ?? 'Clients' };
 }
 
 /** The customers one of our own products has reported, with their plan and what's due. Read only. */
 export default async function ProductAccountsPage({ params, searchParams }: Props) {
   const access = await requireAdmin('clients');
-  const app = getApp((await params).app);
+  const app = await getApp((await params).app);
   if (!app) notFound();
   const search = await searchParams;
   const status = accountStatuses.includes(search.status as AccountStatus) ? (search.status as AccountStatus) : null;

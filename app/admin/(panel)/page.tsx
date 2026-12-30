@@ -9,7 +9,7 @@ import VisitsChart from './VisitsChart';
 import { removeSiteAction } from '../dashboard-actions';
 import { moneyList } from './clients/apps/account-ui';
 import { actorName, requireAdmin } from '@/lib/auth';
-import { connectedApps } from '@/lib/connected-apps';
+import { listApps } from '@/lib/app-registry';
 import { countEnquiries, listEnquiries, listTeamUsers } from '@/lib/data';
 import { countClients, countOpenRequests, countQueries, listClientsForProduct, listQueries, stageLabel, stages } from '@/lib/onboarding';
 import { productName } from '@/lib/products';
@@ -76,7 +76,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   const now = new Date();
   const today = londonDay(now);
 
-  const [name, visits, enquiryCounts, newest, queryCounts, queries, clientCounts, clients, requests, projects, open, team, day, reports, apps] = await Promise.all([
+  const [name, visits, enquiryCounts, newest, queryCounts, queries, clientCounts, clients, requests, projects, open, team, day, reports, apps, connected] = await Promise.all([
     actorName(access),
     part('visitors', visitReport(length)),
     part('enquiry counts', countEnquiries()),
@@ -92,6 +92,7 @@ export default async function DashboardPage({ searchParams }: Props) {
     part('finished tasks', signoffFacts('Admin', 'team')),
     part('sign-off reports', listSignoffs(null, 5)),
     part('product customers', appSummaries()),
+    listApps(),
   ]);
 
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/London' }).format(now));
@@ -185,11 +186,11 @@ export default async function DashboardPage({ searchParams }: Props) {
           ) : <p className="ds-quiet">Nothing is due today or overdue.</p>}
         </Card>
 
-        <Card title="Website tracking" icon="external" className="ds-w8">
+        <Card title="Website tracking" icon="external" className="ds-w8 ds-tracking">
           {visits ? (
             <>
               <p className="ds-quiet">Use each site’s own link on our logo in its footer. The code after <code>?ref=</code> tells us which site a visitor came from.</p>
-              <ul className="ds-sites">
+              <ul className="ds-sites" tabIndex={0} aria-label={`${visits.sites.length} websites`}>
                 {visits.sites.map(site => (
                   <li key={site.code}>
                     <span className="ds-site-name"><b>{site.name}</b><small><a href={site.url} target="_blank" rel="noopener noreferrer">{site.host}</a></small></span>
@@ -269,16 +270,16 @@ export default async function DashboardPage({ searchParams }: Props) {
           ) : <p className="ds-quiet">Nobody has tasks yet.</p>}
         </Card>
 
-        <Card title="Our products" icon="products" href="/admin/api-keys" link="API keys" className="ds-w12">
+        <Card title="Connected products" icon="products" href="/admin/api-keys" link="API keys" className="ds-w12">
           {!apps ? <Unavailable /> : (
             <ul className="ds-apps">
-              {connectedApps.map(app => {
-                const summary = apps.get(app.slug)!;
+              {connected.map(app => {
+                const summary = apps.get(app.slug);
                 return (
                   <li key={app.slug}>
                     <Link href={`/admin/clients/apps/${app.slug}`}>
                       <b>{app.name}</b>
-                      {summary.total ? (
+                      {summary?.total ? (
                         <>
                           <span><strong>{summary.byStatus.active}</strong> active</span>
                           <span><strong>{summary.byStatus.trial}</strong> on trial</span>

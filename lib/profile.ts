@@ -30,6 +30,7 @@ export async function renameTeamUser(id: number, name: string): Promise<boolean>
     await connection.execute('UPDATE drive_bin SET made_by = IF(made_by = ?, ?, made_by), deleted_by = IF(deleted_by = ?, ?, deleted_by) WHERE made_by = ? OR deleted_by = ?', [old, name, old, name, old, old]);
     await connection.execute('UPDATE task_signoffs SET author = ? WHERE author = ?', [name, old]);
     await connection.execute('UPDATE api_keys SET created_by = ? WHERE created_by = ?', [name, old]);
+    await connection.execute('UPDATE connected_products SET created_by = ? WHERE created_by = ?', [name, old]);
     await connection.commit();
     return true;
   } catch (error) {

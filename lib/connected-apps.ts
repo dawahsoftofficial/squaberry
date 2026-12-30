@@ -1,15 +1,17 @@
-// Our own products that run on their own sites and send their customers' plans and payments to this admin
-// (app/api/v1). To connect another one, add it here, then make it a key on the API keys page. No
-// server-only code, so client components can use the names.
+// Products that run on their own sites and send their customers' plans and payments to this admin
+// (app/api/v1). These two are ours and always listed; others are added when a key is made for them
+// (connected_products, lib/app-registry.ts, which has the full list). No server-only code here, so client
+// components can use the names.
 
-export const connectedApps = [
-  { slug: 'birdly-ai', name: 'Birdly AI', url: 'https://birdlyai.app', customers: 'Customers' },
-  { slug: 'justevent', name: 'JustEvent', url: 'https://justevent.co.uk', customers: 'Organisers' },
-] as const;
+export type ConnectedApp = { slug: string; name: string; url: string; customers: string; builtIn: boolean };
 
-export type ConnectedApp = (typeof connectedApps)[number];
-export type AppSlug = ConnectedApp['slug'];
-export const getApp = (slug: string): ConnectedApp | undefined => connectedApps.find(app => app.slug === slug);
+export const builtInApps: ConnectedApp[] = [
+  { slug: 'birdly-ai', name: 'Birdly AI', url: 'https://birdlyai.app', customers: 'Customers', builtIn: true },
+  { slug: 'justevent', name: 'JustEvent', url: 'https://justevent.co.uk', customers: 'Organisers', builtIn: true },
+];
+
+/** What the pop-up sends when the product isn't on the list yet. */
+export const OTHER_PRODUCT = 'other';
 
 export const accountStatuses = ['free', 'trial', 'active', 'past_due', 'paused', 'cancelled'] as const;
 export type AccountStatus = (typeof accountStatuses)[number];

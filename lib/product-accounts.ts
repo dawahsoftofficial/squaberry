@@ -1,9 +1,10 @@
 import 'server-only';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { accountBilling, accountStatuses, appInvoiceStatuses, connectedApps, type AccountBilling, type AccountStatus, type AppInvoiceStatus } from './connected-apps';
+import { accountBilling, accountStatuses, appInvoiceStatuses, type AccountBilling, type AccountStatus, type AppInvoiceStatus } from './connected-apps';
+import { listApps } from './app-registry';
 import { db } from './db';
 
-// Customers of our own products (Birdly AI, JustEvent), as those products report them through app/api/v1:
+// Customers of our products (Birdly AI, JustEvent and any added since), as those products report them through app/api/v1:
 // who they are, their plan and status, the people on the account and what they've paid. It's a copy to look
 // at: nothing here is edited in the admin or sent back. They are kept apart from `clients`, which are the
 // customers we set up and bill ourselves. Money is in the currency's smallest unit (pence).
@@ -194,13 +195,14 @@ export type AppSummary = { app: string; total: number; byStatus: Record<AccountS
 
 /** For each product: how many accounts in each state, what they paid in the last 30 days, and when it last sent anything. */
 export async function appSummaries(): Promise<Map<string, AppSummary>> {
-  const [[states], [paid]] = await Promise.all([
+  const [apps, [states], [paid]] = await Promise.all([
+    listApps(),
     db().query<Row<{ app: string; status: AccountStatus; total: number; last_sync: Date }>[]>('SELECT app, status, COUNT(*) AS total, MAX(synced_at) AS last_sync FROM product_accounts GROUP BY app, status'),
     db().query<Row<{ app: string; currency: string; amount: string }>[]>(
       "SELECT a.app, i.currency, SUM(i.amount) AS amount FROM product_invoices i JOIN product_accounts a ON a.id = i.account_id WHERE i.status = 'paid' AND COALESCE(i.paid_at, i.issued_at) > UTC_TIMESTAMP() - INTERVAL 30 DAY GROUP BY a.app, i.currency ORDER BY amount DESC",
     ),
   ]);
-  return new Map(connectedApps.map(({ slug }) => {
+  return new Map(apps.map(({ slug }) => {
     const mine = states.filter(row => row.app === slug);
     const byStatus = Object.fromEntries(accountStatuses.map(status => [status, Number(mine.find(row => row.status === status)?.total ?? 0)])) as Record<AccountStatus, number>;
     return [slug, {

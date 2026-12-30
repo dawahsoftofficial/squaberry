@@ -5,7 +5,7 @@ import { formatDate } from '../../../../format';
 import { money, shortDate } from '../../../../money';
 import { accountNext, accountPrice, AccountBadge, moneyList } from '../../account-ui';
 import { requireAdmin } from '@/lib/auth';
-import { getApp } from '@/lib/connected-apps';
+import { getApp } from '@/lib/app-registry';
 import { getAccount, type Money } from '@/lib/product-accounts';
 
 type Props = { params: Promise<{ app: string; id: string }> };
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'Customer' };
 export default async function ProductAccountPage({ params }: Props) {
   await requireAdmin('clients');
   const { app: slug, id } = await params;
-  const app = getApp(slug);
+  const app = await getApp(slug);
   const found = app && /^\d{1,9}$/.test(id) ? await getAccount(app.slug, Number(id)) : null;
   if (!app || !found) notFound();
   const { account, users, invoices } = found;

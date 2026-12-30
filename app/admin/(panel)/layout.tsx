@@ -13,7 +13,7 @@ import TaskNudge from './TaskNudge';
 import { ADMIN_NAV_COOKIE } from '@/lib/admin-prefs';
 import { actorName, getAdminAccess, openSections } from '@/lib/auth';
 import { countEnquiries } from '@/lib/data';
-import { connectedApps } from '@/lib/connected-apps';
+import { listApps } from '@/lib/app-registry';
 import { countClients } from '@/lib/onboarding';
 import { countProductAccounts } from '@/lib/product-accounts';
 import { products } from '@/lib/products';
@@ -32,14 +32,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const sections = openSections(access);
   if (!sections.some(section => section !== 'presentations')) redirect(PRESENTATIONS_PATH);
 
-  const [counts, clients, accounts, name] = await Promise.all([
+  const [counts, clients, accounts, connected, name] = await Promise.all([
     sections.includes('enquiries') ? countEnquiries().catch(() => null) : null,
     sections.includes('clients') ? countClients().catch(() => null) : null,
     sections.includes('clients') ? countProductAccounts().catch(() => null) : null,
+    sections.includes('clients') ? listApps() : [],
     actorName(access),
   ]);
   const clientProducts = products.map(product => ({ slug: product.slug, name: product.name, count: clients?.byProduct.get(product.slug) ?? 0 }));
-  const apps = connectedApps.map(app => ({ slug: app.slug, name: app.name, count: accounts?.get(app.slug) ?? 0 }));
+  const apps = connected.map(app => ({ slug: app.slug, name: app.name, count: accounts?.get(app.slug) ?? 0 }));
   const who = access.kind === 'admin' ? 'Admin' : teamRoleLabels[access.role];
   const collapsed = (await cookies()).get(ADMIN_NAV_COOKIE)?.value === 'collapsed';
   return (

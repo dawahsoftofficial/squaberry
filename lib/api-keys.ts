@@ -1,7 +1,8 @@
 import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { getApp, type ConnectedApp } from './connected-apps';
+import { getApp } from './app-registry';
+import type { ConnectedApp } from './connected-apps';
 import { db } from './db';
 
 // Keys our products' servers use to send customers and payments here (app/api/v1). Each key belongs to one
@@ -38,7 +39,7 @@ export async function appForRequest(request: Request): Promise<{ keyId: number; 
   if (!given.startsWith(PREFIX) || given.length > 100) return null;
   // Looked up by hash, so how long this takes says nothing about how close a guess was.
   const [rows] = await db().execute<Row<{ id: number; app: string }>[]>('SELECT id, app FROM api_keys WHERE key_hash = ? AND revoked_at IS NULL', [hashOf(given)]);
-  const app = rows[0] && getApp(rows[0].app);
+  const app = rows[0] && (await getApp(rows[0].app));
   if (!app) return null;
   await db().execute('UPDATE api_keys SET last_used_at = UTC_TIMESTAMP() WHERE id = ?', [rows[0].id]);
   return { keyId: rows[0].id, app };

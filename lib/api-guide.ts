@@ -1,18 +1,35 @@
-import { accountBilling, accountStatuses, appInvoiceStatuses } from './connected-apps';
+import { accountSchema, API_BASE, invoiceSchema, userSchema, type ApiSchema } from './openapi';
 
-// How a product connects to app/api/v1. Shown on the API keys page, where "Copy the guide" puts it on the
-// clipboard for whoever (or whichever AI) writes the product's side. Keep it in step with lib/product-accounts.ts.
+// How a product connects to app/api/v1, as one Markdown page to hand over: "Copy the guide" on the API keys
+// page puts it on the clipboard for whoever (or whichever AI) writes the product's side. The field tables come
+// from lib/openapi.ts.
 
-export const API_BASE = 'https://squaberry.co.uk/api/v1';
-const options = (list: readonly string[]) => list.map(item => `\`${item}\``).join(', ');
+function table(schema: ApiSchema): string {
+  const rows = Object.entries(schema.properties ?? {}).map(([name, field]) => {
+    const about = [schema.required?.includes(name) ? '**Needed.**' : '', field.description ?? '', field.enum ? `One of ${field.enum.map(value => `\`${value}\``).join(', ')}.` : '', field.default ? `\`${field.default}\` if left out.` : ''];
+    return `| \`${name}\` | ${field.format?.startsWith('date') ? 'date' : field.type === 'integer' ? 'whole number' : field.type === 'array' ? 'list' : 'text'} | ${about.filter(Boolean).join(' ')} |`;
+  });
+  return ['| Field | Type | What it is |', '|---|---|---|', ...rows].join('\n');
+}
 
-export const apiGuide = `# Send customers and billing to the Squaberry admin
+// What only our own products need to know.
+const productNotes: Record<string, string> = {
+  'birdly-ai': `An account is a customer’s workspace. \`billing\` is \`month\` or \`year\`. When a card fails send \`past_due\`, and set \`next_payment_at\` from the subscription’s current period end.`,
+  justevent: `An account is an organisation (\`organisations.id\`). There is no subscription, so \`billing\` is \`usage\` and \`plan\` is "Pay as you go", or "Credit" once they have bought some. \`balance\` is \`account(orgId).balance\` from \`lib/billing.ts\`. \`status\` is \`free\` until they have used their free tickets, then \`active\`. For \`invoices\`, send each paid \`credit_topups\` row. The ticket fees Stripe takes from orders can go as one invoice a month, such as \`id\` "fees-2026-12". Send what organisers pay us, never what ticket buyers pay them, and no buyer details.`,
+};
 
-Our products report their customers, plans and payments to the Squaberry admin, where the team can see them. It is one way: nothing is sent back and nothing in the product changes. The Squaberry admin never sees card details.
+export function apiGuide(product?: { slug: string; name: string }): string {
+  const notes = product && productNotes[product.slug];
+  return `${guide}${notes ? `\n## Notes for ${product.name}\n\n${notes}\n` : ''}`;
+}
+
+const guide = `# Send customers and billing to the Squaberry admin
+
+Products report their customers, plans and payments to the Squaberry admin, where the team can see them. It is one way: nothing is sent back and nothing in the product changes. The Squaberry admin never sees card details.
 
 ## Set up
 
-1. In the Squaberry admin, open API keys, make a key for this product and copy it. It is shown once.
+1. Get this product’s key from the Squaberry team. It is made on the API keys page of the Squaberry admin and shown once.
 2. Put it in the product's server settings as \`SQUABERRY_API_KEY\`. Never put it in the website's front end, an app or git.
 3. Check it: \`curl -H "Authorization: Bearer $SQUABERRY_API_KEY" ${API_BASE}/ping\` answers \`{"ok":true,"product":"…"}\`.
 
@@ -45,23 +62,19 @@ Our products report their customers, plans and payments to the Squaberry admin, 
 }
 \`\`\`
 
-An account is whoever pays: a company, organisation or person. Send 1 to 100 accounts at a time, up to 900 KB.
+An account is whoever pays: a company, organisation or person. Send 1 to 100 accounts at a time, up to 900 KB. Dates look like \`2026-12-30\` or \`2026-12-30T09:00:00Z\`, and money is in pence.
 
-| Field | What it is |
-|---|---|
-| \`id\` | **Needed.** The product's own id for the account. The same id updates the same account |
-| \`name\` | **Needed the first time.** |
-| \`status\` | **Needed the first time.** One of ${options(accountStatuses)} |
-| \`email\`, \`phone\` | Main contact |
-| \`plan\` | The plan's name, as customers see it |
-| \`billing\` | One of ${options(accountBilling)}. \`usage\` is pay as you go |
-| \`amount\` | Price per month or year in pence: £29.00 is \`2900\` |
-| \`currency\` | Three letters. \`GBP\` if left out |
-| \`balance\` | For pay as you go: credit left, in pence. Below zero is what they owe |
-| \`next_payment_at\`, \`trial_ends_at\`, \`cancelled_at\`, \`signed_up_at\` | Dates, such as \`2026-12-30\` or \`2026-12-30T09:00:00Z\` |
-| \`admin_url\` | A link to this account in the product's own admin, if it has one |
-| \`users\` | Everyone on the account: \`id\` (needed), \`name\`, \`email\`, \`role\`, \`last_seen_at\` |
-| \`invoices\` | Payments to us: \`id\`, \`amount\`, \`status\` and \`issued_at\` (all needed), \`description\`, \`currency\`, \`paid_at\`, \`url\`. Status is one of ${options(appInvoiceStatuses)} |
+### Account
+
+${table(accountSchema)}
+
+### Each of \`users\`
+
+${table(userSchema)}
+
+### Each of \`invoices\`
+
+${table(invoiceSchema)}
 
 - A field left out keeps its old value. \`null\` clears it.
 - \`users\` replaces the whole list, so send everyone or leave it out. \`invoices\` only adds and updates, so new ones are enough.
@@ -103,10 +116,4 @@ export async function reportAccounts(accounts: object[]): Promise<void> {
   }
 }
 \`\`\`
-
-## Notes for each product
-
-**Birdly AI:** an account is a customer's workspace. \`billing\` is \`month\` or \`year\`. When a card fails send \`past_due\`, and set \`next_payment_at\` from the subscription's current period end.
-
-**JustEvent:** an account is an organisation (\`organisations.id\`). There is no subscription, so \`billing\` is \`usage\` and \`plan\` is "Pay as you go", or "Credit" once they have bought some. \`balance\` is \`account(orgId).balance\` from \`lib/billing.ts\`. \`status\` is \`free\` until they have used their free tickets, then \`active\`. For \`invoices\`, send each paid \`credit_topups\` row. The ticket fees Stripe takes from orders can go as one invoice a month, such as \`id\` "fees-2026-12". Send what organisers pay us, never what ticket buyers pay them, and no buyer details.
 `;

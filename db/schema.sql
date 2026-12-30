@@ -649,3 +649,14 @@ CREATE TABLE IF NOT EXISTS product_invoices (
   KEY idx_product_invoices_paid (status, paid_at),
   CONSTRAINT fk_product_invoices FOREIGN KEY (account_id) REFERENCES product_accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Products added on the API keys page, besides our own two in lib/connected-apps.ts. slug is what
+-- api_keys.app and product_accounts.app hold.
+CREATE TABLE IF NOT EXISTS connected_products (
+  slug VARCHAR(40) NOT NULL PRIMARY KEY,
+  name VARCHAR(80) NOT NULL,
+  url VARCHAR(300) NULL,
+  created_by VARCHAR(80) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_connected_products_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
