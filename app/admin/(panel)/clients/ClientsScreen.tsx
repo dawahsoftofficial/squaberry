@@ -2,6 +2,7 @@ import Link from 'next/link';
 import AdminIcon from '../AdminIcon';
 import { daysUntil, inDays, shortDate } from '../money';
 import { DbError, Flash } from '../onboarding-ui';
+import ClientSources from './ClientSources';
 import ClientDetail, { clientTabs, type ClientTab } from './ClientDetail';
 import { listClientsForProduct, type ClientListItem } from '@/lib/onboarding';
 import { productName, products } from '@/lib/products';
@@ -70,6 +71,7 @@ export default async function ClientsScreen({ search, clientId }: { search: Clie
 
   return (
     <>
+      {!clientId && <ClientSources current={null} />}
       <div className="admin-head cl-head">
         <div>
           <p className="mono">Paying customers and their products</p>

@@ -7,12 +7,15 @@ import '../onboarding.css';
 import '../tasks.css';
 import '../dashboard.css';
 import '../drive.css';
+import '../accounts.css';
 import { AdminHeader, AdminSidebar } from './AdminNavigation';
 import TaskNudge from './TaskNudge';
 import { ADMIN_NAV_COOKIE } from '@/lib/admin-prefs';
 import { actorName, getAdminAccess, openSections } from '@/lib/auth';
 import { countEnquiries } from '@/lib/data';
+import { connectedApps } from '@/lib/connected-apps';
 import { countClients } from '@/lib/onboarding';
+import { countProductAccounts } from '@/lib/product-accounts';
 import { products } from '@/lib/products';
 import { PRESENTATIONS_PATH } from '@/lib/auth';
 import { teamRoleLabels } from '@/lib/team-roles';
@@ -29,18 +32,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const sections = openSections(access);
   if (!sections.some(section => section !== 'presentations')) redirect(PRESENTATIONS_PATH);
 
-  const [counts, clients, name] = await Promise.all([
+  const [counts, clients, accounts, name] = await Promise.all([
     sections.includes('enquiries') ? countEnquiries().catch(() => null) : null,
     sections.includes('clients') ? countClients().catch(() => null) : null,
+    sections.includes('clients') ? countProductAccounts().catch(() => null) : null,
     actorName(access),
   ]);
   const clientProducts = products.map(product => ({ slug: product.slug, name: product.name, count: clients?.byProduct.get(product.slug) ?? 0 }));
+  const apps = connectedApps.map(app => ({ slug: app.slug, name: app.name, count: accounts?.get(app.slug) ?? 0 }));
   const who = access.kind === 'admin' ? 'Admin' : teamRoleLabels[access.role];
   const collapsed = (await cookies()).get(ADMIN_NAV_COOKIE)?.value === 'collapsed';
   return (
     <div className={`admin${collapsed ? ' is-nav-collapsed' : ''}`}>
       <AdminHeader newEnquiries={counts?.new ?? null} notifications={sections.includes('enquiries')} name={name} who={who} />
-      <AdminSidebar clientProducts={clientProducts} sections={sections} collapsed={collapsed} />
+      <AdminSidebar clientProducts={clientProducts} apps={apps} sections={sections} collapsed={collapsed} />
       <main id="main" className="admin-main">{children}</main>
       {sections.includes('tasks') && <TaskNudge me={name} />}
     </div>

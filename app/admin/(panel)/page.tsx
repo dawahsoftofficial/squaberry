@@ -7,10 +7,13 @@ import { initials } from './onboarding-ui';
 import { AddSite, CopyLink } from './TrackingTools';
 import VisitsChart from './VisitsChart';
 import { removeSiteAction } from '../dashboard-actions';
+import { moneyList } from './clients/apps/account-ui';
 import { actorName, requireAdmin } from '@/lib/auth';
+import { connectedApps } from '@/lib/connected-apps';
 import { countEnquiries, listEnquiries, listTeamUsers } from '@/lib/data';
 import { countClients, countOpenRequests, countQueries, listClientsForProduct, listQueries, stageLabel, stages } from '@/lib/onboarding';
 import { productName } from '@/lib/products';
+import { appSummaries } from '@/lib/product-accounts';
 import { listSignoffs, signoffFacts } from '@/lib/signoff';
 import { listOpenTasks, listTaskProjects } from '@/lib/tasks';
 import { londonDay, visitReport, type SiteVisits } from '@/lib/visits';
@@ -73,7 +76,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   const now = new Date();
   const today = londonDay(now);
 
-  const [name, visits, enquiryCounts, newest, queryCounts, queries, clientCounts, clients, requests, projects, open, team, day, reports] = await Promise.all([
+  const [name, visits, enquiryCounts, newest, queryCounts, queries, clientCounts, clients, requests, projects, open, team, day, reports, apps] = await Promise.all([
     actorName(access),
     part('visitors', visitReport(length)),
     part('enquiry counts', countEnquiries()),
@@ -88,6 +91,7 @@ export default async function DashboardPage({ searchParams }: Props) {
     part('team', listTeamUsers()),
     part('finished tasks', signoffFacts('Admin', 'team')),
     part('sign-off reports', listSignoffs(null, 5)),
+    part('product customers', appSummaries()),
   ]);
 
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/London' }).format(now));
@@ -263,6 +267,31 @@ export default async function DashboardPage({ searchParams }: Props) {
               </table>
             </div>
           ) : <p className="ds-quiet">Nobody has tasks yet.</p>}
+        </Card>
+
+        <Card title="Our products" icon="products" href="/admin/api-keys" link="API keys" className="ds-w12">
+          {!apps ? <Unavailable /> : (
+            <ul className="ds-apps">
+              {connectedApps.map(app => {
+                const summary = apps.get(app.slug)!;
+                return (
+                  <li key={app.slug}>
+                    <Link href={`/admin/clients/apps/${app.slug}`}>
+                      <b>{app.name}</b>
+                      {summary.total ? (
+                        <>
+                          <span><strong>{summary.byStatus.active}</strong> active</span>
+                          <span><strong>{summary.byStatus.trial}</strong> on trial</span>
+                          <span className={summary.byStatus.past_due ? 'is-late' : undefined}><strong>{summary.byStatus.past_due}</strong> with a payment due</span>
+                          <span><strong>{moneyList(summary.paid30)}</strong> paid in 30 days</span>
+                        </>
+                      ) : <span>Not connected yet</span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Card>
 
         <Card title="Latest enquiries" icon="inbox" href="/admin/enquiries" className="ds-w6">

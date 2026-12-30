@@ -19,6 +19,10 @@ function createPool(): Pool {
     // DigitalOcean requires TLS. With the CA certificate the server identity is verified too.
     ssl: DB_CA_CERT_PATH ? { ca: readFileSync(DB_CA_CERT_PATH, 'utf8') } : { rejectUnauthorized: false },
     connectionLimit: 5,
+    // The database server is shared with our other sites and has few connections to go round, so give
+    // back the ones a quiet minute leaves idle (by default the pool keeps all of them open for good).
+    maxIdle: 1,
+    idleTimeout: 30_000,
     connectTimeout: 15000,
     dateStrings: false,
     timezone: 'Z',

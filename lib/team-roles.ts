@@ -4,7 +4,7 @@
 export const teamRoles = ['administrator', 'business_developer', 'hr_finance', 'presentations'] as const;
 export type TeamRole = (typeof teamRoles)[number];
 
-export const adminSections = ['dashboard', 'enquiries', 'queries', 'products', 'clients', 'tasks', 'drive', 'portfolio', 'users', 'presentations'] as const;
+export const adminSections = ['dashboard', 'enquiries', 'queries', 'products', 'clients', 'tasks', 'drive', 'portfolio', 'users', 'api_keys', 'presentations'] as const;
 export type AdminSection = (typeof adminSections)[number];
 
 export const teamRoleLabels: Record<TeamRole, string> = {
@@ -39,6 +39,7 @@ export const sectionPaths: Record<AdminSection, string> = {
   drive: '/admin/drive',
   portfolio: '/admin/portfolio',
   users: '/admin/users',
+  api_keys: '/admin/api-keys',
   presentations: '/admin/presentations',
 };
 

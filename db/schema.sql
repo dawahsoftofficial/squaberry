@@ -580,3 +580,72 @@ CREATE TABLE IF NOT EXISTS arena_link (
   password VARCHAR(255) NOT NULL,
   expires_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Our own products (Birdly AI, JustEvent) send their customers here through app/api/v1. Each key belongs
+-- to one product (app = a slug in lib/connected-apps.ts); only its SHA-256 hash and last four characters are kept.
+CREATE TABLE IF NOT EXISTS api_keys (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  app VARCHAR(40) NOT NULL,
+  name VARCHAR(80) NOT NULL,
+  key_hash CHAR(64) NOT NULL,
+  hint CHAR(4) NOT NULL,
+  created_by VARCHAR(80) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at DATETIME NULL,
+  revoked_at DATETIME NULL,
+  UNIQUE KEY uniq_api_keys_hash (key_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A copy of each product's customers. external_id is the product's own id. Money is in pence (or the
+-- currency's smallest unit); balance is credit left, below zero when they owe us.
+CREATE TABLE IF NOT EXISTS product_accounts (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  app VARCHAR(40) NOT NULL,
+  external_id VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  email VARCHAR(254) NULL,
+  phone VARCHAR(40) NULL,
+  status ENUM('free', 'trial', 'active', 'past_due', 'paused', 'cancelled') NOT NULL,
+  plan VARCHAR(80) NULL,
+  billing ENUM('month', 'year', 'one_off', 'usage') NULL,
+  amount INT UNSIGNED NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'GBP',
+  balance INT NULL,
+  next_payment_at DATETIME NULL,
+  trial_ends_at DATETIME NULL,
+  cancelled_at DATETIME NULL,
+  signed_up_at DATETIME NULL,
+  admin_url VARCHAR(500) NULL,
+  synced_at DATETIME NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_product_accounts (app, external_id),
+  KEY idx_product_accounts_status (app, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS product_account_users (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  account_id INT UNSIGNED NOT NULL,
+  external_id VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  name VARCHAR(120) NULL,
+  email VARCHAR(254) NULL,
+  role VARCHAR(40) NULL,
+  last_seen_at DATETIME NULL,
+  UNIQUE KEY uniq_product_account_users (account_id, external_id),
+  CONSTRAINT fk_product_account_users FOREIGN KEY (account_id) REFERENCES product_accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS product_invoices (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  account_id INT UNSIGNED NOT NULL,
+  external_id VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  description VARCHAR(200) NULL,
+  amount INT UNSIGNED NOT NULL,
+  currency CHAR(3) NOT NULL,
+  status ENUM('paid', 'open', 'failed', 'void', 'refunded') NOT NULL,
+  issued_at DATETIME NOT NULL,
+  paid_at DATETIME NULL,
+  url VARCHAR(500) NULL,
+  UNIQUE KEY uniq_product_invoices (account_id, external_id),
+  KEY idx_product_invoices_paid (status, paid_at),
+  CONSTRAINT fk_product_invoices FOREIGN KEY (account_id) REFERENCES product_accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,0 +1,75 @@
+/* API keys, and the customers our own products report (Clients → Birdly AI, JustEvent). Cards, lists and
+   badges come from dashboard.css and onboarding.css. */
+
+.ds-w12{grid-column:1/-1}
+/* With Clients open the sidebar can be taller than the window: let it scroll, and keep long names inside it. */
+@media(min-width:821px){
+  .admin-sidebar{overflow-y:auto;scrollbar-width:none}
+  .admin-sidebar .admin-nav{grid-template-columns:minmax(0,1fr);margin-bottom:14px}
+  .admin-view-site{flex:none}
+}
+.ak-app .ds-quiet > .ob-link:first-child{margin-left:-4px}
+:is(.ak-app,.ak-steps,.ak-new,.ak-keys,.pa-foot) code{padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.08);color:var(--fg-2);font-size:13px}
+.ak-app{display:flex;flex-direction:column}
+.ak-keys{display:grid;margin:14px 0 0}
+.ak-keys li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:12px 0;border-top:1px solid var(--admin-border)}
+.ak-keys li > span{min-width:0;font-size:15px}
+.ak-keys code{margin-left:6px}
+.ak-keys small{display:block;color:var(--a-muted);font-size:13px}
+.ak-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ak-confirm span{color:var(--fg-2);font-size:13.5px}
+.ak-create{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:16px}
+.ak-create input[name=name]{flex:1 1 180px;min-width:0;min-height:42px;padding:0 14px;border:1px solid var(--a-border-2);border-radius:13px;background:var(--a-field);color:var(--fg);font:inherit;font-size:14.5px}
+.ak-create input[name=name]:focus{outline:none;border-color:var(--lav);box-shadow:0 0 0 4px rgba(179,168,255,.22)}
+.admin .ak-create :is(.button,.admin-button){width:auto;min-height:42px}
+.ak-create .field-error{flex-basis:100%}
+.ak-new{display:grid;gap:12px;justify-items:start;margin-top:16px;padding:16px;border-radius:16px;background:rgba(143,227,181,.09);font-size:14.5px;line-height:1.5}
+.ak-secret{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:100%}
+.ak-new .ak-secret code{flex:1 1 220px;min-width:0;padding:10px 12px;border-radius:11px;background:rgba(0,0,0,.35);color:var(--fg);font-size:13.5px;overflow-wrap:anywhere;user-select:all}
+.ak-steps{display:grid;gap:8px;margin:0 0 14px;padding-left:20px;list-style:decimal;color:var(--fg-2);font-size:15px;line-height:1.55}
+.ak-steps b{color:var(--fg)}
+.ak-guide{margin-top:12px}
+.ak-guide summary{width:fit-content;min-height:36px;color:var(--fg-2);font-size:14px;font-weight:600;line-height:36px;cursor:pointer}
+.ak-guide pre{max-height:520px;margin:8px 0 0;padding:18px;overflow:auto;border-radius:14px;background:rgba(0,0,0,.3);color:var(--fg-2);font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.pa-sources{width:fit-content;max-width:100%;margin-bottom:22px}
+.pa-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.pa-tiles div{min-width:0;padding:16px 18px;border-radius:18px;background:linear-gradient(180deg,#2b2b2d,#252526);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.pa-tiles dt{color:var(--a-muted);font-size:13px;font-weight:600}
+.pa-tiles dd{margin-top:6px;font-size:20px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.pa-tiles .is-late dd,.pa-next.is-late{color:var(--a-danger)}
+.pa-chips{margin-bottom:12px;padding:0}
+.pa-list{padding:8px}
+.pa-list li + li{border-top:1px solid var(--admin-border)}
+.pa-list a{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 128px minmax(0,1fr);align-items:center;gap:6px 18px;min-height:66px;padding:10px 14px;border-radius:14px;transition:background .2s}
+.pa-list a:hover{background:rgba(255,255,255,.05)}
+.pa-list :is(.pa-who,.pa-plan,.pa-next){display:grid;min-width:0;font-size:14.5px}
+.pa-list b{overflow:hidden;font-weight:600;text-overflow:ellipsis}
+.pa-list small{overflow:hidden;color:var(--a-muted);font-size:13px;text-overflow:ellipsis}
+.pa-pages{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:18px;color:var(--a-muted);font-size:14px}
+.pa-empty h2{margin-bottom:8px;font-size:21px}
+.pa-contact{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px}
+.pa-contact a:hover{color:var(--fg);text-decoration:underline;text-underline-offset:4px}
+.ds-team td.pa-for{min-width:150px;white-space:normal}
+.pa-people span{display:grid}
+.pa-people b{color:var(--fg);font-weight:600}
+.pa-people small{color:var(--a-muted);font-size:13px}
+.pa-foot{margin-top:18px}
+.ds-apps{display:grid;gap:4px;margin:0 -10px}
+.ds-apps a{display:flex;flex-wrap:wrap;align-items:center;gap:6px 26px;min-height:52px;padding:10px;border-radius:13px;font-size:14.5px;transition:background .2s}
+.ds-apps a:hover{background:rgba(255,255,255,.05)}
+.ds-apps a > b{flex:1 1 130px}
+.ds-apps span{color:var(--a-muted)}
+.ds-apps strong{color:var(--fg)}
+.ds-apps .is-late strong{color:var(--a-danger)}
+
+@media(max-width:1280px){.pa-tiles{grid-template-columns:repeat(6,minmax(0,1fr))}.pa-tiles div{grid-column:span 2}.pa-tiles div:nth-child(n+4){grid-column:span 3}}
+@media(max-width:700px){
+  .pa-tiles{gap:8px}
+  .pa-tiles div,.pa-tiles div:nth-child(n+4){grid-column:span 3}
+  .pa-tiles div:first-child{grid-column:1/-1}
+  .ds-team td.pa-for{min-width:72px}
+  .pa-list a{grid-template-columns:minmax(0,1fr) auto}
+  .pa-list .pa-next{justify-items:end;text-align:right}
+  .pa-list .state-badge{grid-row:1;grid-column:2;justify-self:end}
+}

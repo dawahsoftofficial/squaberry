@@ -19,6 +19,7 @@ const sections = [
   { key: 'drive', href: '/admin/drive', label: 'Drive', icon: 'drive' },
   { key: 'portfolio', href: '/admin/portfolio', label: 'Portfolio', icon: 'portfolio' },
   { key: 'users', href: '/admin/users', label: 'Users', icon: 'users' },
+  { key: 'api_keys', href: '/admin/api-keys', label: 'API keys', icon: 'key' },
 ] as const satisfies readonly { key: AdminSection; href: string; label: string; icon: string }[];
 
 const profile = { key: 'profile', href: '/admin/profile', label: 'Your profile' } as const; // opened from the account menu
@@ -31,8 +32,10 @@ function useAdminSection() {
 
 export type ClientProductCount = { slug: string; name: string; count: number };
 
-// Under Clients: one link per product with its client count (the mock-up's “Clients ▾” submenu).
-function ClientSubnav({ items, current }: { items: ClientProductCount[]; current: string | null }) {
+// Under Clients: one link per product with its client count (the mock-up's “Clients ▾” submenu), then our own
+// products, whose customers arrive through the API.
+function ClientSubnav({ items, apps, current }: { items: ClientProductCount[]; apps: ClientProductCount[]; current: string | null }) {
+  const pathname = usePathname();
   return (
     <div className="admin-subnav" role="group" aria-label="Clients by product">
       {items.map(item => (
@@ -41,16 +44,22 @@ function ClientSubnav({ items, current }: { items: ClientProductCount[]; current
           <b>{item.count}</b>
         </Link>
       ))}
+      {apps.map(app => (
+        <Link key={app.slug} href={`/admin/clients/apps/${app.slug}`} aria-current={pathname.startsWith(`/admin/clients/apps/${app.slug}`) ? 'page' : undefined}>
+          <span>{app.name}</span>
+          <b>{app.count}</b>
+        </Link>
+      ))}
     </div>
   );
 }
 
-function CurrentClientSubnav({ items }: { items: ClientProductCount[] }) {
-  return <ClientSubnav items={items} current={useSearchParams().get('product')} />;
+function CurrentClientSubnav({ items, apps }: { items: ClientProductCount[]; apps: ClientProductCount[] }) {
+  return <ClientSubnav items={items} apps={apps} current={useSearchParams().get('product')} />;
 }
 
 // Only the sections the signed-in role can open are listed (lib/team-roles.ts).
-export function AdminSidebar({ clientProducts, sections: open, collapsed: startCollapsed }: { clientProducts: ClientProductCount[]; sections: AdminSection[]; collapsed: boolean }) {
+export function AdminSidebar({ clientProducts, apps, sections: open, collapsed: startCollapsed }: { clientProducts: ClientProductCount[]; apps: ClientProductCount[]; sections: AdminSection[]; collapsed: boolean }) {
   const section = useAdminSection();
   const [collapsed, setCollapsed] = useState(startCollapsed);
 
@@ -98,8 +107,8 @@ export function AdminSidebar({ clientProducts, sections: open, collapsed: startC
               <span className="admin-nav-label">{item.label}</span>
             </Link>
             {item.href === '/admin/clients' && section === item && clientProducts.length > 0 && (
-              <Suspense fallback={<ClientSubnav items={clientProducts} current={null} />}>
-                <CurrentClientSubnav items={clientProducts} />
+              <Suspense fallback={<ClientSubnav items={clientProducts} apps={apps} current={null} />}>
+                <CurrentClientSubnav items={clientProducts} apps={apps} />
               </Suspense>
             )}
           </Fragment>
