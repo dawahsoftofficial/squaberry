@@ -10,11 +10,15 @@ import type { TaskProject } from '@/lib/tasks';
 import { initials } from './task-ui';
 
 // Projects down the left of the board, in the team's own order (drag a project, or use its grip on a
-// touch screen or with the arrow keys), by name, or by how many tasks are open. The order choice and
-// the collapsed rail are remembered on this device. On phones it becomes a row of chips.
+// touch screen or with the arrow keys), by name, or by how many tasks are open. It starts with only the
+// projects that have open tasks (Active); All shows the rest. The filter, the order choice and the
+// collapsed rail are remembered on this device. On phones it becomes a row of chips.
 
 const STORAGE_KEY = 'sq-tasks-sidebar';
 const SORT_KEY = 'sq-tasks-sort';
+const FILTER_KEY = 'sq-tasks-show';
+const filters = { active: 'Active', all: 'All' } as const;
+type Filter = keyof typeof filters;
 const sorts = { manual: 'My order (drag to arrange)', az: 'Name, A to Z', za: 'Name, Z to A', most: 'Most open tasks', fewest: 'Fewest open tasks' } as const;
 type Sort = keyof typeof sorts;
 const byName = (a: TaskProject, b: TaskProject) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base', numeric: true });
@@ -24,6 +28,18 @@ const sorters: Record<Exclude<Sort, 'manual'>, (a: TaskProject, b: TaskProject) 
   most: (a, b) => b.open_tasks - a.open_tasks || byName(a, b),
   fewest: (a, b) => a.open_tasks - b.open_tasks || byName(a, b),
 };
+
+/** Puts `id` where `targetId` is among the projects in `showing`. Hidden ones keep their exact places. */
+function moveAmong(order: number[], showing: Set<number>, id: number, targetId: number): number[] {
+  const seen = order.filter(item => showing.has(item));
+  const from = seen.indexOf(id);
+  const to = seen.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) return order;
+  seen.splice(from, 1);
+  seen.splice(to, 0, id);
+  let next = 0;
+  return order.map(item => (showing.has(item) ? seen[next++] : item));
+}
 
 export function ColourPicker({ current, name = 'colour' }: { current?: string; name?: string }) {
   return (
@@ -72,6 +88,8 @@ export default function ProjectSidebar({ projects, currentId, people }: { projec
   const [deleting, setDeleting] = useState<{ id: number; state: 'asking' | 'busy' | 'failed' } | null>(null);
   const router = useRouter();
   const [sort, setSort] = useState<Sort>('manual');
+  const [filter, setFilter] = useState<Filter>('active');
+  const allButton = useRef<HTMLButtonElement>(null);
   const [ids, setIds] = useState(projects.map(project => project.id));
   const [dragging, setDragging] = useState<number | null>(null);
   const [saving, startTransition] = useTransition();
@@ -83,10 +101,17 @@ export default function ProjectSidebar({ projects, currentId, people }: { projec
 
   const known = new Map(projects.map(project => [project.id, project]));
   const manual = [...ids.flatMap(id => known.get(id) ?? []), ...projects.filter(project => !ids.includes(project.id))];
-  const shown = sort === 'manual' ? manual : [...projects].sort(sorters[sort]);
+  const sorted = sort === 'manual' ? manual : [...projects].sort(sorters[sort]);
+  // Never hidden: the open project (its last task may just have been finished), “No project”, and a new
+  // project waiting for its first task.
+  const isActive = (project: TaskProject) => project.open_tasks > 0 || project.id === currentId || Boolean(project.is_inbox) || (project.is_new && project.total_tasks === 0) || project.id === dragging;
+  const shown = filter === 'all' ? sorted : sorted.filter(isActive);
+  const hidden = projects.length - shown.length;
   const shownOrder = shown.map(project => project.id).join();
 
-  useEffect(() => {
+  // Before paint, because opening another project builds this list again.
+  useLayoutEffect(() => {
+    if (localStorage.getItem(FILTER_KEY) === 'all') setFilter('all');
     setCollapsed(localStorage.getItem(STORAGE_KEY) === 'collapsed');
     const saved = localStorage.getItem(SORT_KEY);
     if (saved && saved in sorts) setSort(saved as Sort);
@@ -117,15 +142,18 @@ export default function ProjectSidebar({ projects, currentId, people }: { projec
     localStorage.setItem(SORT_KEY, next);
   }
 
+  function changeFilter(next: Filter) {
+    notePlaces();
+    setFilter(next);
+    localStorage.setItem(FILTER_KEY, next);
+  }
+
   /** Puts project `id` where `targetId` is now; the ones between shift along. */
   function place(id: number, targetId: number) {
     const list = manual.map(project => project.id);
     const current = idsNow.current.length === list.length ? idsNow.current : list;
-    const from = current.indexOf(id);
-    const to = current.indexOf(targetId);
-    if (from < 0 || to < 0 || from === to) return;
-    const next = current.filter(item => item !== id);
-    next.splice(to, 0, id);
+    const next = moveAmong(current, new Set(shown.map(project => project.id)), id, targetId);
+    if (next === current) return;
     notePlaces();
     idsNow.current = next;
     setIds(next);
@@ -198,7 +226,7 @@ export default function ProjectSidebar({ projects, currentId, people }: { projec
   }
 
   function nudge(id: number, step: -1 | 1) {
-    const list = manual.map(project => project.id);
+    const list = shown.map(project => project.id);
     const target = list[list.indexOf(id) + step];
     if (target === undefined) return;
     place(id, target);
@@ -228,6 +256,14 @@ export default function ProjectSidebar({ projects, currentId, people }: { projec
             {Object.entries(sorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+      )}
+
+      {projects.length > 1 && (
+        <div className="tk-show" role="group" aria-label="Which projects to show">
+          {(Object.keys(filters) as Filter[]).map(value => (
+            <button key={value} ref={value === 'all' ? allButton : undefined} type="button" aria-pressed={filter === value} title={value === 'active' ? 'Only projects with open tasks' : 'Every project'} onClick={() => changeFilter(value)}>{filters[value]}</button>
+          ))}
+        </div>
       )}
 
       <ul className={`tk-project-list${sort === 'manual' ? ' is-manual' : ''}${dragging !== null ? ' is-dragging' : ''}`}>
@@ -288,6 +324,13 @@ export default function ProjectSidebar({ projects, currentId, people }: { projec
           </li>
         ))}
       </ul>
+
+      {hidden > 0 && (
+        <button type="button" className="tk-show-all" aria-label={`${hidden} with no open tasks. Show all`} title={collapsed ? `${hidden} with no open tasks. Show all` : undefined} onClick={() => { changeFilter('all'); allButton.current?.focus({ preventScroll: true }); }}>
+          <span>{hidden} with no open tasks. <u>Show all</u></span>
+          <b aria-hidden="true">+{hidden}</b>
+        </button>
+      )}
 
       {collapsed ? (
         <button type="button" className="tk-icon-button tk-rail-add" aria-label="New project" title="New project" onClick={() => { toggle(); setAdding(true); }}><AdminIcon name="plus" /></button>

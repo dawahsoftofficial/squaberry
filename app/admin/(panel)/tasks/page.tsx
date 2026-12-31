@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { SpeakLink } from './LinkTools';
 import SignOff from './SignOff';
 import TasksApp from './TasksApp';
@@ -28,7 +29,16 @@ export default async function TasksPage({ searchParams }: Props) {
     failed = true;
     console.error('Tasks could not be loaded:', error instanceof Error ? error.message : error);
   }
-  const project = projects.find(item => String(item.id) === params.project) ?? projects[0] ?? null;
+  const project = projects.find(item => String(item.id) === params.project) ?? null;
+  // With no project asked for, open the first with open tasks. The address then names it, so finishing
+  // its last task doesn't swap the board for another one.
+  const start = projects.find(item => item.open_tasks > 0) ?? projects[0];
+  if (!project && start) {
+    const query = new URLSearchParams({ project: String(start.id) });
+    if (params.done) query.set('done', String(params.done));
+    if (params.error) query.set('error', String(params.error));
+    redirect(`/admin/tasks?${query}`);
+  }
   if (project) {
     try {
       await ensureColumns(project.id);

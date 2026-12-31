@@ -56,6 +56,20 @@
 .tk-sort select:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
 .tk-sort option{background:var(--surface);color:var(--fg)}
 .is-collapsed .tk-sort{display:none}
+/* Active or All: the same switch as Board / Timeline / Team, smaller */
+.tk-show{display:flex;gap:3px;padding:3px;border-radius:11px;background:rgba(0,0,0,.24)}
+.tk-show button{flex:1;min-height:32px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--a-muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.tk-show button:hover{color:var(--fg)}
+.tk-show button[aria-pressed=true]{background:rgba(255,255,255,.1);color:var(--fg)}
+.tk-show button:focus-visible,.tk-show-all:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
+.is-collapsed .tk-show{display:none}
+.tk-show-all{min-height:36px;padding:0 10px;border:0;border-radius:11px;background:none;color:var(--a-muted);font:inherit;font-size:13px;font-weight:500;text-align:left;cursor:pointer}
+.tk-show-all u{color:var(--lav);font-weight:600;text-underline-offset:3px}
+.tk-show-all:hover{color:var(--fg)}
+.tk-show-all b{display:none;font-weight:600}
+.is-collapsed .tk-show-all{min-height:44px;padding:0;text-align:center}
+.is-collapsed .tk-show-all span{display:none}
+.is-collapsed .tk-show-all b{display:inline}
 .tk-project-list{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0;padding:0;list-style:none}
 .tk-project-list li{position:relative;border-radius:11px}
 /* The grip sits over the left edge, in the padding before the colour square. */
@@ -437,6 +451,11 @@
   .tk-sidebar-head{display:none}
   .tk-sort,.is-collapsed .tk-sort{display:block;flex:1 1 140px;max-width:240px}
   .tk-sort select{min-height:40px}
+  .tk-show,.is-collapsed .tk-show{display:flex;flex:none}
+  .tk-show button{min-width:44px;min-height:38px}
+  .tk-show-all,.is-collapsed .tk-show-all{order:4;flex:1 1 100%;min-height:40px;padding:0 4px;text-align:left}
+  .is-collapsed .tk-show-all span{display:inline}
+  .is-collapsed .tk-show-all b{display:none}
   .tk-project-list{order:3;align-items:flex-start}
   .tk-project-confirm{width:min(270px,76vw);white-space:normal}
   .tk-project-list.is-manual a,.is-collapsed .tk-project-list.is-manual a{padding-left:24px}
@@ -455,6 +474,7 @@
   .tk-new-column.is-open{flex-basis:min(70vw,260px)}
   .tk-form-row{grid-template-columns:minmax(0,1fr)}
 }
+@media(hover:none){.tk-show button,.tk-sidebar .tk-show-all{min-width:44px;min-height:44px}}
 @media(max-width:600px){
   .tk-modal,.tk-modal-wide{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:18px}
   .tk-modal-panel{max-height:calc(100dvh - 18px);padding:16px}

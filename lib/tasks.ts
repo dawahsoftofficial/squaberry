@@ -11,7 +11,7 @@ import type { ShareMode } from './task-meta';
 type Row<T> = T & RowDataPacket;
 export type LegacyStatus = 'todo' | 'doing' | 'done';
 
-export type TaskProject = { id: number; name: string; colour: string; is_inbox: number; share_mode: ShareMode; share_token: string | null; owner: string | null; open_tasks: number; total_tasks: number };
+export type TaskProject = { id: number; name: string; colour: string; is_inbox: number; share_mode: ShareMode; share_token: string | null; owner: string | null; /** Finished columns don't count; child tasks do. */ open_tasks: number; total_tasks: number; /** Made in the last day. */ is_new: boolean };
 export type TaskColumn = { id: number; project_id: number; name: string; is_done: number; legacy_status: LegacyStatus | null };
 export type Task = {
   id: number;
@@ -36,12 +36,12 @@ export type TaskAttachment = { id: number; task_id: number; name: string; mime: 
 
 export async function listTaskProjects(): Promise<TaskProject[]> {
   const [rows] = await db().query<Row<TaskProject>[]>(
-    `SELECT p.id, p.name, p.colour, p.is_inbox, p.share_mode, p.share_token, p.owner,
+    `SELECT p.id, p.name, p.colour, p.is_inbox, p.share_mode, p.share_token, p.owner, p.created_at > NOW() - INTERVAL 1 DAY AS is_new,
        (SELECT COUNT(*) FROM tasks t JOIN task_columns c ON c.id = t.column_id WHERE t.project_id = p.id AND c.is_done = 0) AS open_tasks,
        (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id) AS total_tasks
      FROM task_projects p ORDER BY p.is_inbox, p.sort_order, p.id`,
   );
-  return rows.map(row => ({ ...row, open_tasks: Number(row.open_tasks), total_tasks: Number(row.total_tasks) }));
+  return rows.map(row => ({ ...row, open_tasks: Number(row.open_tasks), total_tasks: Number(row.total_tasks), is_new: Boolean(row.is_new) }));
 }
 
 export async function createTaskProject(name: string, colour: string): Promise<number> {
