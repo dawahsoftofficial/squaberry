@@ -58,7 +58,7 @@ function Json({ text }: { text: string }) {
 
 function Code({ text, json = false, label }: { text: string; json?: boolean; label: string }) {
   return (
-    <div className="ad-code">
+    <div className="doc-code">
       <CopyText text={text} label="Copy" name={`Copy: ${label}`} />
       <pre tabIndex={0} aria-label={label}>{json ? <Json text={text} /> : text}</pre>
     </div>
@@ -69,17 +69,17 @@ const typeOf = (field: ApiSchema) => (field.type === 'array' ? 'list' : field.fo
 
 export function Fields({ schema, open = false }: { schema: ApiSchema; open?: boolean }) {
   return (
-    <ul className="ad-fields">
+    <ul className="doc-fields">
       {Object.entries(schema.properties ?? {}).map(([name, field]) => {
         const inner = field.items ?? field;
         const limits = [field.maxLength && `up to ${field.maxLength} characters`, field.maxItems && `up to ${field.maxItems}`, field.default && `${field.default} if left out`].filter(Boolean).join(', ');
         return (
           <li key={name}>
             <p><code>{name}</code> <span>{typeOf(field)}</span>{schema.required?.includes(name) && <b>needed</b>}</p>
-            {(field.description || limits) && <p className="ad-about">{field.description}{limits && <small>{field.description ? ' ' : ''}({limits})</small>}</p>}
-            {field.enum && <p className="ad-enum">{field.enum.map(value => <code key={value}>{value}</code>)}</p>}
-            {field.examples && !field.enum && <p className="ad-about">Example: <code>{String(field.examples[0])}</code></p>}
-            {inner.properties && <details className="ad-inner" open={open}><summary>{field.type === 'array' ? 'Fields of each one' : 'Its fields'}</summary><Fields schema={inner} /></details>}
+            {(field.description || limits) && <p className="doc-about">{field.description}{limits && <small>{field.description ? ' ' : ''}({limits})</small>}</p>}
+            {field.enum && <p className="doc-enum">{field.enum.map(value => <code key={value}>{value}</code>)}</p>}
+            {field.examples && !field.enum && <p className="doc-about">Example: <code>{String(field.examples[0])}</code></p>}
+            {inner.properties && <details className="doc-inner" open={open}><summary>{field.type === 'array' ? 'Fields of each one' : 'Its fields'}</summary><Fields schema={inner} /></details>}
           </li>
         );
       })}
@@ -117,7 +117,7 @@ function TryIt({ operation, apiKey, setApiKey }: { operation: ApiOperation; apiK
     setBusy(false);
   }
   return (
-    <form className="ad-try" onSubmit={event => { event.preventDefault(); void send(); }}>
+    <form className="doc-try" onSubmit={event => { event.preventDefault(); void send(); }}>
       {operation.method !== 'GET' && <p className="ak-once"><AdminIcon name="alert" /> <span>{operation.method === 'DELETE' ? 'This is the real system: it deletes the account you name, for good.' : 'This is the real system: what you send is saved, and shows under Clients.'}</span></p>}
       <div className="field">
         <label htmlFor={`${id}-key`}>API key</label>
@@ -133,15 +133,15 @@ function TryIt({ operation, apiKey, setApiKey }: { operation: ApiOperation; apiK
       {operation.body && (
         <div className="field">
           <label htmlFor={`${id}-body`}>Body</label>
-          <textarea id={`${id}-body`} className="ad-editor" value={body} rows={14} spellCheck={false} onChange={event => setBody(event.target.value)} />
+          <textarea id={`${id}-body`} className="doc-editor" value={body} rows={14} spellCheck={false} onChange={event => setBody(event.target.value)} />
         </div>
       )}
       {error && <p className="field-error" role="alert">{error}</p>}
       <button type="submit" className={operation.method === 'DELETE' ? 'admin-button is-small is-danger' : 'button is-small'} disabled={busy}>{busy ? 'Sending…' : operation.method === 'DELETE' ? 'Delete the account' : 'Send request'}</button>
       <div role="status">
         {answer && (
-          <div className="ad-answer">
-            <p><span className={`ad-status ${statusTone(answer.status)}`}>{answer.status}</span> in {answer.time} ms</p>
+          <div className="doc-answer">
+            <p><span className={`doc-status ${statusTone(answer.status)}`}>{answer.status}</span> in {answer.time} ms</p>
             <Code text={answer.text} json label="The answer" />
           </div>
         )}
@@ -156,43 +156,43 @@ function Operation({ operation, open, onToggle, language, setLanguage, apiKey, s
   const [status, setStatus] = useState(statuses[0]);
   const method = operation.method.toLowerCase();
   return (
-    <article id={operation.id} className={`ds-card ad-op is-${method}`}>
+    <article id={operation.id} className={`ds-card doc-op is-${method}`}>
       <h3>
         <button type="button" aria-expanded={open} aria-controls={`${operation.id}-body`} onClick={onToggle}>
-          <span className={`ad-method is-${method}`}>{operation.method}</span>
+          <span className={`doc-method is-${method}`}>{operation.method}</span>
           <code>{operation.path}</code>
-          <span className="ad-summary">{operation.summary}</span>
+          <span className="doc-summary">{operation.summary}</span>
           <AdminIcon name="down" />
         </button>
       </h3>
-      <div id={`${operation.id}-body`} className="ad-op-body" hidden={!open}>
-        <p className="ad-lead">{operation.description}</p>
-        <div className="ad-columns">
+      <div id={`${operation.id}-body`} className="doc-op-body" hidden={!open}>
+        <p className="doc-lead">{operation.description}</p>
+        <div className="doc-columns">
           <div>
             {operation.parameters && (
               <>
                 <h4>In the address</h4>
-                <ul className="ad-fields">{operation.parameters.map(item => <li key={item.name}><p><code>{item.name}</code> <span>text</span><b>needed</b></p><p className="ad-about">{item.description}</p></li>)}</ul>
+                <ul className="doc-fields">{operation.parameters.map(item => <li key={item.name}><p><code>{item.name}</code> <span>text</span><b>needed</b></p><p className="doc-about">{item.description}</p></li>)}</ul>
               </>
             )}
             {operation.body && <><h4>Body</h4><Fields schema={operation.body.schema} open /></>}
-            {!operation.parameters && !operation.body && <><h4>Body</h4><p className="ad-about">Nothing to send, only the key.</p></>}
+            {!operation.parameters && !operation.body && <><h4>Body</h4><p className="doc-about">Nothing to send, only the key.</p></>}
           </div>
           <div>
-            <div className="ad-pick">
+            <div className="doc-pick">
               <h4>Request</h4>
               <div role="group" aria-label="Language">{languages.map(item => <button key={item} type="button" aria-pressed={language === item} onClick={() => setLanguage(item)}>{item}</button>)}</div>
             </div>
             <Code text={sample(operation, language)} label={`${operation.summary} in ${language}`} />
-            <div className="ad-pick">
+            <div className="doc-pick">
               <h4>Answers</h4>
-              <div role="group" aria-label="Answer">{statuses.map(item => <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)}><i className={`ad-dot ${statusTone(item)}`} aria-hidden="true" />{item}</button>)}</div>
+              <div role="group" aria-label="Answer">{statuses.map(item => <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)}><i className={`doc-dot ${statusTone(item)}`} aria-hidden="true" />{item}</button>)}</div>
             </div>
-            <p className="ad-about">{operation.responses[status].description}</p>
+            <p className="doc-about">{operation.responses[status].description}</p>
             <Code text={pretty(operation.responses[status].example)} json label={`Example ${status} answer`} />
           </div>
         </div>
-        <div className="ad-try-bar">
+        <div className="doc-try-bar">
           <button type="button" className="admin-button is-small" aria-expanded={trying} onClick={() => setTrying(!trying)}>{trying ? 'Close' : 'Try it'}</button>
         </div>
         {trying && <TryIt operation={operation} apiKey={apiKey} setApiKey={setApiKey} />}
@@ -220,8 +220,8 @@ export default function ApiReference() {
   }, []);
 
   return (
-    <section aria-labelledby="ad-requests">
-      <h2 id="ad-requests" className="ad-heading">Requests</h2>
+    <section aria-labelledby="doc-requests">
+      <h2 id="doc-requests" className="doc-heading">Requests</h2>
       {operations.map(operation => (
         <Operation key={operation.id} operation={operation} open={open.includes(operation.id)} language={language} setLanguage={setLanguage} apiKey={apiKey} setApiKey={setApiKey}
           onToggle={() => setOpen(current => (current.includes(operation.id) ? current.filter(id => id !== operation.id) : [...current, operation.id]))} />

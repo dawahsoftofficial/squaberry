@@ -32,11 +32,11 @@ export default async function ApiDocsPage() {
         </div>
       </div>
 
-      <div className="ad-layout">
-        <nav className="ad-nav" aria-label="On this page">
+      <div className="doc-layout">
+        <nav className="doc-nav" aria-label="On this page">
           <a href="#start">Getting started</a>
           <p>Requests</p>
-          {operations.map(operation => <a key={operation.id} href={`#${operation.id}`}><span className={`ad-method is-${operation.method.toLowerCase()}`}>{operation.method}</span> {operation.summary}</a>)}
+          {operations.map(operation => <a key={operation.id} href={`#${operation.id}`}><span className={`doc-method is-${operation.method.toLowerCase()}`}>{operation.method}</span> {operation.summary}</a>)}
           <p>Objects</p>
           {objects.map(({ id, schema }) => <a key={id} href={`#${id}`}>{schema.title}</a>)}
           <p>Good to know</p>
@@ -44,8 +44,8 @@ export default async function ApiDocsPage() {
           <a href="#limits">Limits and errors</a>
         </nav>
 
-        <div className="ad-body">
-          <section id="start" className="ds-card ad-start">
+        <div className="doc-body">
+          <section id="start" className="ds-card doc-start">
             <h2>Getting started</h2>
             <p>A product’s server sends its customers, plans and payments here, and they show under Clients. It’s one way: nothing is sent back, and nothing changes in the product.</p>
             <dl>
@@ -58,17 +58,17 @@ export default async function ApiDocsPage() {
 
           <ApiReference />
 
-          <section aria-labelledby="ad-objects">
-            <h2 id="ad-objects" className="ad-heading">Objects</h2>
+          <section aria-labelledby="doc-objects">
+            <h2 id="doc-objects" className="doc-heading">Objects</h2>
             {objects.map(({ id, schema }) => (
-              <details key={id} id={id} className="ds-card ad-object">
+              <details key={id} id={id} className="ds-card doc-object">
                 <summary><b>{schema.title}</b><span>{schema.description}</span></summary>
                 <Fields schema={schema} />
               </details>
             ))}
           </section>
 
-          <section id="when" className="ds-card ad-text">
+          <section id="when" className="ds-card doc-text">
             <h2>When to send</h2>
             <ol>
               <li><b>Once at the start:</b> every account you already have, with its people and past invoices, 100 at a time.</li>
@@ -77,7 +77,7 @@ export default async function ApiDocsPage() {
             </ol>
           </section>
 
-          <section id="limits" className="ds-card ad-text">
+          <section id="limits" className="ds-card doc-text">
             <h2>Limits and errors</h2>
             <ul>
               <li><b>Limits:</b> 100 accounts and 900 KB a request, and 3,000 requests an hour for each key.</li>
