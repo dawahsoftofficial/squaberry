@@ -59,7 +59,7 @@ export default function TaskNudge({ me }: { me: string }) {
     setHidden(keys);
   }
 
-  async function act(item: Nudge, work: () => Promise<void>) {
+  async function act(item: Nudge, work: () => Promise<unknown>) {
     setBusy(item.id);
     setProblem(false);
     try {

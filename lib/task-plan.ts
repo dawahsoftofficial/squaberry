@@ -3,19 +3,20 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { db } from './db';
 import { londonDay } from './visits';
 
-// Every board at once, read only: the timeline (/admin/tasks/timeline), the team's progress
+// Every board at once: the timeline (/admin/tasks/timeline, which saves through updateTaskAction()), the team's progress
 // (/admin/tasks/team, for the site admin and Administrators) and the short version of it on the wall of the
 // admin's room in the Squaberry Office.
 
 type Row<T> = T & RowDataPacket;
-/** Days are London days, "2026-12-29", or '' for none. `under` is the card a child task sits under. */
-export type PlanTask = { id: number; projectId: number; project: string; colour: string; title: string; under: string; assignee: string; column: string; started: boolean; done: boolean; added: string; due: string; finished: string };
+/** Days are London days, "2026-12-29", or '' for none. `start` is only set when someone
+ *  has planned it; without one a task starts on the day it was `added`. `under` is the card a child task sits under. */
+export type PlanTask = { id: number; projectId: number; project: string; colour: string; title: string; under: string; assignee: string; column: string; started: boolean; done: boolean; added: string; start: string; due: string; finished: string };
 
 /** Unfinished tasks, and those finished in the last `days` days, soonest due first. */
 export async function listPlan(days = 14): Promise<PlanTask[]> {
-  const [rows] = await db().query<Row<{ id: number; project_id: number; project: string; colour: string; title: string; under: string | null; assignee: string | null; column_name: string; started: number; is_done: number; created_at: Date; due: string | null; completed_at: Date | null }>[]>(
+  const [rows] = await db().query<Row<{ id: number; project_id: number; project: string; colour: string; title: string; under: string | null; assignee: string | null; column_name: string; started: number; is_done: number; created_at: Date; start: string | null; due: string | null; completed_at: Date | null }>[]>(
     `SELECT t.id, t.project_id, p.name AS project, p.colour, t.title, o.title AS under, t.assignee, c.name AS column_name, c.is_done, t.created_at, t.completed_at,
-       DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due, c.sort_order > (SELECT MIN(f.sort_order) FROM task_columns f WHERE f.project_id = t.project_id) AS started
+       DATE_FORMAT(t.start_date, '%Y-%m-%d') AS start, DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due, c.sort_order > (SELECT MIN(f.sort_order) FROM task_columns f WHERE f.project_id = t.project_id) AS started
      FROM tasks t JOIN task_columns c ON c.id = t.column_id JOIN task_projects p ON p.id = t.project_id LEFT JOIN tasks o ON o.id = t.parent_id
      WHERE c.is_done = 0 OR t.completed_at > UTC_TIMESTAMP() - INTERVAL ? DAY
      ORDER BY c.is_done, t.due_date IS NULL, t.due_date, t.created_at, t.id LIMIT 2000`,
@@ -23,7 +24,7 @@ export async function listPlan(days = 14): Promise<PlanTask[]> {
   );
   return rows.map(row => ({
     id: row.id, projectId: row.project_id, project: row.project, colour: row.colour, title: row.title, under: row.under ?? '', assignee: row.assignee ?? '', column: row.column_name,
-    started: !row.is_done && Boolean(Number(row.started)), done: Boolean(row.is_done), added: londonDay(row.created_at), due: row.due ?? '', finished: row.is_done && row.completed_at ? londonDay(row.completed_at) : '',
+    started: !row.is_done && Boolean(Number(row.started)), done: Boolean(row.is_done), added: londonDay(row.created_at), start: row.start ?? '', due: row.due ?? '', finished: row.is_done && row.completed_at ? londonDay(row.completed_at) : '',
   }));
 }
 

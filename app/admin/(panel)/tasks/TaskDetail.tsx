@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createNoteAction } from '../../drive-actions';
 import { addCommentAction, attachmentNamesAction, deleteCommentAction, getTaskDetailAction } from '../../tasks-actions';
 import AdminIcon from '../AdminIcon';
@@ -10,7 +10,7 @@ import Attachments, { DropZone, UploadList, useUploads } from './Attachments';
 import ChildTasks, { type Child } from './ChildTasks';
 import CopyPrompt from './CopyPrompt';
 import { AutoTextarea, initials, Linkify, timeAgo, useFileDrag } from './task-ui';
-import { isClientName } from '@/lib/task-meta';
+import { isClientName, isDay } from '@/lib/task-meta';
 import type { Task, TaskAttachment, TaskColumn, TaskComment, TaskProject } from '@/lib/tasks';
 
 // The task popup. Everything saves as you go (title and description when you leave the field, the
@@ -25,7 +25,7 @@ type Props = {
   projects: TaskProject[];
   columns: TaskColumn[];
   people: string[];
-  onSave: (fields: { title?: string; notes?: string | null; assignee?: string | null; due?: string | null }) => void;
+  onSave: (fields: { title?: string; notes?: string | null; assignee?: string | null; start?: string | null; due?: string | null }) => void;
   onMove: (columnId: number) => void;
   onMoveProject: (project: TaskProject) => void;
   onDelete: () => void;
@@ -35,6 +35,47 @@ type Props = {
   onToggleChild: (child: Child) => void;
   onOpenTask: (id: number) => void;
 };
+
+/**
+ * A date that saves itself. A date field reports every keystroke (typing 2027 passes through the year 0002, and
+ * the 15th through the 1st), so it waits for a pause, for you to leave the field, or for the popup to close.
+ */
+function DateField({ id, label, value, max, onSave }: { id: string; label: string; value: string | null; max?: string | null; onSave: (day: string | null, capped: boolean) => void }) {
+  const [draft, setDraft] = useState(value ?? '');
+  const waiting = useRef<{ day: string; timer: number } | null>(null);
+  const latest = useRef({ value, max, onSave });
+  latest.current = { value, max, onSave };
+  useEffect(() => { if (!waiting.current) setDraft(value ?? ''); }, [value]);
+
+  function settle() {
+    const next = waiting.current;
+    if (!next) return;
+    window.clearTimeout(next.timer);
+    waiting.current = null;
+    const { value: before, max: last, onSave: send } = latest.current, capped = Boolean(last && next.day > last), day = capped ? last! : next.day;
+    if (capped) setDraft(day);
+    if (capped || day !== (before ?? '')) send(day || null, capped);
+  }
+  function change(day: string, delay = 900) {
+    setDraft(day);
+    window.clearTimeout(waiting.current?.timer);
+    waiting.current = day && !isDay(day) ? null : { day, timer: window.setTimeout(settle, delay) };
+  }
+  useEffect(() => settle, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="field tk-date">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id} type="date" value={draft} min="2000-01-01" max={max ?? '2099-12-31'}
+        // Half a date reads as an empty one; that isn't someone clearing it.
+        onChange={event => { if (event.target.value || !event.target.validity.badInput) change(event.target.value); }}
+        onBlur={() => { settle(); if (draft && !isDay(draft)) setDraft(value ?? ''); }}
+      />
+      {draft && <button type="button" className="tk-text-button" onClick={() => { change(''); settle(); }}>Clear<span className="visually-hidden"> the {label.toLowerCase()}</span></button>}
+    </div>
+  );
+}
 
 export default function TaskDetail({ task, parent, childTasks, project, projects, columns, people, onSave, onMove, onMoveProject, onDelete, onCounts, onClose, onAddChild, onToggleChild, onOpenTask }: Props) {
   const router = useRouter();
@@ -49,6 +90,7 @@ export default function TaskDetail({ task, parent, childTasks, project, projects
   const [posting, setPosting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addingChild, setAddingChild] = useState(false);
+  const [startNote, setStartNote] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const { uploads, upload, dismiss } = useUploads(task.id, attachment => setAttachments(current => [...current, attachment]));
   const fileDrag = useFileDrag(files => void upload(files));
@@ -253,10 +295,9 @@ export default function TaskDetail({ task, parent, childTasks, project, projects
               {[...new Set([...people, ...(task.assignee ? [task.assignee] : [])])].map(name => <option key={name} value={name}>{name}</option>)}
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="detail-due">Due date</label>
-            <input id="detail-due" type="date" value={task.due_date ?? ''} onChange={event => onSave({ due: event.target.value || null })} />
-          </div>
+          <DateField id="detail-start" label="Start date" value={task.start_date} max={task.due_date} onSave={(start, capped) => { setStartNote(capped); onSave({ start }); }} />
+          {startNote && <p className="tk-quiet" role="status">It can’t start after it’s due, so it starts on the due date.</p>}
+          <DateField id="detail-due" label="Due date" value={task.due_date} onSave={due => { setStartNote(false); onSave({ due }); }} />
           {task.created_by && <p className="tk-quiet">Added by {task.created_by}{task.created_at ? `, ${timeAgo(task.created_at)}` : ''}</p>}
           <CopyPrompt task={task} projectName={project.name} childTasks={childTasks} labelled />
           <button

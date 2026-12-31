@@ -23,6 +23,8 @@ export type Task = {
   notes: string | null;
   position: number;
   assignee: string | null;
+  /** When it's planned to start. None means the day it was added. Never after the due date; clients don't see it. */
+  start_date: string | null;
   due_date: string | null;
   created_by: string;
   created_at: string;
@@ -223,7 +225,7 @@ export async function deleteTaskColumn(id: number): Promise<boolean> {
 
 export async function listTasks(projectId: number): Promise<Task[]> {
   const [rows] = await db().execute<Row<Task>[]>(
-    `SELECT t.id, t.project_id, t.column_id, t.parent_id, t.title, t.notes, t.position, t.assignee, DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date,
+    `SELECT t.id, t.project_id, t.column_id, t.parent_id, t.title, t.notes, t.position, t.assignee, DATE_FORMAT(t.start_date, '%Y-%m-%d') AS start_date, DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date,
        t.created_by, t.created_at, t.email_id,
        (SELECT COUNT(*) FROM task_comments m WHERE m.task_id = t.id) AS comment_count,
        (SELECT COUNT(*) FROM task_attachments a WHERE a.task_id = t.id) AS attachment_count
@@ -284,15 +286,23 @@ export async function createTask(input: { columnId: number; parentId?: number | 
   return result.insertId;
 }
 
-export async function updateTask(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; dueDate?: string | null }): Promise<void> {
+/**
+ * Changes what's given and leaves the rest. A start date is never left after the due date: whichever way that
+ * would happen, the task starts on its due date instead. False if the task is gone.
+ */
+export async function updateTask(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; startDate?: string | null; dueDate?: string | null }): Promise<boolean> {
   const sets: string[] = [];
   const values: (string | number | null)[] = [];
   if (fields.title !== undefined) { sets.push('title = ?'); values.push(fields.title); }
   if (fields.notes !== undefined) { sets.push('notes = ?'); values.push(fields.notes); }
   if (fields.assignee !== undefined) { sets.push('assignee = ?'); values.push(fields.assignee); }
   if (fields.dueDate !== undefined) { sets.push('due_date = ?'); values.push(fields.dueDate); }
-  if (!sets.length) return;
-  await db().execute(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
+  // MySQL sets columns in order, so due_date is already the new one here.
+  if (fields.startDate !== undefined) { sets.push('start_date = IF(due_date < ?, due_date, ?)'); values.push(fields.startDate, fields.startDate); }
+  else if (fields.dueDate) sets.push('start_date = IF(due_date < start_date, due_date, start_date)');
+  if (!sets.length) return true;
+  const [result] = await db().execute<ResultSetHeader>(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
+  return result.affectedRows > 0;
 }
 
 /** Deletes a task (its child tasks and comments cascade). Its files and notes go to the drive's bin first. */

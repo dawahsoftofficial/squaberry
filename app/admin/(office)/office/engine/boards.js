@@ -3,7 +3,7 @@
 // It opens by sitting at your desk, from a board on a wall, the room panel or the list view.
 const HOME = { board: '/admin/tasks', timeline: '/admin/tasks/timeline', team: '/admin/tasks/team' };
 // What closes itself on Escape inside the page, before the screen does
-const OPEN_INSIDE = 'dialog[open],[role=dialog],[aria-expanded=true]:not(.admin-collapse,.tk-collapse),.tk-inline-input:focus,input:not([type=checkbox]):focus,textarea:focus,[contenteditable]:focus';
+const OPEN_INSIDE = 'dialog[open],[role=dialog],[aria-expanded=true]:not(.admin-collapse,.tk-collapse),.tk-inline-input:focus,input:not([type=checkbox]):focus,textarea:focus,[contenteditable]:focus,.tl.is-editing';
 
 /** `toggled(open)` when it opens or closes, `press()` and `release()` pass V on to the microphone. */
 export function createBoards({ $, listen, toggled, press, release }) {

@@ -321,6 +321,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   status ENUM('todo', 'doing', 'done') NOT NULL DEFAULT 'todo',
   position INT NOT NULL DEFAULT 0,
   assignee VARCHAR(80) NULL,
+  start_date DATE NULL, -- when it's planned to start; none means the day it was added
   due_date DATE NULL,
   created_by VARCHAR(80) NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

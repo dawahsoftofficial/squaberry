@@ -7,7 +7,7 @@ import { listTeamUsers } from '@/lib/data';
 import { getSignoff, saveSignoff, signoffFacts, type Signoff, type SignoffAnswers, type SignoffFacts, type SignoffScope } from '@/lib/signoff';
 import { attachmentNames, listTaskNotes } from '@/lib/drive';
 import { plainSignoff, TaskAiError, writeSignoff } from '@/lib/task-ai';
-import { projectColours, shareModes, type ShareMode } from '@/lib/task-meta';
+import { isDay, projectColours, shareModes, type ShareMode } from '@/lib/task-meta';
 import { linkBusy, newLinkToken } from '@/lib/task-links';
 import {
   addTaskComment,
@@ -190,17 +190,20 @@ export async function finishTaskAction(id: number): Promise<void> {
   refresh();
 }
 
-export async function updateTaskAction(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; due?: string | null }): Promise<void> {
+/** False if nothing was saved: the task is gone, or a date isn't a real one. */
+export async function updateTaskAction(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; start?: string | null; due?: string | null }): Promise<boolean> {
   await requireAdmin('tasks');
-  if (!isId(id)) return;
+  if (!isId(id) || [fields.start, fields.due].some(day => day && !isDay(day))) return false;
   const title = fields.title === undefined ? undefined : text(fields.title, 200) || undefined;
-  await updateTask(id, {
+  const saved = await updateTask(id, {
     title,
     notes: fields.notes === undefined ? undefined : longText(fields.notes, 4000) || null,
     assignee: fields.assignee === undefined ? undefined : text(fields.assignee, 80) || null,
-    dueDate: fields.due === undefined ? undefined : dateOf(fields.due),
+    startDate: fields.start === undefined ? undefined : fields.start || null,
+    dueDate: fields.due === undefined ? undefined : fields.due || null,
   });
   refresh();
+  return saved;
 }
 
 export async function moveTaskAction(id: number, columnId: number, index: number): Promise<void> {

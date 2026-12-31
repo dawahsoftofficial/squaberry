@@ -37,7 +37,7 @@ type Props = { projects: TaskProject[]; project: TaskProject | null; initialColu
 const PERSON_KEY = 'sq-tasks-person';
 const NOBODY = '';
 type DropSpot = { columnId: number; index: number } | null;
-type TaskFields = { title?: string; notes?: string | null; assignee?: string | null; due?: string | null };
+type TaskFields = { title?: string; notes?: string | null; assignee?: string | null; start?: string | null; due?: string | null };
 
 /** Moves a card in the local list into `columnId` at `index` (counted without the card itself). */
 function moved(tasks: Task[], id: number, columnId: number, index: number): Task[] {
@@ -214,11 +214,14 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   }
 
   function save(id: number, fields: TaskFields) {
+    const task = tasks.find(item => item.id === id);
+    const due = fields.due === undefined ? task?.due_date ?? null : fields.due, start = fields.start === undefined ? task?.start_date ?? null : fields.start;
     patch(id, {
       ...(fields.title !== undefined ? { title: fields.title } : {}),
       ...(fields.notes !== undefined ? { notes: fields.notes } : {}),
       ...(fields.assignee !== undefined ? { assignee: fields.assignee } : {}),
-      ...(fields.due !== undefined ? { due_date: fields.due } : {}),
+      // As the server does it: a task never starts after its due date.
+      ...(fields.due !== undefined || fields.start !== undefined ? { due_date: due, start_date: start && due && start > due ? due : start } : {}),
     });
     run(() => updateTaskAction(id, fields));
   }
@@ -241,7 +244,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
     if (!column) return;
     const temp: Task = {
       id: -Date.now(), project_id: card.project_id, column_id: column.id, parent_id: card.id, title, notes: null, position: 0,
-      assignee: card.assignee, due_date: null, created_by: '', created_at: '', comment_count: 0, attachment_count: 0,
+      assignee: card.assignee, start_date: null, due_date: null, created_by: '', created_at: '', comment_count: 0, attachment_count: 0,
     };
     setTasks(current => [...current, temp]);
     run(async () => {
@@ -304,7 +307,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
   async function createFromDraft(value: TaskDraft): Promise<number | null> {
     const temp: Task = {
       id: -Date.now(), project_id: project?.id ?? 0, column_id: value.columnId, parent_id: null, title: value.title.trim(), notes: value.notes.trim() || null, position: 0,
-      assignee: value.assignee || null, due_date: value.due || null, created_by: '', created_at: '', comment_count: 0, attachment_count: 0,
+      assignee: value.assignee || null, start_date: null, due_date: value.due || null, created_by: '', created_at: '', comment_count: 0, attachment_count: 0,
     };
     setTasks(current => {
       const first = current.findIndex(task => task.column_id === value.columnId);

@@ -22,3 +22,10 @@ export const taskColumns = [
   { status: 'doing', label: 'In progress' },
   { status: 'done', label: 'Done' },
 ] as const;
+
+/** A real calendar day, "2027-01-31", in a year someone could mean (a date field sends 0002 while the year is being typed). */
+export function isDay(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^20\d\d-\d\d-\d\d$/.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
