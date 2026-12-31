@@ -327,6 +327,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   completed_at TIMESTAMP NULL,
   parent_id INT UNSIGNED NULL, -- a child task under another card (one level)
+  email_id INT UNSIGNED NULL, -- the forwarded email it was made from (task_emails)
   KEY idx_tasks_board (project_id, status, position),
   CONSTRAINT fk_tasks_parent FOREIGN KEY (parent_id) REFERENCES tasks (id) ON DELETE CASCADE,
   CONSTRAINT fk_tasks_project FOREIGN KEY (project_id) REFERENCES task_projects (id) ON DELETE CASCADE
@@ -659,4 +660,21 @@ CREATE TABLE IF NOT EXISTS connected_products (
   created_by VARCHAR(80) NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uniq_connected_products_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Emails forwarded to TASKS_EMAIL (lib/email-tasks.ts), so each is added once. No contents are kept here:
+-- the tasks made from an email point back at its row with tasks.email_id. user_id 0 is the site admin.
+CREATE TABLE IF NOT EXISTS task_emails (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  mail_uid VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,   -- where it is in the mailbox
+  message_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,       -- SHA-256 of its Message-ID, once accepted
+  state ENUM('waiting', 'working', 'added', 'ignored', 'failed') NOT NULL DEFAULT 'waiting',
+  user_id INT UNSIGNED NULL,
+  reason VARCHAR(200) NULL,
+  attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  tried_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_task_emails_uid (mail_uid),
+  UNIQUE KEY uniq_task_emails_message (message_key),
+  KEY idx_task_emails_state (state, tried_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

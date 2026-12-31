@@ -28,6 +28,8 @@ export type Task = {
   created_at: string;
   comment_count: number;
   attachment_count: number;
+  /** Set when it was made from a forwarded email (lib/email-tasks.ts). */
+  email_id?: number | null;
 };
 export type TaskComment = { id: number; task_id: number; author: string; body: string; for_client: number; created_at: string };
 export type TaskAttachment = { id: number; task_id: number; name: string; mime: string; size: number; uploaded_by: string; created_at: string; /** Its name in the drive (project_task_original.ext). */ drive_name?: string };
@@ -222,7 +224,7 @@ export async function deleteTaskColumn(id: number): Promise<boolean> {
 export async function listTasks(projectId: number): Promise<Task[]> {
   const [rows] = await db().execute<Row<Task>[]>(
     `SELECT t.id, t.project_id, t.column_id, t.parent_id, t.title, t.notes, t.position, t.assignee, DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date,
-       t.created_by, t.created_at,
+       t.created_by, t.created_at, t.email_id,
        (SELECT COUNT(*) FROM task_comments m WHERE m.task_id = t.id) AS comment_count,
        (SELECT COUNT(*) FROM task_attachments a WHERE a.task_id = t.id) AS attachment_count
      FROM tasks t WHERE t.project_id = ? AND t.column_id IS NOT NULL ORDER BY t.position, t.id`,
@@ -268,16 +270,16 @@ export async function isCard(taskId: number): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function createTask(input: { columnId: number; parentId?: number | null; title: string; notes: string | null; assignee: string | null; dueDate: string | null; createdBy: string }): Promise<number | null> {
+export async function createTask(input: { columnId: number; parentId?: number | null; title: string; notes: string | null; assignee: string | null; dueDate: string | null; createdBy: string; emailId?: number }): Promise<number | null> {
   const column = await getColumn(input.columnId);
   if (!column) return null;
   if (input.parentId && (!(await isCard(input.parentId)) || (await getTaskProjectId(input.parentId)) !== column.project_id)) return null;
   // New cards go to the top of their column.
   await db().execute('UPDATE tasks SET position = position + 1 WHERE column_id = ?', [column.id]);
   const [result] = await db().execute<ResultSetHeader>(
-    `INSERT INTO tasks (project_id, column_id, title, notes, status, position, assignee, due_date, created_by, parent_id, completed_at)
-     VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ${column.is_done ? 'CURRENT_TIMESTAMP' : 'NULL'})`,
-    [column.project_id, column.id, input.title, input.notes, statusFor(column), input.assignee, input.dueDate, input.createdBy, input.parentId ?? null],
+    `INSERT INTO tasks (project_id, column_id, title, notes, status, position, assignee, due_date, created_by, parent_id, email_id, completed_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ${column.is_done ? 'CURRENT_TIMESTAMP' : 'NULL'})`,
+    [column.project_id, column.id, input.title, input.notes, statusFor(column), input.assignee, input.dueDate, input.createdBy, input.parentId ?? null, input.emailId ?? null],
   );
   return result.insertId;
 }

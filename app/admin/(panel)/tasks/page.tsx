@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import EmailTask from './EmailTask';
 import { SpeakLink } from './LinkTools';
 import SignOff from './SignOff';
 import TasksApp from './TasksApp';
 import TaskViews from './TaskViews';
 import { actorName, hasFullAccess, requireAdmin } from '@/lib/auth';
 import { listTeamUsers } from '@/lib/data';
+import { emailTroubles, tasksEmail } from '@/lib/email-tasks';
+import { watchState } from '@/lib/email-watch';
 import { taskAiReady } from '@/lib/task-ai';
 import { transcribeReady } from '@/lib/task-voice';
 import { ensureColumns, listTaskColumns, listTaskProjects, listTasks, type Task, type TaskColumn, type TaskProject } from '@/lib/tasks';
@@ -49,6 +52,10 @@ export default async function TasksPage({ searchParams }: Props) {
     }
   }
 
+  // Emails forwarded here become tasks. Those who run the site also see whether that's working.
+  const email = tasksEmail();
+  const emailTrouble = email && hasFullAccess(access) ? { ...watchState(), ignored: await emailTroubles().catch(() => null) } : null;
+
   return (
     <>
       <div className="admin-head tk-page-head">
@@ -60,6 +67,7 @@ export default async function TasksPage({ searchParams }: Props) {
           <TaskViews current="board" leads={hasFullAccess(access)} />
           <SignOff leads={hasFullAccess(access)} team={access.kind === 'admin'} />
           <SpeakLink />
+          {email && <EmailTask address={email} status={emailTrouble} />}
         </div>
       </div>
       {failed && <p className="admin-flash is-error" role="alert">The database couldn’t be reached. Check the DB_* settings and try again.</p>}

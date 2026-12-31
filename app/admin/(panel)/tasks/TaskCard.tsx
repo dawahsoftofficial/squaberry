@@ -200,6 +200,7 @@ export default function TaskCard(props: Props) {
       <div className="tk-card-foot">
         {due && <span className={`tk-due ${done ? '' : due.tone}`}>{due.text}</span>}
         {isClientName(task.created_by) && <span className="tk-client-tag" title={`Added by ${task.created_by}`}>From client</span>}
+        {task.email_id ? <span className="tk-email-tag" title={`From an email ${task.created_by} forwarded`}><AdminIcon name="mail" />Email</span> : null}
         {task.comment_count > 0 && <span className="tk-count-chip" title={`${task.comment_count} comments`}><AdminIcon name="comment" />{task.comment_count}</span>}
         {task.attachment_count > 0 && <span className="tk-count-chip" title={`${task.attachment_count} attachments`}><AdminIcon name="paperclip" />{task.attachment_count}</span>}
         {!task.notes && !saving && editing !== 'notes' && <button type="button" className="tk-add-notes" onClick={() => start('notes')}>+ Description</button>}

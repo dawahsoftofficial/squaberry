@@ -55,6 +55,7 @@ const addedColumns = {
   tasks: [
     ['column_id', 'INT UNSIGNED NULL AFTER status'],
     ['parent_id', 'INT UNSIGNED NULL AFTER completed_at'],
+    ['email_id', 'INT UNSIGNED NULL AFTER parent_id'],
   ],
   task_projects: [
     ['is_inbox', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER sort_order'],

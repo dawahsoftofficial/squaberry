@@ -284,3 +284,49 @@ export async function sendCustomerEmail(mail: CustomerEmail): Promise<boolean> {
     return false;
   }
 }
+
+// --- Forwarded emails (lib/email-tasks.ts) ------------------------------------------------------
+
+export type AddedNote = {
+  /** The team member's own address from their login, never one taken from the email. */
+  to: { name: string; email: string };
+  subject: string;
+  messageId: string;
+  /** What happened, in a sentence, when it needs saying. */
+  remark?: string;
+  tasks: { title: string; board: string; detail: string; url: string }[];
+  skipped: string[];
+};
+
+/** Tells a team member what their forwarded email became. Marked as automatic, so nothing answers it. Failures are only logged. */
+export async function sendAddedNote(note: AddedNote): Promise<void> {
+  const client = smtp();
+  const from = process.env.MAIL_FROM || process.env.SMTP_USER;
+  if (!client || !from) return;
+  const count = note.tasks.length;
+  const intro = `${count === 1 ? 'Your email is now a task' : `Your email is now ${count} tasks`}.${note.remark ? ` ${note.remark}` : ''}`;
+  const text = [
+    intro,
+    '',
+    ...note.tasks.flatMap(task => [task.title, `${task.board}${task.detail ? `, ${task.detail}` : ''}`, task.url, '']),
+    ...(note.skipped.length ? ['Not attached:', ...note.skipped.map(line => `- ${line}`), ''] : []),
+  ].join('\n');
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1a1a1a">
+  <p>${escapeHtml(intro)}</p>
+  ${note.tasks.map(task => `<p style="margin:12px 0;padding:14px 16px;border-radius:10px;background:#f4f2ff"><a href="${escapeHtml(task.url)}" style="color:#5a49b0;font-weight:bold">${escapeHtml(task.title)}</a><br><span style="color:#666">${escapeHtml(task.board)}${task.detail ? `, ${escapeHtml(task.detail)}` : ''}</span></p>`).join('\n  ')}
+  ${note.skipped.length ? `<p style="color:#666">Not attached:<br>${note.skipped.map(escapeHtml).join('<br>')}</p>` : ''}
+</div>`;
+  try {
+    await client.sendMail({
+      from,
+      to: { name: oneLine(note.to.name), address: note.to.email },
+      subject: `Re: ${oneLine(note.subject).replace(/^re:\s*/i, '') || 'your email'}`.slice(0, 180),
+      ...(note.messageId ? { inReplyTo: note.messageId, references: [note.messageId] } : {}),
+      headers: { 'Auto-Submitted': 'auto-replied', 'X-Auto-Response-Suppress': 'All', 'X-Squaberry-Tasks': '1' },
+      text,
+      html,
+    });
+  } catch (error) {
+    console.error('The note about a forwarded email could not be sent:', error instanceof Error ? error.message : error);
+  }
+}

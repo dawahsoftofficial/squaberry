@@ -520,6 +520,8 @@
 .tk-link-action{display:inline-flex;align-items:center;min-height:38px;padding:0 13px;border:1px solid var(--a-border-2);border-radius:11px;color:var(--fg-2);font-size:14px;font-weight:600}
 .tk-link-action:hover{border-color:var(--lav);color:var(--fg)}
 .tk-client-tag{padding:2px 8px;border-radius:999px;background:rgba(143,227,181,.14);color:#8fe3b5;font-size:12px;font-weight:600;white-space:nowrap}
+.tk-email-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:rgba(179,168,255,.14);color:var(--lav);font-size:12px;font-weight:600;white-space:nowrap}
+.tk-email-tag .admin-icon{width:13px;height:13px}
 .tk-comment-options{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .tk-comment-options label{display:inline-flex;align-items:center;gap:8px;min-height:36px;color:var(--fg-2);font-size:14px;cursor:pointer}
 .tk-comment-options input{width:17px;height:17px;margin:0;accent-color:var(--lav)}
