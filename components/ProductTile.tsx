@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Icon from './Icon';
-import type { Product } from '@/lib/products';
+import { productHref, type Product } from '@/lib/products';
 
 /**
  * Text-only product card for the /products overview (four across): the product's icon on a wash of its
@@ -10,7 +10,7 @@ import type { Product } from '@/lib/products';
 export default function ProductTile({ product }: { product: Product }) {
   return (
     <li className="product-tile tilt-in" style={{ ['--accent' as string]: product.accent }}>
-      <Link href={`/products/${product.slug}`} aria-label={`${product.name}: ${product.headline}. Learn more`}>
+      <Link href={productHref(product)} aria-label={`${product.name}: ${product.headline}. Learn more`}>
         <span className="product-tile-icon"><Icon name={product.icon} size={56} /></span>
         <span className="product-tile-body">
           <span className="product-tile-category">{product.category}</span>

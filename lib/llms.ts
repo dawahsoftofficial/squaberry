@@ -3,7 +3,7 @@ import { lines, paragraphs, projectHref } from './case-study';
 import type { PortfolioItem } from './data';
 import { safeAllProjects } from './portfolio';
 import { processSteps } from './process';
-import { onboardingSteps, products, type Product } from './products';
+import { onboardingSteps, productHref, products, type Product } from './products';
 import { absoluteUrl, siteDescription, siteEmail, siteName } from './seo';
 import { services } from './services';
 
@@ -19,6 +19,9 @@ const intro =
 const productNotes: Record<string, string> = {
   'amanah-ai': 'Despite the name, no AI features are live today. It records Gift Aid and builds claim files, but the charity submits claims to HMRC itself. It does not send emailed donor receipts and has no mobile apps.',
 };
+
+/** A product's own website, or its page here. */
+const productUrl = (product: Product) => product.site ?? absoluteUrl(productHref(product));
 
 /** One line of plain text: collapses whitespace so database copy can't break the Markdown list. */
 const oneLine = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -56,7 +59,7 @@ export async function llmsTxt(): Promise<string> {
     'Ready-made systems we set up, brand and support for each customer.',
     '',
     link('All products', absoluteUrl('/products')),
-    ...products.map(product => link(product.name, absoluteUrl(`/products/${product.slug}`), productNote(product))),
+    ...products.map(product => link(product.name, productUrl(product), productNote(product))),
     '',
     '## Work',
     '',
@@ -94,10 +97,14 @@ export async function llmsFullTxt(): Promise<string> {
   push('## Products', '', `Overview: ${absoluteUrl('/products')}`, '');
   push('Getting started with any product:', '', ...onboardingSteps.map((step, index) => `${index + 1}. **${step.title}**: ${step.text}`), '');
   for (const product of products) {
-    push(`### ${product.name}`, '', `URL: ${absoluteUrl(`/products/${product.slug}`)}`, '', `${product.tagline} ${product.intro}`, '');
+    push(`### ${product.name}`, '', `URL: ${productUrl(product)}`, '', `${product.tagline} ${product.intro}`, '');
     if (productNotes[product.slug]) push(`Note: ${productNotes[product.slug]}`, '');
     push(`Made for: ${product.audience.join(', ')}.`, '');
     if (product.liveExample) push(`Live example: ${product.liveExample.url}`, '');
+    if (product.site) {
+      push(`Features, prices and questions are on its own website: ${product.site}`, '');
+      continue;
+    }
     push('Features:', '', ...product.features.map(feature => `- **${feature.title}**: ${feature.text}`), '');
     push('Questions:', '', ...product.faqs.map(faq => `- **${faq.question}** ${faq.answer}`), '');
   }

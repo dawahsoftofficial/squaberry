@@ -10,7 +10,7 @@ import PageHero from '@/components/PageHero';
 import JsonLd from '@/components/JsonLd';
 import { breadcrumbSchema, serviceSchema } from '@/lib/schema';
 import { absoluteUrl, clip, ogImage } from '@/lib/seo';
-import { productsForService } from '@/lib/products';
+import { productHref, productsForService } from '@/lib/products';
 import ProjectCard from '@/components/ProjectCard';
 import { cardLayout } from '@/lib/case-study';
 import SectionIntro from '@/components/SectionIntro';
@@ -150,7 +150,7 @@ export default async function ServicePage({ params }: Props) {
           <ul className="link-list">
             {related.map(product => (
               <li key={product.slug}>
-                <Link href={`/products/${product.slug}`} style={{ ['--accent' as string]: product.accent }}>
+                <Link href={productHref(product)} style={{ ['--accent' as string]: product.accent }}>
                   <span className="link-icon"><Icon name={product.icon} size={32} /></span>
                   <span className="link-name">{product.name}</span>
                   <span className="link-go" aria-hidden="true"><Icon name="arrow-up-right" size={18} /></span>

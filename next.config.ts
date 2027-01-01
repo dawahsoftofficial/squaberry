@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 import { deviceSizes, imageSizes } from './lib/media.mjs';
-import { hiddenProductSlugs } from './lib/products';
+import { hiddenProductSlugs, products } from './lib/products';
 import { hiddenServiceSlugs } from './lib/services';
 
 const dev = process.env.NODE_ENV !== 'production';
@@ -62,6 +62,8 @@ const nextConfig: NextConfig = {
       // Hidden services (lib/services.ts): temporary, so the pages can come back later.
       ...hiddenServiceSlugs.map(slug => ({ source: `/services/${slug}`, destination: '/services', permanent: false })),
       ...hiddenProductSlugs.map(slug => ({ source: `/products/${slug}`, destination: '/products', permanent: false })),
+      // Products with their own website (`site` in lib/products.ts) have no page here.
+      ...products.flatMap(({ slug, site }) => site ? [{ source: `/products/${slug}`, destination: site, permanent: true }] : []),
     ];
   },
   async headers() {

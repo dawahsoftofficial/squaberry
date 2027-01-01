@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import Icon from './Icon';
-import { products } from '@/lib/products';
+import { productHref, products } from '@/lib/products';
 import { services, serviceStyle } from '@/lib/services';
 import Logo from '@/components/Logo';
 
@@ -313,7 +313,7 @@ export default function SiteHeader() {
             <ul className="mega-features is-two">
               {products.map(product => (
                 <li key={product.slug}>
-                  <Link href={`/products/${product.slug}`} className="mega-feature" style={{ ['--accent' as string]: product.accent }}>
+                  <Link href={productHref(product)} className="mega-feature" style={{ ['--accent' as string]: product.accent }}>
                     <span className="mega-feature-icon"><Icon name={product.icon} size={34} /></span>
                     <span className="mega-feature-text">
                       <span className="mega-feature-title">{product.name}</span>
@@ -365,7 +365,7 @@ export default function SiteHeader() {
               <ul className="mobile-sub">
                 {products.map(product => (
                   <li key={product.slug}>
-                    <Link href={`/products/${product.slug}`} aria-current={pathname === `/products/${product.slug}` ? 'page' : undefined} style={{ ['--accent' as string]: product.accent }}>
+                    <Link href={productHref(product)} aria-current={pathname === `/products/${product.slug}` ? 'page' : undefined} style={{ ['--accent' as string]: product.accent }}>
                       <Icon name={product.icon} size={24} />
                       {product.name}
                     </Link>

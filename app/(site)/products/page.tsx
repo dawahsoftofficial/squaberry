@@ -7,7 +7,7 @@ import JsonLd from '@/components/JsonLd';
 import { breadcrumbSchema } from '@/lib/schema';
 import ProductTile from '@/components/ProductTile';
 import SectionIntro from '@/components/SectionIntro';
-import { products } from '@/lib/products';
+import { productHref, products } from '@/lib/products';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Software for charities, events, WhatsApp & AI chat',
@@ -34,7 +34,7 @@ export default function ProductsPage() {
           <ul className="hero-services" aria-label="Our products">
             {products.map(product => (
               <li key={product.slug}>
-                <Link href={`/products/${product.slug}`} style={{ ['--accent' as string]: product.accent }}>
+                <Link href={productHref(product)} style={{ ['--accent' as string]: product.accent }}>
                   <span className="hero-svc-icon"><Icon name={product.icon} size={26} /></span>
                   {product.name}
                 </Link>

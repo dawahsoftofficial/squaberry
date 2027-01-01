@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import Icon from './Icon';
-import type { Product } from '@/lib/products';
+import { productHref, type Product } from '@/lib/products';
 
 type Props = { product: Product; className?: string; priority?: boolean };
 
@@ -9,7 +9,7 @@ type Props = { product: Product; className?: string; priority?: boolean };
 export default function ProductCard({ product, className = '', priority = false }: Props) {
   return (
     <article className={`project-card product-card tilt-in ${className}`} style={{ ['--accent' as string]: product.accent }}>
-      <Link href={`/products/${product.slug}`} aria-label={`${product.name}: ${product.headline}. Learn more`}>
+      <Link href={productHref(product)} aria-label={`${product.name}: ${product.headline}. Learn more`}>
         <div className="project-media">
           <Image src={product.cover.src} alt={product.cover.alt} fill sizes="(max-width: 700px) calc(100vw - 60px), (max-width: 1100px) 50vw, 640px" priority={priority} />
         </div>

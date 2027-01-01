@@ -5,6 +5,7 @@
 // come from its own specification (checked against the platform in October 2026); the event ticketing
 // features follow the planned launch scope; the gym, WhatsApp AI and chatbot features are a first draft.
 // Confirm every claim before relying on it.
+// A product with its own website has `site` set: every link goes there and its old page redirects to it.
 // Set `hidden: true` to take a product off the site (its page redirects to /products) without losing its content.
 
 export type ProductFeature = { icon: string; title: string; text: string };
@@ -13,6 +14,8 @@ export type ProductImage = { src: string; alt: string };
 export type Product = {
   slug: string;
   name: string;
+  /** The product's own website, if it has one: it replaces the page here (links and /products/[slug] go there). */
+  site?: string;
   /** Card headline on /products. */
   headline: string;
   /** Short category tag. */
@@ -39,8 +42,6 @@ export type Product = {
   /** The case study of a live site built on this product (cross-linked both ways). */
   caseStudy?: { slug: string; title: string };
   faqs: { question: string; answer: string }[];
-  /** Its own four “Getting started” steps (defaults to onboardingSteps). */
-  steps?: ProductStep[];
   /** Kept out of every listing, the sitemap and the signup form; the page redirects to /products. */
   hidden?: boolean;
 };
@@ -125,13 +126,14 @@ const allProducts: Product[] = [
     ],
   },
   {
+    // Amanah AI has its own website (repository amanahai-onboarding), with its features, prices and questions.
+    // Keep it listed here, not hidden: that site's enquiries are only accepted for a visible product.
     // Copy follows Amanah's own rules: no AI features are live, no mobile apps, it never submits Gift
     // Aid to HMRC and sends no emailed donor receipts. Don't name or count the charities using it, never
-    // call a donation a "gift" (Gift Aid is fine) and say "programme", not "appeal". Its page body is
-    // components/AmanahStory.tsx (figures and partner logos from the client presentation); the cover and
-    // gallery are only used on its product card and in search results.
+    // call a donation a "gift" (Gift Aid is fine) and say "programme", not "appeal".
     slug: 'amanah-ai',
     name: 'Amanah AI',
+    site: 'https://amanahai.co.uk',
     headline: 'Every donation, from every source, managed in one place',
     category: 'Charities',
     tagline: 'Every donation, handled like an amanah.',
@@ -141,36 +143,11 @@ const allProducts: Product[] = [
     organisation: 'charity',
     service: 'web-app-development',
     cover: { src: '/assets/products/amanah-ai.jpg', alt: 'Amanah AI back office showing a Zakat donation record, beside the donor checkout on a phone, with sample data' },
-    highlights: ['Your own donor website, in your brand, on your domain', 'Zakat, Sadaqah and every fund recorded on each donation', 'Donations go straight into your own Stripe and GoCardless accounts'],
-    features: [
-      { icon: 'web', title: 'Donor website and checkout', text: 'Programmes, events, news and pages on your domain, with a basket that pays for several programmes at once by card, Apple Pay, Google Pay or Direct Debit.' },
-      { icon: 'calculator', title: 'Zakat where you allow it', text: 'Donors choose General, Sadaqah or Zakat on projects you mark Zakat-eligible, and a Zakat calculator adds what they owe to the basket.' },
-      { icon: 'funds', title: 'A fund on every donation', text: 'Your own fund types, from Zakat and Sadaqah to Fidya, Qurbani and Aqiqah, recorded on every donation wherever it came from.' },
-      { icon: 'members', title: 'Donor records', text: 'Each donor’s donations, Direct Debit mandates, contact preferences and change history in one place.' },
-      { icon: 'payments', title: 'Regular and phone donations', text: 'Monthly card and Direct Debit donations, and phone donations your staff take on your own site, tagged by how they came in.' },
-      { icon: 'import', title: 'Imports with an undo', text: 'Bring in JustGiving and LaunchGood payouts, collections and cheques by spreadsheet, with a preview first and an undo afterwards.' },
-      { icon: 'gift-aid', title: 'Gift Aid on every donation', text: 'Declarations and claim status on each donation, and claim files your team checks and submits through HMRC Charities Online.' },
-      { icon: 'security', title: 'Roles and secure sign-in', text: 'Three staff roles, an authenticator code at every back-office sign-in and a record of who changed what.' },
-    ],
-    gallery: [
-      { src: '/assets/products/amanah-ai-1.jpg', alt: 'Amanah AI analytics: donation totals, Gift Aid claimed and claimable, and income by fund type, with sample data' },
-      { src: '/assets/products/amanah-ai-2.jpg', alt: 'Donation box on a phone with General, Sadaqah and Zakat options, with sample data' },
-      { src: '/assets/products/amanah-ai-3.jpg', alt: 'Gift Aid export screen choosing a date range and claim options, with sample data' },
-    ],
+    highlights: [],
+    features: [],
+    gallery: [],
     audience: ['UK Islamic charities', 'Relief and development charities', 'Zakat and Sadaqah programmes'],
-    steps: [
-      { icon: 'chat', title: 'Talk to us', text: 'A short call about your programmes, data and payment setup.' },
-      { icon: 'calendar', title: 'See it running', text: 'We walk you through Amanah AI and agree a plan that suits your charity.' },
-      { icon: 'build', title: 'Set up for you', text: 'Your brand, programmes and data, with Stripe and GoCardless tested before a real donor sees them.' },
-      { icon: 'evolve', title: 'Go live', text: 'Launch with training for your team, and support whenever you need it.' },
-    ],
-    faqs: [
-      { question: 'Can we keep our current website?', answer: 'No. Amanah AI replaces your donor website, on your own domain: programmes, news, events and pages as well as the checkout. Redirects send your old web addresses to the new pages.' },
-      { question: 'Does it submit our Gift Aid claim to HMRC?', answer: 'No. It records Gift Aid on every donation and builds claim files. Your team checks them, submits the claim through HMRC Charities Online and records what HMRC pays.' },
-      { question: 'Can we bring our donors and their donation history?', answer: 'Yes, by spreadsheet import, with a preview before it runs and an undo afterwards. Whether your Direct Debit mandates can move depends on who holds them today, and you’ll know before you sign.' },
-      { question: 'Is there AI in Amanah AI?', answer: 'Not yet. The name is where the product is going. No AI features are live today, and no AI touches your donor data.' },
-      { question: 'How much does it cost?', answer: 'A one-off setup fee and a monthly fee, quoted in writing for your charity. Donations go straight into your own Stripe and GoCardless accounts. Choose “Get pricing” in the form and we’ll send you a quote.' },
-    ],
+    faqs: [],
   },
   {
     slug: 'event-ticketing',
@@ -274,6 +251,12 @@ const allProducts: Product[] = [
 
 /** The products shown on the site. */
 export const products: Product[] = allProducts.filter(product => !product.hidden);
+
+/** The products with a page here (the others have their own website). */
+export const pagedProducts = products.filter(product => !product.site);
+
+/** Where a product's links go: its own website, or its page here. */
+export const productHref = (product: Product) => product.site ?? `/products/${product.slug}`;
 
 /** Slugs of hidden products, redirected to /products in next.config.ts. */
 export const hiddenProductSlugs = allProducts.filter(product => product.hidden).map(product => product.slug);

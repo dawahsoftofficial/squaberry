@@ -17,7 +17,7 @@ import ProjectCard from '@/components/ProjectCard';
 import SectionIntro from '@/components/SectionIntro';
 import { cardLayout, displayDomain, galleryImages, lines, paragraphs, type GalleryImage } from '@/lib/case-study';
 import { projectBySlug, relatedProjects, safeAllProjects } from '@/lib/portfolio';
-import { productForCaseStudy } from '@/lib/products';
+import { productForCaseStudy, productHref } from '@/lib/products';
 import { getService, services, serviceStyle } from '@/lib/services';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -142,7 +142,7 @@ export default async function ProjectPage({ params }: Props) {
             <dl className="case-facts">
               {project.client && <div><dt>Industry</dt><dd>{project.client}</dd></div>}
               {service && <div><dt>Service</dt><dd><Link href={`/services/${service.slug}`}>{service.name}</Link></dd></div>}
-              {product && <div className="is-wide"><dt>Built on</dt><dd><Link href={`/products/${product.slug}`}>{product.name}</Link></dd></div>}
+              {product && <div className="is-wide"><dt>Built on</dt><dd><Link href={productHref(product)}>{product.name}</Link></dd></div>}
               {scope.length > 0 && (
                 <div className="is-wide">
                   <dt>What we did</dt>
@@ -183,7 +183,7 @@ export default async function ProjectPage({ params }: Props) {
 
       <section className="container section" aria-labelledby="helpTitle">
         <SectionIntro label="How we can help" title="Planning something similar?" id="helpTitle">
-          <p>{service ? `This project was led by our ${service.name.toLowerCase()} team. ` : ''}{product && <>The site runs on our <Link className="text-link" href={`/products/${product.slug}`}>{product.name}</Link>, which we can set up for you too. </>}Here’s everything we can bring to yours.</p>
+          <p>{service ? `This project was led by our ${service.name.toLowerCase()} team. ` : ''}{product && <>The site runs on our <Link className="text-link" href={productHref(product)}>{product.name}</Link>, which we can set up for you too. </>}Here’s everything we can bring to yours.</p>
         </SectionIntro>
         <ul className="case-help">
           {helpColumns.map(item => (

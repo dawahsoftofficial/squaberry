@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { listPublishedProjectDates } from '@/lib/data';
-import { products } from '@/lib/products';
+import { pagedProducts } from '@/lib/products';
 import { absoluteUrl } from '@/lib/seo';
 import { services } from '@/lib/services';
 
@@ -31,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl('/work'), priority: 0.9, ...(latestProject ? { lastModified: latestProject } : {}) },
     ...projects.map(project => ({ url: absoluteUrl(`/work/${project.slug}`), lastModified: project.updated_at, priority: 0.7 })),
     { url: absoluteUrl('/products'), priority: 0.9 },
-    ...products.map(product => ({ url: absoluteUrl(`/products/${product.slug}`), priority: 0.8 })),
+    ...pagedProducts.map(product => ({ url: absoluteUrl(`/products/${product.slug}`), priority: 0.8 })),
     { url: absoluteUrl('/contact'), priority: 0.7 },
     { url: absoluteUrl('/privacy'), priority: 0.2 },
     { url: absoluteUrl('/terms'), priority: 0.2 },
