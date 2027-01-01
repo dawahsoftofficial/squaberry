@@ -10,7 +10,7 @@ import Attachments, { DropZone, UploadList, useUploads } from './Attachments';
 import ChildTasks, { type Child } from './ChildTasks';
 import CopyPrompt from './CopyPrompt';
 import { AutoTextarea, initials, Linkify, timeAgo, useFileDrag } from './task-ui';
-import { isClientName, isDay } from '@/lib/task-meta';
+import { hoursText, isClientName, isDay, readHours } from '@/lib/task-meta';
 import type { Task, TaskAttachment, TaskColumn, TaskComment, TaskProject } from '@/lib/tasks';
 
 // The task popup. Everything saves as you go (title and description when you leave the field, the
@@ -25,7 +25,7 @@ type Props = {
   projects: TaskProject[];
   columns: TaskColumn[];
   people: string[];
-  onSave: (fields: { title?: string; notes?: string | null; assignee?: string | null; start?: string | null; due?: string | null }) => void;
+  onSave: (fields: { title?: string; notes?: string | null; assignee?: string | null; start?: string | null; due?: string | null; minutes?: number | null }) => void;
   onMove: (columnId: number) => void;
   onMoveProject: (project: TaskProject) => void;
   onDelete: () => void;
@@ -73,6 +73,29 @@ function DateField({ id, label, value, max, onSave }: { id: string; label: strin
         onBlur={() => { settle(); if (draft && !isDay(draft)) setDraft(value ?? ''); }}
       />
       {draft && <button type="button" className="tk-text-button" onClick={() => { change(''); settle(); }}>Clear<span className="visually-hidden"> the {label.toLowerCase()}</span></button>}
+    </div>
+  );
+}
+
+/** Hours spent, typed as 2.5, 2h 30m or 45m. Saves when you leave it. */
+function TimeField({ minutes, estimated, onSave }: { minutes: number | null; estimated: boolean; onSave: (minutes: number | null) => void }) {
+  const shown = minutes === null ? '' : hoursText(minutes);
+  const [draft, setDraft] = useState(shown);
+  const [wrong, setWrong] = useState(false);
+  useEffect(() => setDraft(shown), [shown]);
+  function settle() {
+    if (draft.trim() === shown) { setWrong(false); return; }
+    const read = readHours(draft);
+    setWrong(read === undefined);
+    if (read !== undefined) onSave(read);
+  }
+  return (
+    <div className="field">
+      <label htmlFor="detail-time">Hours spent</label>
+      <input id="detail-time" value={draft} placeholder="e.g. 2.5" autoComplete="off" maxLength={12} aria-invalid={wrong || undefined} aria-describedby={wrong || estimated ? 'detail-time-note' : undefined}
+        onChange={event => setDraft(event.target.value)} onBlur={settle} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+      {wrong ? <p className="field-error" id="detail-time-note" role="alert">Type hours, such as 2.5 or 2h 30m.</p>
+        : estimated && <p className="tk-quiet" id="detail-time-note">An estimate from an AI. <button type="button" className="tk-link-button" onClick={() => onSave(minutes)}>It’s right</button></p>}
     </div>
   );
 }
@@ -298,6 +321,7 @@ export default function TaskDetail({ task, parent, childTasks, project, projects
           <DateField id="detail-start" label="Start date" value={task.start_date} max={task.due_date} onSave={(start, capped) => { setStartNote(capped); onSave({ start }); }} />
           {startNote && <p className="tk-quiet" role="status">It can’t start after it’s due, so it starts on the due date.</p>}
           <DateField id="detail-due" label="Due date" value={task.due_date} onSave={due => { setStartNote(false); onSave({ due }); }} />
+          <TimeField key={task.id} minutes={task.minutes ?? null} estimated={Boolean(task.minutes_estimated)} onSave={minutes => onSave({ minutes })} />
           {task.created_by && <p className="tk-quiet">Added by {task.created_by}{task.created_at ? `, ${timeAgo(task.created_at)}` : ''}</p>}
           <CopyPrompt task={task} projectName={project.name} childTasks={childTasks} labelled />
           <button

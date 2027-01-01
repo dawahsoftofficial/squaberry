@@ -57,12 +57,19 @@ const addedColumns = {
     ['parent_id', 'INT UNSIGNED NULL AFTER completed_at'],
     ['email_id', 'INT UNSIGNED NULL AFTER parent_id'],
     ['start_date', 'DATE NULL AFTER assignee'],
+    ['minutes', 'INT UNSIGNED NULL AFTER email_id'],
+    ['minutes_estimated', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER minutes'],
+    ['import_key', 'VARCHAR(120) CHARACTER SET ascii COLLATE ascii_bin NULL AFTER minutes_estimated'],
   ],
   task_projects: [
     ['is_inbox', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER sort_order'],
     ['share_mode', "ENUM('private', 'view', 'edit') NOT NULL DEFAULT 'private' AFTER is_inbox"],
     ['share_token', 'VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL AFTER share_mode'],
     ['owner', 'VARCHAR(80) NULL AFTER share_token'],
+    ['import_token', 'VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL AFTER owner'],
+    ['import_used_at', 'DATETIME NULL AFTER import_token'],
+    ['hourly_rate', 'INT UNSIGNED NULL AFTER import_used_at'],
+    ['rate_currency', "CHAR(3) NOT NULL DEFAULT 'GBP' AFTER hourly_rate"],
   ],
   task_comments: [
     ['for_client', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER body'],
@@ -132,6 +139,11 @@ if (!stageIndex.length) {
 // Client links are looked up by their token, and tasks without a project live on one "No project" board.
 const [shareIndex] = await connection.query("SHOW INDEX FROM task_projects WHERE Key_name = 'uniq_task_projects_share'");
 if (!shareIndex.length) await connection.query('ALTER TABLE task_projects ADD UNIQUE KEY uniq_task_projects_share (share_token)');
+// Import links are looked up by their token too, and the same task sent twice stays one task.
+const [importIndex] = await connection.query("SHOW INDEX FROM task_projects WHERE Key_name = 'uniq_task_projects_import'");
+if (!importIndex.length) await connection.query('ALTER TABLE task_projects ADD UNIQUE KEY uniq_task_projects_import (import_token)');
+const [importedIndex] = await connection.query("SHOW INDEX FROM tasks WHERE Key_name = 'uniq_tasks_import'");
+if (!importedIndex.length) await connection.query('ALTER TABLE tasks ADD UNIQUE KEY uniq_tasks_import (import_key)');
 const [inbox] = await connection.query(
   "INSERT INTO task_projects (name, colour, sort_order, is_inbox) SELECT 'No project', '#ffd28a', 0, 1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM task_projects WHERE is_inbox = 1)",
 );

@@ -7,7 +7,8 @@ import { listTeamUsers } from '@/lib/data';
 import { getSignoff, saveSignoff, signoffFacts, type Signoff, type SignoffAnswers, type SignoffFacts, type SignoffScope } from '@/lib/signoff';
 import { attachmentNames, listTaskNotes } from '@/lib/drive';
 import { plainSignoff, TaskAiError, writeSignoff } from '@/lib/task-ai';
-import { isDay, projectColours, shareModes, type ShareMode } from '@/lib/task-meta';
+import { isDay, isMinutes, projectColours, shareModes, type ShareMode } from '@/lib/task-meta';
+import { getImportLink, setImportLink, type ImportLink } from '@/lib/task-import';
 import { linkBusy, newLinkToken } from '@/lib/task-links';
 import {
   addTaskComment,
@@ -125,6 +126,18 @@ export async function replaceProjectLinkAction(id: number): Promise<string | nul
   return token;
 }
 
+/** The project's import link, for an AI to add finished work with (lib/task-import.ts). */
+export async function getImportLinkAction(id: number): Promise<ImportLink | null> {
+  await requireAdmin('tasks');
+  return isId(id) ? getImportLink(id) : null;
+}
+
+/** Makes or replaces the import link, or switches it off. */
+export async function setImportLinkAction(id: number, on: boolean): Promise<ImportLink | null> {
+  await requireAdmin('tasks');
+  return isId(id) ? setImportLink(id, on === true) : null;
+}
+
 // --- Columns -------------------------------------------------------------------------------------
 
 export async function createColumnAction(projectId: number, name: string): Promise<TaskColumn | null> {
@@ -191,8 +204,9 @@ export async function finishTaskAction(id: number): Promise<void> {
 }
 
 /** False if nothing was saved: the task is gone, or a date isn't a real one. */
-export async function updateTaskAction(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; start?: string | null; due?: string | null }): Promise<boolean> {
+export async function updateTaskAction(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; start?: string | null; due?: string | null; minutes?: number | null }): Promise<boolean> {
   await requireAdmin('tasks');
+  if (fields.minutes != null && !isMinutes(fields.minutes)) return false;
   if (!isId(id) || [fields.start, fields.due].some(day => day && !isDay(day))) return false;
   const title = fields.title === undefined ? undefined : text(fields.title, 200) || undefined;
   const saved = await updateTask(id, {
@@ -201,6 +215,7 @@ export async function updateTaskAction(id: number, fields: { title?: string; not
     assignee: fields.assignee === undefined ? undefined : text(fields.assignee, 80) || null,
     startDate: fields.start === undefined ? undefined : fields.start || null,
     dueDate: fields.due === undefined ? undefined : fields.due || null,
+    minutes: fields.minutes,
   });
   refresh();
   return saved;

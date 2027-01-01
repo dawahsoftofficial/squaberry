@@ -1,0 +1,134 @@
+/* Reports (/admin/reports) and the import links. .wr-paper is the client's copy: a white A4 page with its own
+   colours, the same on screen and in the PDF. */
+
+/* ---------- Import links ---------- */
+.im-lead{max-width:68ch;margin:-8px 0 22px;color:var(--a-muted);line-height:1.6}
+.im-lead a{color:var(--lav);text-decoration:underline;text-underline-offset:3px}
+.im-list{display:grid;padding-block:6px}
+.im-list > li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);align-items:start;gap:12px 28px;padding:18px 0}
+.im-list > li + li{border-top:1px solid var(--a-border)}
+.im-list h2{margin-bottom:4px;font-size:18px;overflow-wrap:anywhere}
+.im-list .button{justify-self:end}
+.im-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.doc-group{margin:22px 0 10px;color:var(--a-muted);font-family:var(--font-body);font-size:14px;font-weight:600;letter-spacing:0}
+@media(max-width:820px){.im-list > li{grid-template-columns:minmax(0,1fr)}.im-list .button{justify-self:start}}
+
+/* ---------- Choosing ---------- */
+.wr{display:grid;gap:18px}
+.wr-tools{display:grid;gap:18px}
+.wr-setup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:18px 20px}
+.wr-rate{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px}
+.admin .wr-rate select{padding-inline:12px 8px}
+.wr-when{display:flex;flex-wrap:wrap;grid-column:1/-1;align-items:center;justify-content:space-between;gap:12px 20px}
+.wr-when form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wr-when form label{display:inline-flex;align-items:center;gap:8px;color:var(--a-muted);font-size:14px}
+.wr-when input{min-height:42px;padding:0 10px;border:1px solid var(--a-border-2);border-radius:11px;background:var(--a-field);color:var(--fg);font:inherit;font-size:14px;color-scheme:dark}
+.admin .wr-when form .admin-button{width:auto;justify-content:center;padding-inline:16px}
+.wr-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 22px}
+.wr-views{display:flex;gap:3px;padding:4px;border:1px solid var(--a-border);border-radius:14px;background:var(--bg-2)}
+.wr-views button{min-height:38px;padding:0 14px;border:0;border-radius:10px;background:none;color:var(--a-muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.wr-views button:hover{color:var(--fg)}
+.wr-views button[aria-pressed=true]{background:var(--surface-2);color:var(--fg)}
+.wr-show{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:0;padding:0;border:0;color:var(--fg-2);font-size:14px}
+.wr-show legend{float:left;margin-right:16px;padding:0;color:var(--a-muted)}
+.wr-show label{display:inline-flex;align-items:center;gap:7px;min-height:36px;cursor:pointer}
+.wr-show label:has(:disabled){opacity:.5;cursor:not-allowed}
+.wr input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:var(--lav)}
+.wr-save{display:flex;align-items:center;gap:10px}
+.wr-save .ds-copy{min-height:42px}
+.wr-empty a{color:var(--lav);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- Checking the hours ---------- */
+.wr-check{overflow-x:auto}
+.wr-check table{width:100%;border-collapse:collapse}
+.wr-check :is(th,td){padding:12px 14px 12px 0;text-align:left;vertical-align:top}
+.wr-check :is(th,td):last-child{padding-right:0}
+.wr-check thead th{padding-top:0;color:var(--a-muted);font-size:13px;font-weight:600}
+.wr-check tbody tr{border-top:1px solid var(--a-border)}
+.wr-check tbody td:not(:nth-child(4)){padding-top:20px}
+.wr-check td:first-child{width:32px}
+.wr-check td a{font-weight:600;overflow-wrap:anywhere}
+.wr-check td a:hover{text-decoration:underline;text-underline-offset:3px}
+.wr-check small{display:block;margin-top:3px;color:var(--a-muted);font-size:13px}
+.wr-check .is-left :is(.wr-day,a,.is-number){opacity:.45;text-decoration:line-through}
+.wr-check .is-number{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wr-check tfoot tr{border-top:1px solid var(--a-border-2)}
+.wr-check tfoot :is(th,td){font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.wr-day{width:84px;color:var(--a-muted);white-space:nowrap}
+.wr-hours{width:150px}
+.wr-hours input{width:84px;min-height:40px;padding:0 12px;border:1px solid var(--a-border-2);border-radius:10px;background:var(--a-field);color:var(--fg);font:inherit;font-variant-numeric:tabular-nums}
+.wr-hours input:hover{border-color:var(--a-muted)}
+.wr-hours input.is-missing{border-color:#ffd28a}
+.wr-hours .is-estimate{color:#ffd28a}
+.wr-hours .is-wrong{color:var(--a-danger)}
+.wr-warn{display:flex;gap:10px;margin-bottom:18px;color:#ffd28a;font-size:15px;line-height:1.45}
+
+/* ---------- The report itself ---------- */
+.wr-paper{display:none;box-sizing:border-box;width:100%;max-width:794px;min-height:1060px;margin-inline:auto;padding:56px 60px 48px;border-radius:6px;background:#fff;color:#1c1c1c;font-size:14px;line-height:1.5;box-shadow:0 30px 70px -30px rgba(0,0,0,.9);flex-direction:column}
+.wr[data-view=report] .wr-paper{display:flex}
+.wr-head{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:44px;color:#5c5a66}
+.wr-head img{display:block;width:150px;height:auto}
+.wr-paper h2{color:#1c1c1c;font-size:38px;line-height:1.1;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
+.wr-sub{margin-top:10px;color:#5c5a66;font-size:16px}
+.wr-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 28px;margin:30px 0 34px;padding:22px 26px;border-radius:16px;background:#f3f0ff}
+.wr-figures > div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.wr-figures dt{color:#57506f;font-size:13px}
+.wr-figures dd{margin:0;color:#4e3f96;font-family:var(--font-display,var(--font-fraunces));font-size:30px;font-weight:600;line-height:1.2;font-variant-numeric:lining-nums}
+.wr-paper table{width:100%;border-collapse:collapse}
+.wr-paper :is(th,td){padding:11px 18px 11px 0;text-align:left;vertical-align:top}
+.wr-paper :is(th,td):last-child{padding-right:0}
+.wr-paper thead th{padding-top:0;border-bottom:1.5px solid #6a5bb5;color:#57506f;font-size:12.5px;font-weight:600;white-space:nowrap}
+.wr-paper tbody tr{border-bottom:1px solid #e6e3ef;break-inside:avoid}
+.wr-paper tbody strong{font-weight:600}
+.wr-paper tbody p{margin-top:2px;color:#5c5a66;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.wr-paper .wr-day{width:74px;color:#5c5a66}
+.wr-paper .is-number{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wr-paper .wr-total{border-bottom:0}
+.wr-paper .wr-total :is(th,td){padding-top:16px;font-size:16px;font-weight:700}
+.wr-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;margin-top:auto;padding-top:40px;color:#5c5a66;font-size:12.5px}
+
+@media(max-width:1000px){.wr-setup{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+  .wr-setup{grid-template-columns:minmax(0,1fr)}
+  .wr-when .kind-tabs a{flex:1 1 40%;min-height:42px}
+  .wr-views{width:100%}
+  .wr-views button{flex:1;min-height:44px}
+  .wr-save{width:100%}
+  .wr-save > *{flex:1;justify-content:center;min-height:46px}
+  .wr-show label{min-height:44px}
+  /* Each task becomes a small block: tick, name, then its hours and amount. */
+  .wr-check thead{display:none}
+  .wr-check tbody tr,.wr-check tfoot tr{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:start;gap:4px 8px;padding:14px 0}
+  .wr-check tbody td,.wr-check tfoot :is(th,td){padding:0}
+  .admin .wr-check tbody td:not(:nth-child(4)){padding-top:0}
+  .wr-check tbody td:nth-child(2){grid-area:2/2}
+  .wr-check tbody td:nth-child(3){grid-area:1/2/2/4}
+  .wr-check tbody td:nth-child(4){grid-area:3/2}
+  .wr-check tbody td:nth-child(5){grid-area:3/3;align-self:center}
+  .wr-check tfoot tr{grid-template-columns:minmax(0,1fr) auto auto}
+  .wr-hours input{min-height:44px}
+  .wr-paper{min-height:0;padding:28px 20px;font-size:13.5px}
+  .wr-head{margin-bottom:28px}
+  .wr-paper h2{font-size:28px}
+  .wr-figures{grid-template-columns:repeat(2,minmax(0,1fr));padding:18px}
+  .wr-figures dd{font-size:24px}
+  .wr-paper :is(th,td){padding-right:10px}
+  .wr-paper .wr-day{width:52px}
+}
+
+/* ---------- The PDF ---------- */
+/* No page margin, so the browser adds no address or date of its own; the paper's padding is repeated on every
+   page instead. */
+@page work-report{margin:0;size:A4}
+@media print{
+  html:has(.wr-paper),body:has(.wr-paper){background:#fff;color-scheme:light}
+  .admin:has(.wr-paper){display:block;min-height:0;background:none}
+  .admin:has(.wr-paper) > :not(.admin-main),.admin-main:has(.wr-paper) > :not(.wr),.wr:has(.wr-paper) > :not(.wr-paper),body:has(.wr-paper) > .skip{display:none!important}
+  .admin-main:has(.wr-paper),.wr{display:block;max-width:none;margin:0;padding:0}
+  .wr[data-view] .wr-paper{page:work-report;display:block;max-width:none;min-height:0;padding:13mm 16mm 12mm;border-radius:0;box-shadow:none;-webkit-box-decoration-break:clone;box-decoration-break:clone;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .wr-head{margin-bottom:8mm}
+  .wr-figures{margin:6mm 0 7mm}
+  /* The total and the footer never sit on a page by themselves. */
+  .wr-paper .wr-total,.wr-foot{break-before:avoid;break-inside:avoid}
+  .wr-foot{padding-top:7mm}
+}

@@ -8,6 +8,7 @@ import '../tasks.css';
 import '../dashboard.css';
 import '../drive.css';
 import '../accounts.css';
+import '../reports.css';
 import { AdminHeader, AdminSidebar } from './AdminNavigation';
 import TaskNudge from './TaskNudge';
 import { ADMIN_NAV_COOKIE } from '@/lib/admin-prefs';

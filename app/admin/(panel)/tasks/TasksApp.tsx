@@ -19,6 +19,7 @@ import {
 import AdminIcon from '../AdminIcon';
 import AiManager from './AiManager';
 import { onOpenTask } from './ask-manager';
+import ImportLink from './ImportLink';
 import { ShareProject } from './LinkTools';
 import AddTask, { type TaskDraft } from './AddTask';
 import type { Child } from './ChildTasks';
@@ -37,7 +38,7 @@ type Props = { projects: TaskProject[]; project: TaskProject | null; initialColu
 const PERSON_KEY = 'sq-tasks-person';
 const NOBODY = '';
 type DropSpot = { columnId: number; index: number } | null;
-type TaskFields = { title?: string; notes?: string | null; assignee?: string | null; start?: string | null; due?: string | null };
+type TaskFields = { title?: string; notes?: string | null; assignee?: string | null; start?: string | null; due?: string | null; minutes?: number | null };
 
 /** Moves a card in the local list into `columnId` at `index` (counted without the card itself). */
 function moved(tasks: Task[], id: number, columnId: number, index: number): Task[] {
@@ -220,6 +221,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
       ...(fields.title !== undefined ? { title: fields.title } : {}),
       ...(fields.notes !== undefined ? { notes: fields.notes } : {}),
       ...(fields.assignee !== undefined ? { assignee: fields.assignee } : {}),
+      ...(fields.minutes !== undefined ? { minutes: fields.minutes, minutes_estimated: 0 } : {}),
       // As the server does it: a task never starts after its due date.
       ...(fields.due !== undefined || fields.start !== undefined ? { due_date: due, start_date: start && due && start > due ? due : start } : {}),
     });
@@ -450,6 +452,7 @@ export default function TasksApp({ projects, project, initialColumns, initialTas
                 <button type="button" className="tk-new-task" onClick={() => openAdd(columns[0]?.id ?? 0)} disabled={!columns.length}><AdminIcon name="plus" /> New task</button>
                 <Link className="tk-tool" href={`/admin/drive/${project.id}`}><AdminIcon name="drive" /> Files</Link>
                 {!project.is_inbox && <ShareProject key={project.id} project={project} onChanged={() => router.refresh()} />}
+                {!project.is_inbox && <ImportLink key={`import-${project.id}`} projectId={project.id} name={project.name} />}
                 {!project.is_inbox && <ProjectSettings project={project} taskCount={tasks.length} />}
               </div>
             </header>

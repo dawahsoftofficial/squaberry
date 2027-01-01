@@ -310,6 +310,10 @@ CREATE TABLE IF NOT EXISTS task_projects (
   share_mode ENUM('private', 'view', 'edit') NOT NULL DEFAULT 'private',
   share_token VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
   owner VARCHAR(80) NULL,
+  import_token VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, -- its import link (/api/v1/task-import/<token>)
+  import_used_at DATETIME NULL,
+  hourly_rate INT UNSIGNED NULL, -- what the client pays for an hour, in pence, for work reports
+  rate_currency CHAR(3) NOT NULL DEFAULT 'GBP',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -329,6 +333,10 @@ CREATE TABLE IF NOT EXISTS tasks (
   completed_at TIMESTAMP NULL,
   parent_id INT UNSIGNED NULL, -- a child task under another card (one level)
   email_id INT UNSIGNED NULL, -- the forwarded email it was made from (task_emails)
+  minutes INT UNSIGNED NULL, -- time spent, for work reports; none means nobody has said
+  minutes_estimated TINYINT(1) NOT NULL DEFAULT 0, -- an AI worked the time out, and nobody has checked it
+  import_key VARCHAR(120) CHARACTER SET ascii COLLATE ascii_bin NULL, -- "<project id>:<the sender's id>" when it came through an import link
+  UNIQUE KEY uniq_tasks_import (import_key),
   KEY idx_tasks_board (project_id, status, position),
   CONSTRAINT fk_tasks_parent FOREIGN KEY (parent_id) REFERENCES tasks (id) ON DELETE CASCADE,
   CONSTRAINT fk_tasks_project FOREIGN KEY (project_id) REFERENCES task_projects (id) ON DELETE CASCADE

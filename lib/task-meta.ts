@@ -29,3 +29,23 @@ export function isDay(value: unknown): value is string {
   const time = Date.parse(`${value}T00:00:00Z`);
   return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
+
+// --- Time spent on a task (kept in minutes, typed and shown in hours) ---
+
+export const MAX_HOURS = 1000;
+export const isMinutes = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_HOURS * 60;
+
+/** "2.5", "2,5", "2h 30m", "45m" or "1:30" as minutes. Null for nothing typed, undefined when it can't be read. */
+export function readHours(typed: string): number | null | undefined {
+  const text = typed.trim().toLowerCase().replace(',', '.');
+  if (!text) return null;
+  const clock = /^(\d{1,4}):([0-5]\d)$/.exec(text);
+  const plain = /^\d+(?:\.\d+)?$/.test(text);
+  const parts = /^(?:(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h))?\s*(?:(\d+)\s*(?:minutes?|mins?|m))?$/.exec(text);
+  const minutes = clock ? Number(clock[1]) * 60 + Number(clock[2]) : plain ? Math.round(Number(text) * 60) : parts ? Math.round(Number(parts[1] ?? 0) * 60) + Number(parts[2] ?? 0) : NaN;
+  return isMinutes(minutes) ? minutes : undefined;
+}
+
+/** Hours to two decimals, as an invoice has them: 150 minutes → 2.5, 20 → 0.33. */
+export const hoursOf = (minutes: number) => Math.round((minutes / 60) * 100) / 100;
+export const hoursText = (minutes: number) => String(hoursOf(minutes));

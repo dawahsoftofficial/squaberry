@@ -1,18 +1,19 @@
 import { accountBilling, accountStatuses, appInvoiceStatuses } from './connected-apps';
 
-// The API our products use, described once in OpenAPI 3.1. The documentation page, the downloadable file
-// (/admin/api-keys/openapi.json) and the field tables in the guide are all made from this, so a change to
-// app/api/v1 or lib/product-accounts.ts only needs describing here.
+// The API, described once in OpenAPI 3.1: our products' customers, and importing tasks. The documentation page,
+// the downloadable file (/admin/api-keys/openapi.json) and the field tables in both guides are all made from
+// this, so a change to app/api/v1, lib/product-accounts.ts or lib/task-import.ts only needs describing here.
 
 export const API_BASE = 'https://squaberry.co.uk/api/v1';
 
 export type ApiSchema = {
-  type: 'string' | 'integer' | 'boolean' | 'object' | 'array';
+  type: 'string' | 'integer' | 'number' | 'boolean' | 'object' | 'array';
   title?: string;
   description?: string;
   format?: string;
   enum?: readonly string[];
   minimum?: number;
+  maximum?: number;
   maxLength?: number;
   minItems?: number;
   maxItems?: number;
@@ -25,6 +26,9 @@ export type ApiSchema = {
 export type ApiResponse = { description: string; example: unknown };
 export type ApiOperation = {
   id: string;
+  group: 'customers' | 'tasks';
+  /** Opened by the project's import link, whose secret part is in the address, instead of a key. */
+  byLink?: boolean;
   method: 'GET' | 'POST' | 'DELETE';
   path: string;
   summary: string;
@@ -86,18 +90,38 @@ export const accountSchema: ApiSchema = {
   },
 };
 
+export const taskSchema: ApiSchema = {
+  type: 'object', title: 'Task', description: 'One piece of work on a project, and the time it took.', required: ['id'],
+  properties: {
+    id: { type: 'string', maxLength: 100, description: 'Your own id for the task, in plain characters. Sending the same id again updates the same task.', examples: ['checkout-redesign'] },
+    title: { type: 'string', maxLength: 200, description: 'What was done, in words the client would understand. Needed the first time you send a task.', examples: ['Redesigned the checkout page'] },
+    description: { type: 'string', maxLength: 4000, description: 'A sentence or two more. It can appear in the client’s report.', examples: ['One page instead of three, with Apple Pay and Google Pay.'] },
+    status: { type: 'string', enum: ['done', 'in_progress', 'todo'], description: 'Which column it goes in.', default: 'done' },
+    hours: { type: 'number', minimum: 0, maximum: 1000, description: 'The time it took, in hours. Leave it out if you don’t know.', examples: [2.5] },
+    hours_estimated: { type: 'boolean', description: 'true if you worked the hours out rather than read them from a record. The team checks these before billing.' },
+    completed_on: { type: 'string', format: 'date', description: 'The day it was finished. Today if left out.', examples: ['2026-12-30'] },
+    started_on: { type: 'string', format: 'date', description: 'The day work began.', examples: ['2026-12-29'] },
+    due_on: { type: 'string', format: 'date', description: 'When it’s due, for work still to do.', examples: ['2027-01-15'] },
+    person: { type: 'string', description: 'Who did it: a team member’s name.', examples: ['Hassan Naveed'] },
+  },
+};
+
+const noLink: ApiResponse = { description: 'The link is wrong, replaced or switched off.', example: { error: 'This import link doesn’t work any more. Ask the Squaberry team for a new one.' } };
+const linkTooBusy: ApiResponse = { description: 'More than 300 requests in an hour with this link. Try again later.', example: { error: 'Too many requests this hour. Try again later, and send more tasks in each request.' } };
+const importToken = { name: 'token', description: 'The last part of the project’s import link.', example: 'Jx3…' };
+
 const unauthorised: ApiResponse = { description: 'The key is missing, wrong or switched off.', example: { error: 'That API key is missing, wrong or switched off. Send it as "Authorization: Bearer <key>".' } };
 const busy: ApiResponse = { description: 'More than 3,000 requests in an hour with this key. Try again later.', example: { error: 'Too many requests this hour. Try again later, and send several accounts in one request.' } };
 const broken: ApiResponse = { description: 'Something failed on our side. Send the same request again.', example: { error: 'Something went wrong here. Nothing is lost: send the same request again.' } };
 
 export const operations: ApiOperation[] = [
   {
-    id: 'ping', method: 'GET', path: '/ping', summary: 'Check a key',
+    id: 'ping', group: 'customers', method: 'GET', path: '/ping', summary: 'Check a key',
     description: 'Says which product a key belongs to. It changes nothing, so it’s the first thing to try.',
     responses: { 200: { description: 'The key works.', example: { ok: true, product: 'Birdly AI' } }, 401: unauthorised, 429: busy, 500: broken },
   },
   {
-    id: 'save-accounts', method: 'POST', path: '/accounts', summary: 'Add or update accounts',
+    id: 'save-accounts', group: 'customers', method: 'POST', path: '/accounts', summary: 'Add or update accounts',
     description: 'Sends 1 to 100 accounts, up to 900 KB in all. A field you leave out keeps its old value, and null clears it. Each account is saved on its own: one with a mistake is skipped and listed in “problems”, and the rest are saved. Sending the same thing twice is safe.',
     body: {
       schema: { type: 'object', required: ['accounts'], properties: { accounts: { type: 'array', minItems: 1, maxItems: 100, items: accountSchema } } },
@@ -120,16 +144,44 @@ export const operations: ApiOperation[] = [
     },
   },
   {
-    id: 'delete-account', method: 'DELETE', path: '/accounts/{id}', summary: 'Remove an account',
+    id: 'delete-account', group: 'customers', method: 'DELETE', path: '/accounts/{id}', summary: 'Remove an account',
     description: 'Removes an account that no longer exists in your product, with its people and invoices. For a cancelled plan, send the account again with status “cancelled” instead.',
     parameters: [{ name: 'id', description: 'Your own id for the account.', example: 'org_123' }],
     responses: { 200: { description: 'Done. “deleted” is false if there was no such account.', example: { deleted: true } }, 401: unauthorised, 429: busy, 500: broken },
+  },
+  {
+    id: 'task-guide', group: 'tasks', byLink: true, method: 'GET', path: '/task-import/{token}', summary: 'Read the instructions',
+    description: 'The project’s import link. Opening it gives the instructions as Markdown, with the tasks already sent through it, so an AI can be given the link and nothing else.',
+    parameters: [importToken],
+    responses: { 200: { description: 'The instructions, as Markdown text.', example: '# Add tasks to “Northgate website” …' }, 404: noLink, 429: linkTooBusy, 500: broken },
+  },
+  {
+    id: 'import-tasks', group: 'tasks', byLink: true, method: 'POST', path: '/task-import/{token}', summary: 'Add or update tasks',
+    description: 'Sends 1 to 200 tasks, up to 900 KB, to the project the link belongs to. No key is needed. A field you leave out keeps its old value, and null clears it. A task with a mistake is skipped and listed in “problems”, and the rest are saved. Sending the same thing twice is safe. Nothing is ever deleted.',
+    parameters: [importToken],
+    body: {
+      schema: { type: 'object', required: ['tasks'], properties: { tasks: { type: 'array', minItems: 1, maxItems: 200, items: taskSchema } } },
+      example: {
+        tasks: [
+          { id: 'checkout-redesign', title: 'Redesigned the checkout page', description: 'One page instead of three, with Apple Pay and Google Pay.', hours: 6.5, started_on: '2026-12-28', completed_on: '2026-12-30', person: 'Hassan Naveed' },
+          { id: 'fix-receipt-email', title: 'Fixed receipts not arriving', hours: 1, hours_estimated: true, completed_on: '2026-12-30' },
+        ],
+      },
+    },
+    responses: {
+      200: { description: 'At least one task was saved. Check “problems” for any that weren’t.', example: { added: 2, updated: 0, problems: [] } },
+      400: { description: 'The body isn’t JSON, or isn’t a list of 1 to 200 tasks.', example: { error: 'Send { "tasks": [ … ] } with 1 to 200 tasks.' } },
+      404: noLink,
+      413: { description: 'The request is over 900 KB.', example: { error: 'That request is too big. Send fewer tasks at a time.' } },
+      422: { description: 'Nothing was saved: every task has a mistake.', example: { added: 0, updated: 0, problems: [{ task: 'fix-receipt-email', field: 'hours', message: 'must be a number from 0 to 1000, such as 2.5 for two and a half hours' }] } },
+      429: linkTooBusy, 500: broken,
+    },
   },
 ];
 
 /** The whole API as an OpenAPI 3.1 document, for Swagger, Postman and code generators. */
 export function openApiDocument() {
-  const names = new Map<ApiSchema, string>([[accountSchema, 'Account'], [userSchema, 'User'], [invoiceSchema, 'Invoice']]);
+  const names = new Map<ApiSchema, string>([[accountSchema, 'Account'], [userSchema, 'User'], [invoiceSchema, 'Invoice'], [taskSchema, 'Task']]);
   const write = (schema: ApiSchema, top = false): Record<string, unknown> => {
     const name = names.get(schema);
     if (name && !top) return { $ref: `#/components/schemas/${name}` };
@@ -147,15 +199,16 @@ export function openApiDocument() {
     (paths[operation.path] ??= {})[operation.method.toLowerCase()] = {
       operationId: operation.id,
       summary: operation.summary,
+      ...(operation.byLink ? { security: [] } : {}),
       description: operation.description,
       ...(operation.parameters ? { parameters: operation.parameters.map(({ name, description, example }) => ({ name, in: 'path', required: true, description, schema: { type: 'string' }, example })) } : {}),
       ...(operation.body ? { requestBody: { required: true, content: { 'application/json': { schema: write(operation.body.schema), example: operation.body.example } } } } : {}),
-      responses: Object.fromEntries(Object.entries(operation.responses).map(([status, response]) => [status, { description: response.description, content: { 'application/json': { example: response.example } } }])),
+      responses: Object.fromEntries(Object.entries(operation.responses).map(([status, response]) => [status, { description: response.description, content: { [typeof response.example === 'string' ? 'text/markdown' : 'application/json']: { example: response.example } } }])),
     };
   }
   return {
     openapi: '3.1.0',
-    info: { title: 'Squaberry products API', version: '1.0.0', description: 'Products report their customers, plans and payments to the Squaberry admin. One way: nothing is sent back. Call it from a server only, never a website’s front end.' },
+    info: { title: 'Squaberry API', version: '1.1.0', description: 'Products report their customers, plans and payments to the Squaberry admin, and import links add finished tasks and their hours to a project. Call it from a server only, never a website’s front end.' },
     servers: [{ url: API_BASE }],
     security: [{ apiKey: [] }],
     paths,

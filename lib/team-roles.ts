@@ -4,7 +4,7 @@
 export const teamRoles = ['administrator', 'business_developer', 'hr_finance', 'presentations'] as const;
 export type TeamRole = (typeof teamRoles)[number];
 
-export const adminSections = ['dashboard', 'enquiries', 'queries', 'products', 'clients', 'tasks', 'drive', 'portfolio', 'users', 'api_keys', 'presentations'] as const;
+export const adminSections = ['dashboard', 'enquiries', 'queries', 'products', 'clients', 'tasks', 'reports', 'drive', 'portfolio', 'users', 'api_keys', 'presentations'] as const;
 export type AdminSection = (typeof adminSections)[number];
 
 export const teamRoleLabels: Record<TeamRole, string> = {
@@ -17,7 +17,7 @@ export const teamRoleLabels: Record<TeamRole, string> = {
 export const teamRoleSummaries: Record<TeamRole, string> = {
   administrator: 'Everything, including team logins.',
   business_developer: 'Tasks and the Drive (not its locked folders), and nothing else.',
-  hr_finance: 'Clients (billing and invoices), Tasks, the Drive, team logins and the presentations.',
+  hr_finance: 'Clients (billing and invoices), Tasks, Reports, the Drive, team logins and the presentations.',
   presentations: 'The presentations and nothing else.',
 };
 
@@ -25,7 +25,7 @@ export const teamRoleSummaries: Record<TeamRole, string> = {
 export const roleSections: Record<TeamRole, readonly AdminSection[]> = {
   administrator: adminSections,
   business_developer: ['tasks', 'drive'],
-  hr_finance: ['clients', 'tasks', 'drive', 'users', 'presentations'],
+  hr_finance: ['clients', 'tasks', 'reports', 'drive', 'users', 'presentations'],
   presentations: ['presentations'],
 };
 
@@ -36,6 +36,7 @@ export const sectionPaths: Record<AdminSection, string> = {
   products: '/admin/products',
   clients: '/admin/clients',
   tasks: '/admin/tasks',
+  reports: '/admin/reports',
   drive: '/admin/drive',
   portfolio: '/admin/portfolio',
   users: '/admin/users',

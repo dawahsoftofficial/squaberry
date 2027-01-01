@@ -17,6 +17,14 @@ const exampleOf = (operation: ApiOperation) => (operation.parameters ?? []).redu
 function sample(operation: ApiOperation, language: Language): string {
   const url = `${API_BASE}${exampleOf(operation)}`;
   const body = operation.body ? pretty(operation.body.example) : '';
+  if (operation.byLink) {
+    // The secret is in the address, so there is no key to send.
+    const withHeader = body ? { cURL: '-H "Content-Type: application/json"', Node: "\n  headers: { 'Content-Type': 'application/json' }," } : { cURL: '', Node: '' };
+    if (language === 'cURL') return [`curl${body ? ' -X POST' : ''} ${url}`, ...(body ? [`  ${withHeader.cURL}`, `  -d '${body}'`] : [])].join(' \\\n');
+    if (language === 'Node') return body ? `const response = await fetch('${url}', {\n  method: 'POST',${withHeader.Node}\n  body: JSON.stringify(${body.replace(/\n/g, '\n  ')}),\n});\nconsole.log(response.status, await response.json());` : `const response = await fetch('${url}');\nconsole.log(await response.text());`;
+    if (language === 'PHP') return body ? `$request = curl_init('${url}');\ncurl_setopt_array($request, [\n    CURLOPT_RETURNTRANSFER => true,\n    CURLOPT_POST => true,\n    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],\n    CURLOPT_POSTFIELDS => <<<'JSON'\n${body}\nJSON,\n]);\n$answer = json_decode(curl_exec($request), true);` : `echo file_get_contents('${url}');`;
+    return body ? `import requests\n\nresponse = requests.post(\n    "${url}",\n    json=${body.replace(/\btrue\b/g, 'True').replace(/\n/g, '\n    ')},\n    timeout=15,\n)\nprint(response.status_code, response.json())` : `import requests\n\nprint(requests.get("${url}", timeout=15).text)`;
+  }
   const inside = (text: string, spaces: number) => text.replace(/\n/g, `\n${' '.repeat(spaces)}`);
   if (language === 'cURL') {
     return [`curl${operation.method === 'GET' ? '' : ` -X ${operation.method}`} ${url}`, '  -H "Authorization: Bearer $SQUABERRY_API_KEY"', ...(body ? ['  -H "Content-Type: application/json"', `  -d '${body}'`] : [])].join(' \\\n');
@@ -65,7 +73,7 @@ function Code({ text, json = false, label }: { text: string; json?: boolean; lab
   );
 }
 
-const typeOf = (field: ApiSchema) => (field.type === 'array' ? 'list' : field.format?.startsWith('date') ? 'date' : field.format === 'email' ? 'email' : field.format === 'uri' ? 'web address' : field.type === 'integer' ? 'whole number' : field.type === 'object' ? 'object' : 'text');
+const typeOf = (field: ApiSchema) => (field.type === 'array' ? 'list' : field.format?.startsWith('date') ? 'date' : field.format === 'email' ? 'email' : field.format === 'uri' ? 'web address' : field.type === 'integer' ? 'whole number' : field.type === 'number' ? 'number' : field.type === 'boolean' ? 'true or false' : field.type === 'object' ? 'object' : 'text');
 
 export function Fields({ schema, open = false }: { schema: ApiSchema; open?: boolean }) {
   return (
@@ -106,7 +114,7 @@ function TryIt({ operation, apiKey, setApiKey }: { operation: ApiOperation; apiK
     const started = performance.now();
     try {
       const path = (operation.parameters ?? []).reduce((text, item) => text.replace(`{${item.name}}`, encodeURIComponent(values[item.name] ?? '')), operation.path);
-      const response = await fetch(`/api/v1${path}`, { method: operation.method, headers: { Authorization: `Bearer ${apiKey.trim()}`, ...(operation.body ? { 'Content-Type': 'application/json' } : {}) }, body: operation.body ? body : undefined });
+      const response = await fetch(`/api/v1${path}`, { method: operation.method, headers: { ...(operation.byLink ? {} : { Authorization: `Bearer ${apiKey.trim()}` }), ...(operation.body ? { 'Content-Type': 'application/json' } : {}) }, body: operation.body ? body : undefined });
       const text = await response.text();
       let shown = text;
       try { shown = pretty(JSON.parse(text)); } catch { /* not JSON */ }
@@ -118,12 +126,12 @@ function TryIt({ operation, apiKey, setApiKey }: { operation: ApiOperation; apiK
   }
   return (
     <form className="doc-try" onSubmit={event => { event.preventDefault(); void send(); }}>
-      {operation.method !== 'GET' && <p className="ak-once"><AdminIcon name="alert" /> <span>{operation.method === 'DELETE' ? 'This is the real system: it deletes the account you name, for good.' : 'This is the real system: what you send is saved, and shows under Clients.'}</span></p>}
-      <div className="field">
+      {operation.method !== 'GET' && <p className="ak-once"><AdminIcon name="alert" /> <span>{operation.method === 'DELETE' ? 'This is the real system: it deletes the account you name, for good.' : `This is the real system: what you send is saved, and shows ${operation.group === 'tasks' ? 'on that project’s board' : 'under Clients'}.`}</span></p>}
+      {!operation.byLink && <div className="field">
         <label htmlFor={`${id}-key`}>API key</label>
         <input id={`${id}-key`} type="password" value={apiKey} required autoComplete="off" spellCheck={false} placeholder="sqk_…" onChange={event => setApiKey(event.target.value)} />
         <p className="field-hint">Used for these requests only. It isn’t saved, and it’s gone when you leave this page.</p>
-      </div>
+      </div>}
       {operation.parameters?.map(item => (
         <div className="field" key={item.name}>
           <label htmlFor={`${id}-${item.name}`}>{item.name}</label>
@@ -189,7 +197,7 @@ function Operation({ operation, open, onToggle, language, setLanguage, apiKey, s
               <div role="group" aria-label="Answer">{statuses.map(item => <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)}><i className={`doc-dot ${statusTone(item)}`} aria-hidden="true" />{item}</button>)}</div>
             </div>
             <p className="doc-about">{operation.responses[status].description}</p>
-            <Code text={pretty(operation.responses[status].example)} json label={`Example ${status} answer`} />
+            <Code text={typeof operation.responses[status].example === 'string' ? String(operation.responses[status].example) : pretty(operation.responses[status].example)} json label={`Example ${status} answer`} />
           </div>
         </div>
         <div className="doc-try-bar">
@@ -222,9 +230,12 @@ export default function ApiReference() {
   return (
     <section aria-labelledby="doc-requests">
       <h2 id="doc-requests" className="doc-heading">Requests</h2>
-      {operations.map(operation => (
+      {operations.map((operation, index) => (
+        <Fragment key={operation.id}>
+        {operation.group !== operations[index - 1]?.group && <h3 className="doc-group">{operation.group === 'tasks' ? 'Importing tasks' : 'Customers and payments'}</h3>}
         <Operation key={operation.id} operation={operation} open={open.includes(operation.id)} language={language} setLanguage={setLanguage} apiKey={apiKey} setApiKey={setApiKey}
           onToggle={() => setOpen(current => (current.includes(operation.id) ? current.filter(id => id !== operation.id) : [...current, operation.id]))} />
+        </Fragment>
       ))}
     </section>
   );

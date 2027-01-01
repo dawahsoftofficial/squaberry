@@ -4,10 +4,10 @@ import { accountSchema, API_BASE, invoiceSchema, userSchema, type ApiSchema } fr
 // page puts it on the clipboard for whoever (or whichever AI) writes the product's side. The field tables come
 // from lib/openapi.ts.
 
-function table(schema: ApiSchema): string {
+export function fieldTable(schema: ApiSchema): string {
   const rows = Object.entries(schema.properties ?? {}).map(([name, field]) => {
     const about = [schema.required?.includes(name) ? '**Needed.**' : '', field.description ?? '', field.enum ? `One of ${field.enum.map(value => `\`${value}\``).join(', ')}.` : '', field.default ? `\`${field.default}\` if left out.` : ''];
-    return `| \`${name}\` | ${field.format?.startsWith('date') ? 'date' : field.type === 'integer' ? 'whole number' : field.type === 'array' ? 'list' : 'text'} | ${about.filter(Boolean).join(' ')} |`;
+    return `| \`${name}\` | ${field.format?.startsWith('date') ? 'date' : field.type === 'integer' ? 'whole number' : field.type === 'number' ? 'number' : field.type === 'boolean' ? 'true or false' : field.type === 'array' ? 'list' : 'text'} | ${about.filter(Boolean).join(' ')} |`;
   });
   return ['| Field | Type | What it is |', '|---|---|---|', ...rows].join('\n');
 }
@@ -66,15 +66,15 @@ An account is whoever pays: a company, organisation or person. Send 1 to 100 acc
 
 ### Account
 
-${table(accountSchema)}
+${fieldTable(accountSchema)}
 
 ### Each of \`users\`
 
-${table(userSchema)}
+${fieldTable(userSchema)}
 
 ### Each of \`invoices\`
 
-${table(invoiceSchema)}
+${fieldTable(invoiceSchema)}
 
 - A field left out keeps its old value. \`null\` clears it.
 - \`users\` replaces the whole list, so send everyone or leave it out. \`invoices\` only adds and updates, so new ones are enough.

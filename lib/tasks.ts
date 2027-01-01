@@ -32,6 +32,10 @@ export type Task = {
   attachment_count: number;
   /** Set when it was made from a forwarded email (lib/email-tasks.ts). */
   email_id?: number | null;
+  /** Time spent, for work reports. None means nobody has said. Clients don't see it on their board. */
+  minutes?: number | null;
+  /** An AI worked the time out and nobody has checked it yet. */
+  minutes_estimated?: number;
 };
 export type TaskComment = { id: number; task_id: number; author: string; body: string; for_client: number; created_at: string };
 export type TaskAttachment = { id: number; task_id: number; name: string; mime: string; size: number; uploaded_by: string; created_at: string; /** Its name in the drive (project_task_original.ext). */ drive_name?: string };
@@ -226,7 +230,7 @@ export async function deleteTaskColumn(id: number): Promise<boolean> {
 export async function listTasks(projectId: number): Promise<Task[]> {
   const [rows] = await db().execute<Row<Task>[]>(
     `SELECT t.id, t.project_id, t.column_id, t.parent_id, t.title, t.notes, t.position, t.assignee, DATE_FORMAT(t.start_date, '%Y-%m-%d') AS start_date, DATE_FORMAT(t.due_date, '%Y-%m-%d') AS due_date,
-       t.created_by, t.created_at, t.email_id,
+       t.created_by, t.created_at, t.email_id, t.minutes, t.minutes_estimated,
        (SELECT COUNT(*) FROM task_comments m WHERE m.task_id = t.id) AS comment_count,
        (SELECT COUNT(*) FROM task_attachments a WHERE a.task_id = t.id) AS attachment_count
      FROM tasks t WHERE t.project_id = ? AND t.column_id IS NOT NULL ORDER BY t.position, t.id`,
@@ -290,7 +294,7 @@ export async function createTask(input: { columnId: number; parentId?: number | 
  * Changes what's given and leaves the rest. A start date is never left after the due date: whichever way that
  * would happen, the task starts on its due date instead. False if the task is gone.
  */
-export async function updateTask(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; startDate?: string | null; dueDate?: string | null }): Promise<boolean> {
+export async function updateTask(id: number, fields: { title?: string; notes?: string | null; assignee?: string | null; startDate?: string | null; dueDate?: string | null; minutes?: number | null }): Promise<boolean> {
   const sets: string[] = [];
   const values: (string | number | null)[] = [];
   if (fields.title !== undefined) { sets.push('title = ?'); values.push(fields.title); }
@@ -300,6 +304,8 @@ export async function updateTask(id: number, fields: { title?: string; notes?: s
   // MySQL sets columns in order, so due_date is already the new one here.
   if (fields.startDate !== undefined) { sets.push('start_date = IF(due_date < ?, due_date, ?)'); values.push(fields.startDate, fields.startDate); }
   else if (fields.dueDate) sets.push('start_date = IF(due_date < start_date, due_date, start_date)');
+  // Someone typing the time has checked it, so it's no longer an estimate.
+  if (fields.minutes !== undefined) { sets.push('minutes = ?', 'minutes_estimated = 0'); values.push(fields.minutes); }
   if (!sets.length) return true;
   const [result] = await db().execute<ResultSetHeader>(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
   return result.affectedRows > 0;
@@ -366,6 +372,7 @@ export async function moveTaskToProject(id: number, projectId: number): Promise<
       const target = columnFor(child.is_done);
       await connection.execute('UPDATE tasks SET project_id = ?, column_id = ?, status = ? WHERE id = ?', [projectId, target.id, statusFor(target), child.id]);
     }
+    // (An imported task keeps its import_key, so sending it again says it has moved rather than adding it twice.)
     // Its notes in the drive go too (its attachments follow by themselves).
     await connection.execute('UPDATE drive_notes n JOIN tasks t ON t.id = n.task_id SET n.project_id = t.project_id WHERE ? IN (t.id, t.parent_id)', [id]);
     await connection.commit();
