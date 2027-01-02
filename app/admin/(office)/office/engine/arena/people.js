@@ -45,19 +45,21 @@ export class Person {
   }
   /** Remembers how the hands lie when relaxed, and works out a closed grip for the fingers. */
   rest() {
-    const b = this.b; this.hands = {}; this.fist = [];
+    const b = this.b; this.hands = {}; this.fist = []; this.open = [];
     for (const s of ['L', 'R']) {
       const h = b[`${s}_Hand`], inv = new THREE.Matrix4().copy(h.matrixWorld).invert(), at = (n) => new THREE.Vector3().setFromMatrixPosition(b[n].matrixWorld).applyMatrix4(inv);
       const f = at(`${s}_Finger2`).normalize(), t = at(`${s}_Finger1`).sub(at(`${s}_Finger4`)); t.addScaledVector(f, -t.dot(f)).normalize(); const n = new THREE.Vector3().crossVectors(f, t);
       this.hands[s] = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, t, n)).invert(); this.reach = at(`${s}_Finger2`).length();
       // Curl each finger towards the palm, turning about the line across the knuckles.
-      const curl = s === 'R' ? 1 : -1; for (const [k, angles] of [[1, [0.75, 0.95, 0.6]], [2, [1.05, 1.15, 0.7]], [3, [1.15, 1.2, 0.75]], [4, [1.2, 1.2, 0.8]], [0, [0.15, 0.45, 0.5]]]) ['', '1', '2'].forEach((j, i) => {
-        const o = b[`${s}_Finger${k}${j}`]; if (!o) return; const axisHand = k ? t.clone().multiplyScalar(-curl) : n.clone().multiplyScalar(0.2).addScaledVector(f, 0.5 * curl).addScaledVector(t, -0.9 * curl).normalize(), world = axisHand.transformDirection(h.matrixWorld), local = world.transformDirection(new THREE.Matrix4().copy(o.parent.matrixWorld).invert());
-        this.fist.push([o, new THREE.Quaternion().setFromAxisAngle(local, angles[i]).multiply(o.quaternion)]);
+      const curl = s === 'R' ? -1 : 1; for (const [k, angles] of [[1, [0.75, 0.95, 0.6]], [2, [1.05, 1.15, 0.7]], [3, [1.15, 1.2, 0.75]], [4, [1.2, 1.2, 0.8]], [0, [0.15, 0.45, 0.5]]]) ['', '1', '2'].forEach((j, i) => {
+        const o = b[`${s}_Finger${k}${j}`]; if (!o) return; const axisHand = k ? t.clone().multiplyScalar(-curl) : n.clone().multiplyScalar(0.2).addScaledVector(f, -0.5 * curl).addScaledVector(t, 0.9 * curl).normalize(), world = axisHand.transformDirection(h.matrixWorld), local = world.transformDirection(new THREE.Matrix4().copy(o.parent.matrixWorld).invert());
+        this.open.push([o, o.quaternion.clone()]); this.fist.push([o, new THREE.Quaternion().setFromAxisAngle(local, angles[i]).multiply(o.quaternion)]);
       });
     }
   }
-  setGun(key) { if (key === this.gun) return; for (const g of Object.values(this.guns)) g.visible = false; this.gun = key; if (!key) return; if (!this.guns[key]) { const g = gunModel(key); g.traverse((o) => { if (o.isMesh) { o.castShadow = !this.arms; o.receiveShadow = true; } }); this.root.add(g); this.guns[key] = g; } this.guns[key].visible = true; this.load = 0; }
+  /** Opens the hands again: no recorded movement turns the fingers, so they would stay closed after a gun. */
+  relax() { for (const [o, q] of this.open) o.quaternion.copy(q); }
+  setGun(key) { if (key === this.gun) return; for (const g of Object.values(this.guns)) g.visible = false; this.gun = key; if (!key) { this.relax(); return; } if (!this.guns[key]) { const g = gunModel(key); g.traverse((o) => { if (o.isMesh) { o.castShadow = !this.arms; o.receiveShadow = true; } }); this.root.add(g); this.guns[key] = g; } this.guns[key].visible = true; this.load = 0; }
   hurt() { this.flash = 1; }
   shoot() { this.recoil = 1; }
   /** Turns a bone about a world direction. */
@@ -79,7 +81,7 @@ export class Person {
     const m = Math.sin(Math.PI * clamp(load, 0, 1)); dir(fw, H.l.f); at(tl, H.l.at).addScaledVector(fw, -this.reach * 0.75); if (m > 0) { at(vb, H.mag ?? [0, -0.16, -0.1]); const swing = Math.sin(load * Math.PI * 4) * 0.05; vb.y += swing - 0.06; tl.lerp(vb, Math.min(1, m * 1.6)); } this.arm('L', tl, fw, dir(up, H.l.t), dir(pole, [-0.6, -1, 0.3]));
   }
   weigh(dt, want) { const k = 1 - Math.exp(-dt * 11); for (const n in this.acts) { if (n === 'fall') continue; this.w[n] += ((want[n] ?? 0) - this.w[n]) * k; this.acts[n].setEffectiveWeight(this.w[n] < 0.002 ? 0 : this.w[n]); } }
-  fall() { this.down = 0; const a = this.acts.fall; a.reset(); a.play(); }
+  fall() { this.down = 0; this.relax(); const a = this.acts.fall; a.reset(); a.play(); }
   stand() { this.down = undefined; this.acts.fall?.setEffectiveWeight(0); }
   /** Moves the body on. `move` is { speed, side, ahead } in metres a second against the way they face. */
   update(dt, { speed = 0, side = 0, ahead = 0, pitch = 0, crouch = 0, air = false, run = false, aim = 0, load = 0, cheer = null } = {}) {
